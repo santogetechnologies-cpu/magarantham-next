@@ -241,12 +241,12 @@ export function CategoryCollectionPage({
             மகரந்தம் சில்க்ஸ் · {category.name.toUpperCase()} {subCategory ? `› ${subCategory.name.toUpperCase()}` : "COLLECTION"}
           </span>
           <h1 className="cat-hero-title">
-            {subCategory ? `${subCategory.name} ${category.name} Sarees` : `${category.name} Silk Sarees`}
+            {subCategory ? subCategory.name : category.name}
           </h1>
           <p className="cat-hero-desc">
             {subCategory?.description ||
               category.description ||
-              `Discover our exclusive collection of authentic ${category.name} silk sarees, handwoven with exquisite zari borders and timeless traditional motifs.`}
+              `Discover our ${(subCategory?.name || category.name).replace(/ sarees$/i, "")} sarees at Magarantham Silks, chosen for colour, weave and finish.`}
           </p>
 
           {/* Active Collection Offer Banner */}
@@ -295,7 +295,7 @@ export function CategoryCollectionPage({
               </span>
               {subCategory && (
                 <Link href={`/shop/${encodeURIComponent(catSlug)}`} className="cat-view-all-sub-btn">
-                  View All {category.name} Sarees ({products.filter((p) => isSareeInCategory(p, category, categories)).length}) →
+                  View All {category.name} ({products.filter((p) => isSareeInCategory(p, category, categories)).length}) →
                 </Link>
               )}
             </div>
