@@ -874,11 +874,11 @@ export async function DELETE(
         if (arch.error) throw new Fault(503, "DELETE_FAILED");
         archivedInstead = true;
         message = "Saree removed from catalogue (archived for order history).";
-        // Also clean up wishlist, product-level discounts, and unbilled in_stock barcode stickers
+        // Also clean up wishlist and product-level discounts. Unsold barcode units are kept (labels hide
+        // archived sarees) so the stock count and units still match if the saree is restored.
         await Promise.allSettled([
           db.from("wishlist").delete().eq("product_id", id),
           db.from("catalog_discounts").delete().eq("target_id", id).eq("scope", "product"),
-          db.from("product_units").delete().eq("product_id", id).eq("state", "in_stock"),
         ]);
       }
 
@@ -900,6 +900,8 @@ export async function DELETE(
       message = "Festival offer deleted successfully.";
     } else {
       const del = await db.from(entity).delete().eq("id", id);
+      if (del.error?.code === "23503" && entity === "product_categories")
+        throw new Fault(409, "CATEGORY_IN_USE", "This category still has sarees or subcategories. Move them to another category first.");
       if (del.error) throw new Fault(503, "DELETE_FAILED");
       if (
         entity === "product_categories" ||

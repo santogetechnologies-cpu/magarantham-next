@@ -222,11 +222,9 @@ export async function DELETE(req:Request,{params}:{params:Promise<{module:string
    for(const cid of childIds){await removeCategoryImage(cid);}
   }
  }else{
-  // Safely preserve existing products in this subcategory by falling back to sibling 'All styles' or null (keeping their Main Category intact)
-  let fallbackSub:string|null=null;
-  const {data:allStyle}=await db.from('product_categories').select('id').eq('parent_id',cat.parent_id).eq('name','All styles').neq('id',catId).maybeSingle();
-  fallbackSub=allStyle?.id||null;
-  await db.from('products').update({subcategory_id:fallbackSub}).eq('subcategory_id',catId);
+  // Every saree must stay inside the category tree: move them before deleting their subcategory.
+  const {count:prodCount}=await db.from('products').select('id',{count:'exact',head:true}).eq('subcategory_id',catId);
+  if((prodCount||0)>0)throw new Fault(409,'CATEGORY_HAS_PRODUCTS',`Cannot delete "${cat.name}" because ${prodCount} saree(s) are in it. Move them to another subcategory first.`);
  }
  // Rules and banners aimed at this category must not outlive it (a banner whose category is cleared would show on every category page).
  await db.from('banners').update({published:false}).eq('category_id',catId);
