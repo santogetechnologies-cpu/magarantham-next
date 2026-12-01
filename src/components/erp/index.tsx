@@ -20,6 +20,7 @@ import { AdminTopbar } from '../admin/topbar';
 import { PageHeader } from '../admin/page-header';
 import { DiscountsManager } from './discounts';
 import { OnlineStoreSetup } from '../admin/online-store-setup';
+import { AppWorkflowsGuide } from '../admin/app-guide/guide';
 import { useShop } from '../shop-context';
 
 export function ERP({
@@ -89,6 +90,8 @@ export function ERP({
 
           {module === 'pos' ? (
             <POS profile={profile} />
+          ) : module === 'app-workflows' ? (
+            <AppWorkflowsGuide />
           ) : module === 'online-store' ? (
             <OnlineStoreSetup notice={notice} />
           ) : module === 'categories' ? (

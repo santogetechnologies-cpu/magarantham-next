@@ -203,6 +203,7 @@ export const adminNavGroups: NavGroup[] = [
     title: "Administration",
     items: [
       { key: "staff", label: "Staff Access", href: "/admin/staff", cap: "superadmin", icon: "shield" },
+      { key: "app-workflows", label: "App Workflows", href: "/admin/app-workflows", icon: "workflow", badge: "Guide" },
       { key: "settings", label: "Store Settings", href: "/admin/settings", cap: "superadmin", icon: "settings" },
       { key: "pos-settings", label: "POS Settings", href: "/admin/pos-settings", cap: "superadmin", icon: "sliders" },
       { key: "shipping", label: "Shipping & Tracking", href: "/admin/shipping", cap: "shipping", icon: "map" },
@@ -402,6 +403,15 @@ function NavIcon({ name }: { name: string }) {
       return (
         <svg {...props}>
           <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
+        </svg>
+      );
+    case "workflow":
+      return (
+        <svg {...props}>
+          <rect x="3" y="3" width="6" height="6" rx="1.5" />
+          <rect x="15" y="15" width="6" height="6" rx="1.5" />
+          <path d="M6 9v3a3 3 0 0 0 3 3h6" />
+          <path d="M13 13l2 2-2 2" />
         </svg>
       );
     case "settings":

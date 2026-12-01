@@ -3,6 +3,7 @@ export const adminPages: Record<string, { title: string; subtitle: string }> = {
   "": { title: "Dashboard", subtitle: "Today's sales, stock and staff at a glance." },
   dashboard: { title: "Dashboard", subtitle: "Today's sales, stock and staff at a glance." },
   pos: { title: "POS Billing", subtitle: "Scan or tap sarees, apply discounts and take payment." },
+  "app-workflows": { title: "App Workflows", subtitle: "An interactive guide to every role, screen, button and workflow in the app." },
   "online-store": { title: "Online Store Setup", subtitle: "Give each saree its colours and photos. Only set-up sarees appear on the website; every saree can be billed at POS." },
   orders: { title: "Online Orders", subtitle: "Pack, ship and track website orders." },
   products: { title: "Saree Catalogue", subtitle: "Every saree sold in the shop and online." },
