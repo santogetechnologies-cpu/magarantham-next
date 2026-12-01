@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { ReactNode } from "react";
+import { headers } from "next/headers";
 import Link from "next/link";
-import { getStore } from "@/lib/store";
+import { defaultSettings, getStore } from "@/lib/store";
 import { identity } from "@/lib/server";
 import { Profile } from "@/lib/core";
 import {StoreSync} from "@/components/store-sync";
@@ -28,20 +29,29 @@ export default async function RootLayout({
 }: {
   children: ReactNode;
 }) {
-  const { settings, products, categories: dbCategories } = await getStore();
-  const mainCategoryNames = [
-    ...new Set([
-      ...dbCategories.filter((c) => !c.parent_id).map((c) => c.name),
-      ...products.map((p) => p.category),
-    ]),
-  ];
+  const h = await headers();
+  const pathname = h.get("x-pathname") || "";
+  const isAdminRoute = pathname.startsWith("/admin");
+
+  let settings = defaultSettings;
+  let mainCategoryNames: string[] = [];
   let initialProfile: Profile | null = null;
-  try {
-    const session = await identity();
-    initialProfile = session.profile;
-  } catch {
-    initialProfile = null;
+
+  if (!isAdminRoute) {
+    const [{ settings: storeSettings, products, categories: dbCategories }, session] = await Promise.all([
+      getStore(),
+      identity().catch(() => null),
+    ]);
+    settings = storeSettings;
+    mainCategoryNames = [
+      ...new Set([
+        ...dbCategories.filter((c) => !c.parent_id).map((c) => c.name),
+        ...products.map((p) => p.category),
+      ]),
+    ];
+    initialProfile = session?.profile ?? null;
   }
+
   return (
     <html lang="en" data-scroll-behavior="smooth" className={`${uiFont.variable} ${displayFont.variable}`}>
       <body>

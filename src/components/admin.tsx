@@ -882,7 +882,7 @@ export function Admin({
               )}
 
               {/* OVERVIEW / DASHBOARD */}
-              {(!section || section === "dashboard") && (
+              {(!section || section === "dashboard") && (overview || !loadError) && (
                 <DashboardOverview
                   data={overview}
                   onAdjustStock={(productId) => {
@@ -1272,8 +1272,10 @@ export function Admin({
                         inventoryTab === "low"
                           ? rows.filter(
                             (r) =>
-                              (r.stock_on_hand ?? 0) - (r.reserved ?? 0) <=
-                              (r.min_stock_level ?? 0),
+                              (r.stock_on_hand ?? 0) <= 0 ||
+                              ((r.min_stock_level ?? 0) > 0 &&
+                                (r.stock_on_hand ?? 0) - (r.reserved ?? 0) <=
+                                (r.min_stock_level ?? 0)),
                           )
                           : rows
                       }
@@ -1754,10 +1756,16 @@ export function Admin({
                   onClose={() => {
                     setStockModalOpen(false);
                     setStockModalProductId("");
+                    if (section === "inventory" && actionParam === "adjust") {
+                      router.replace("/admin/inventory");
+                    }
                   }}
                   onSaved={() => {
                     setStockModalOpen(false);
                     setStockModalProductId("");
+                    if (section === "inventory" && actionParam === "adjust") {
+                      router.replace("/admin/inventory");
+                    }
                     void load();
                   }}
                 />

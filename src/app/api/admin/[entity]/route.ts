@@ -15,6 +15,7 @@ import { schemaFor, uuid } from "@/lib/schemas";
 import type { Capability } from "@/lib/core";
 import { parseColours } from "@/lib/core";
 import { enrichCategories } from "@/lib/erp-server";
+import { invalidateStoreCache } from "@/lib/store-cache";
 import {
   getOffersWithTargets,
   saveOfferWithTargets,
@@ -85,7 +86,7 @@ export async function GET(
       );
       const lowStockProducts = productsList.filter(
         (p) =>
-          (p.stock_on_hand || 0) > 0 &&
+          (p.min_stock_level ?? 0) > 0 &&
           (p.stock_on_hand || 0) <= (p.min_stock_level ?? 0),
       ).length;
       const outOfStockProducts = productsList.filter(
@@ -94,10 +95,10 @@ export async function GET(
 
       // Low stock alerts list
       const lowStockAlerts = productsList
-        .filter((p) => (p.stock_on_hand || 0) <= (p.min_stock_level ?? 0))
+        .filter((p) => (p.min_stock_level ?? 0) > 0 && (p.stock_on_hand || 0) <= (p.min_stock_level ?? 0))
         .slice(0, 8);
 
-      // Category Stock Distribution
+      // Category Stock Distribution (all categories with stock > 0 so donut totals match stock)
       const categoryMap = new Map<
         string,
         { category: string; count: number; stock: number }
@@ -109,11 +110,22 @@ export async function GET(
         entry.stock += p.stock_on_hand || 0;
         categoryMap.set(cat, entry);
       }
-      const stockDistribution = Array.from(categoryMap.values()).sort(
-        (a, b) => b.stock - a.stock,
-      );
+      const stockDistribution = Array.from(categoryMap.values())
+        .filter((entry) => entry.stock > 0)
+        .sort((a, b) => b.stock - a.stock);
 
-      // Employees and attendance
+      // Employees and attendance (evaluated in Asia/Kolkata shop business day)
+      const istFmt = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Kolkata",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      });
+      const toIstDateKey = (value: Date | string) => {
+        const d = typeof value === "string" ? new Date(value) : value;
+        return Number.isNaN(d.getTime()) ? "" : istFmt.format(d);
+      };
+
       const { data: empData } = await db
         .from("employees")
         .select("id,code,name,department,designation,joined_on,active")
@@ -121,11 +133,15 @@ export async function GET(
         .order("name");
       const totalEmployees = empData?.length || 0;
 
-      const todayStr = new Date().toISOString().slice(0, 10);
+      const nowDate = new Date();
+      const todayStr = toIstDateKey(nowDate);
       const monthStartStr = `${todayStr.slice(0, 7)}-01`;
-      const thirtyDaysAgo = new Date();
-      thirtyDaysAgo.setUTCDate(thirtyDaysAgo.getUTCDate() - 29);
-      const since30Str = thirtyDaysAgo.toISOString().slice(0, 10);
+      const thirtyDaysAgo = new Date(nowDate.getTime() - 29 * 86_400_000);
+      const since30Str = toIstDateKey(thirtyDaysAgo);
+      const todayStartIso = new Date(`${todayStr}T00:00:00+05:30`).toISOString();
+      const rangeStartStr = since30Str < monthStartStr ? since30Str : monthStartStr;
+      const rangeStartIso = new Date(`${rangeStartStr}T00:00:00+05:30`).toISOString();
+      const monthStartIso = new Date(`${monthStartStr}T00:00:00+05:30`).toISOString();
 
       const { data: todayAttendance } = await db
         .from("attendance")
@@ -177,7 +193,7 @@ export async function GET(
       const { data: monthMovements } = await db
         .from("inventory_movements")
         .select("delta")
-        .gte("created_at", `${monthStartStr}T00:00:00Z`);
+        .gte("created_at", monthStartIso);
       const netMonthDelta = (monthMovements || []).reduce(
         (sum, m) => sum + Number(m.delta || 0),
         0,
@@ -209,13 +225,13 @@ export async function GET(
       const { data: todayOrders } = await db
         .from("orders")
         .select("id,customer_id,total_paise,created_at,status")
-        .gte("created_at", `${todayStr}T00:00:00Z`)
+        .gte("created_at", todayStartIso)
         .not("status", "in", '("cancelled","expired")');
 
       const { data: todayPos } = await db
         .from("pos_sales")
         .select("id,customer_name,customer_phone,total_paise,created_at")
-        .gte("created_at", `${todayStr}T00:00:00Z`);
+        .gte("created_at", todayStartIso);
 
       const todaySales =
         (todayOrders?.reduce((s, o) => s + (o.total_paise || 0), 0) || 0) +
@@ -248,24 +264,23 @@ export async function GET(
         avgBillTime = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
       }
 
-      const rangeStart = since30Str < monthStartStr ? since30Str : monthStartStr;
       const { data: rangeOrders } = await db
         .from("orders")
         .select("total_paise,created_at,status")
-        .gte("created_at", `${rangeStart}T00:00:00Z`)
+        .gte("created_at", rangeStartIso)
         .not("status", "in", '("cancelled","expired")');
 
       const { data: rangePos } = await db
         .from("pos_sales")
         .select("total_paise,created_at")
-        .gte("created_at", `${rangeStart}T00:00:00Z`);
+        .gte("created_at", rangeStartIso);
 
       const monthlySales =
         (rangeOrders || [])
-          .filter((o) => String(o.created_at || "").slice(0, 10) >= monthStartStr)
+          .filter((o) => toIstDateKey(String(o.created_at || "")) >= monthStartStr)
           .reduce((s, o) => s + (o.total_paise || 0), 0) +
         (rangePos || [])
-          .filter((p) => String(p.created_at || "").slice(0, 10) >= monthStartStr)
+          .filter((p) => toIstDateKey(String(p.created_at || "")) >= monthStartStr)
           .reduce((s, p) => s + (p.total_paise || 0), 0);
 
       // Recent Orders
@@ -282,16 +297,16 @@ export async function GET(
         .order("created_at", { ascending: false })
         .limit(6);
 
-      // Daily Sales (last 30 days trend; frontend slices 7 / 14 / 30 days)
+      // Daily Sales (last 30 days trend in IST; frontend slices 7 / 14 / 30 days)
       const dailySalesMap = new Map<
         string,
         { date: string; label: string; online: number; pos: number; total: number }
       >();
       for (let i = 29; i >= 0; i--) {
-        const d = new Date();
-        d.setUTCDate(d.getUTCDate() - i);
-        const dateKey = d.toISOString().slice(0, 10);
+        const d = new Date(nowDate.getTime() - i * 86_400_000);
+        const dateKey = toIstDateKey(d);
         const label = d.toLocaleDateString("en-IN", {
+          timeZone: "Asia/Kolkata",
           weekday: "short",
           day: "numeric",
         });
@@ -305,7 +320,7 @@ export async function GET(
       }
 
       for (const o of rangeOrders || []) {
-        const d = o.created_at?.slice(0, 10);
+        const d = o.created_at ? toIstDateKey(o.created_at) : "";
         if (d && dailySalesMap.has(d)) {
           const entry = dailySalesMap.get(d)!;
           entry.online += o.total_paise || 0;
@@ -313,7 +328,7 @@ export async function GET(
         }
       }
       for (const p of rangePos || []) {
-        const d = p.created_at?.slice(0, 10);
+        const d = p.created_at ? toIstDateKey(p.created_at) : "";
         if (d && dailySalesMap.has(d)) {
           const entry = dailySalesMap.get(d)!;
           entry.pos += p.total_paise || 0;
@@ -335,7 +350,7 @@ export async function GET(
           .from("pos_sales")
           .select("id,invoice_no,customer_name,customer_phone,status,items,tenders,subtotal_paise,discount_paise,total_paise,cash_received_paise,change_paise,created_at,business")
           .eq("cashier_id", s.user.id)
-          .gte("created_at", `${todayStr}T00:00:00Z`)
+          .gte("created_at", todayStartIso)
           .order("created_at", { ascending: false });
 
         const todayCashierSales = (cashierSales || []) as Record<string, any>[];
@@ -430,7 +445,7 @@ export async function GET(
         visualizations: {
           dailySales,
           dailySales30,
-          stockDistribution: stockDistribution.slice(0, 6),
+          stockDistribution,
           attendanceOverview: {
             total: totalEmployees,
             present: presentToday,
@@ -685,6 +700,7 @@ export async function POST(
         });
       } catch { }
 
+      invalidateStoreCache();
       try {
         revalidatePath("/", "layout");
         revalidatePath("/shop");
@@ -834,8 +850,10 @@ export async function POST(
       if (
         entity === "products" ||
         entity === "product_categories" ||
-        entity === "store_settings"
+        entity === "store_settings" ||
+        entity === "banners"
       ) {
+        invalidateStoreCache();
         try {
           revalidatePath("/", "layout");
           revalidatePath("/shop");
@@ -982,6 +1000,7 @@ export async function DELETE(
       }
 
       // Revalidate all catalogue routes immediately so changes reflect everywhere
+      invalidateStoreCache();
       try {
         revalidatePath("/", "layout");
         revalidatePath("/shop");
@@ -1006,6 +1025,7 @@ export async function DELETE(
         entity === "product_categories" ||
         entity === "banners"
       ) {
+        invalidateStoreCache();
         try {
           revalidatePath("/", "layout");
           revalidatePath("/shop");

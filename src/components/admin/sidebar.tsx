@@ -620,6 +620,7 @@ export function AdminSidebar({
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
           <input
             type="search"
+            className="ms-side-search-input"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             placeholder="Find a page…"

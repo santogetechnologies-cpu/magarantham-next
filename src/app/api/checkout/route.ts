@@ -11,6 +11,7 @@ import {
 } from "@/lib/server";
 import { checkoutSchema } from "@/lib/schemas";
 import { sendOrderConfirmationWhatsApp } from "@/lib/whatsapp";
+import { invalidateStoreCache } from "@/lib/store-cache";
 export async function POST(req: Request) {
   try {
     origin(req);
@@ -27,6 +28,7 @@ export async function POST(req: Request) {
       p_channel: p.channel,
       p_coupon: p.coupon || null,
     });
+    invalidateStoreCache();
     const customerPhone = p.address.phone || session.profile?.phone || null;
     if (customerPhone) {
       try {

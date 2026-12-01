@@ -1,10 +1,17 @@
 import "server-only";
+import { cache } from "react";
 import { service, configured, Fault } from "./server";
+import { getGlobalCacheState, getStoreCacheVersion, invalidateStoreCache } from "./store-cache";
 import { CategoryItem, colourOnline, publicProduct, Product, Settings } from "./core";
 import { enrichCategories } from "./erp-server";
 import { seedProducts } from "./seed";
 import { getOffersWithTargets } from "./offers-server";
 import { applyOffersToProducts, buildCategoryMap, isOfferValid } from "./offers";
+
+export { invalidateStoreCache };
+
+const STORE_CACHE_TTL_MS = 15_000;
+
 export const defaultSettings: Settings = {
   brand_name: "மகரந்தம் சில்க்ஸ்",
   tagline: "Sarees for every occasion.",
@@ -28,7 +35,17 @@ export const defaultSettings: Settings = {
   hero_image: "/assets/hero.jpg",
   logo_image: "/assets/brand-logo.png",
 };
-export async function getStore() {
+
+type StorePayload = {
+  settings: Settings;
+  products: Product[];
+  categories: CategoryItem[];
+  banners: any[];
+  offers: Awaited<ReturnType<typeof getOffersWithTargets>>;
+  connected: boolean;
+};
+
+async function fetchStoreFresh(): Promise<StorePayload> {
   if (!configured())
     return {
       settings: defaultSettings,
@@ -119,6 +136,38 @@ export async function getStore() {
     connected: true,
   };
 }
+
+export const getStore = cache(async function getStore(): Promise<StorePayload> {
+  const cacheState = getGlobalCacheState();
+  const version = cacheState.version;
+  const now = Date.now();
+  if (
+    cacheState.storeCache &&
+    cacheState.storeCache.version === version &&
+    now < cacheState.storeCache.expiresAt
+  ) {
+    return cacheState.storeCache.data as StorePayload;
+  }
+  if (cacheState.inflightStore && cacheState.inflightStore.version === version) {
+    return cacheState.inflightStore.promise as Promise<StorePayload>;
+  }
+
+  const promise = fetchStoreFresh()
+    .then((data) => {
+      if (getStoreCacheVersion() === version) {
+        cacheState.storeCache = { data, expiresAt: Date.now() + STORE_CACHE_TTL_MS, version };
+      }
+      return data;
+    })
+    .finally(() => {
+      if (cacheState.inflightStore?.promise === promise) {
+        cacheState.inflightStore = null;
+      }
+    });
+
+  cacheState.inflightStore = { promise, version };
+  return promise;
+});
 /** Storefront view of one saree: only colours with a photo, availability = free pieces of those colours. */
 export function toWebsiteProduct(row: Record<string, unknown>): Product | null {
   const prod = publicProduct(row);

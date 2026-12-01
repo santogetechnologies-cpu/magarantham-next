@@ -314,7 +314,7 @@ export function POS({ profile }: { profile: Profile }) {
     scannerRef.current?.focus();
     const t = setInterval(() => {
       if (document.visibilityState === 'visible') void load();
-    }, 20000);
+    }, 120000);
     return () => clearInterval(t);
   }, []);
 
@@ -997,10 +997,16 @@ export function POS({ profile }: { profile: Profile }) {
     }
   }
 
-  // Subscribe to Supabase Realtime Broadcast + fallback polling while pairing session is active
+  // Subscribe to Supabase Realtime Broadcast + low-overhead fallback polling while pairing session is active
+  const remoteActive = Boolean(remoteSession?.sessionId && remoteStatus !== 'disconnected');
   useEffect(() => {
     const sid = remoteSession?.sessionId;
-    if (!sid || remoteStatus === 'disconnected') return;
+    if (!sid || !remoteActive) return;
+    const activeSid: string = sid;
+
+    let cancelled = false;
+    let pollTimer: ReturnType<typeof setTimeout> | null = null;
+    let realtimeSubscribed = false;
 
     const supabase = createSupabaseBrowserClient();
     const channel = supabase ? supabase.channel(`pos-scanner:${sid}`) : null;
@@ -1021,10 +1027,17 @@ export function POS({ profile }: { profile: Profile }) {
             notice(`📱 Mobile scanner connected (${payload.deviceLabel || 'Phone'})`);
           }
         })
-        .subscribe();
+        .subscribe((status) => {
+          realtimeSubscribed = status === 'SUBSCRIBED';
+        });
     }
 
-    const pollTimer = setInterval(async () => {
+    async function pollOnce() {
+      if (cancelled) return;
+      if (document.visibilityState !== 'visible') {
+        pollTimer = setTimeout(pollOnce, realtimeSubscribed ? 10_000 : 3_000);
+        return;
+      }
       try {
         const res = await api<{
           connected: boolean;
@@ -1039,8 +1052,9 @@ export function POS({ profile }: { profile: Profile }) {
             deviceLabel: string;
           }>;
         }>(
-          `/api/erp/mobile-scanner?session_id=${encodeURIComponent(sid)}&since=${encodeURIComponent(remoteSinceRef.current)}`,
+          `/api/erp/mobile-scanner?session_id=${encodeURIComponent(activeSid)}&since=${encodeURIComponent(remoteSinceRef.current)}`,
         );
+        if (cancelled) return;
         if (res.revoked) {
           setRemoteStatus('disconnected');
           setRemoteSession(null);
@@ -1059,16 +1073,25 @@ export function POS({ profile }: { profile: Profile }) {
         for (const ev of res.events || []) {
           handleRemoteScanRef.current(ev);
         }
-      } catch {}
-    }, 1800);
+        pollTimer = setTimeout(pollOnce, realtimeSubscribed ? 10_000 : 2_500);
+      } catch (err) {
+        if (cancelled) return;
+        const status = Number((err as { status?: number })?.status || 0);
+        if (status === 401 || status === 403 || status === 404) return;
+        pollTimer = setTimeout(pollOnce, 10_000);
+      }
+    }
+
+    pollTimer = setTimeout(pollOnce, realtimeSubscribed ? 10_000 : 2_500);
 
     return () => {
-      clearInterval(pollTimer);
+      cancelled = true;
+      if (pollTimer) clearTimeout(pollTimer);
       if (supabase && channel) {
         void supabase.removeChannel(channel);
       }
     };
-  }, [remoteSession?.sessionId, remoteStatus]);
+  }, [remoteSession?.sessionId, remoteActive]);
 
   async function openBill(
     id: string,

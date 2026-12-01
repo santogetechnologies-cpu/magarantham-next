@@ -4,6 +4,7 @@ import { staff, service, origin, json, rate, rpc, ok, failure, Fault } from "@/l
 import { uuid } from "@/lib/schemas";
 import { parseColours } from "@/lib/core";
 import { legacyPieceColours } from "@/lib/piece-server";
+import { invalidateStoreCache } from "@/lib/store-cache";
 
 /**
  * Colour stock of one individual saree (one barcode, one price).
@@ -72,6 +73,7 @@ export async function POST(req: Request) {
       p_total: p.total ?? null,
       p_reason: p.reason || "Colour stock edit",
     });
+    invalidateStoreCache();
     try {
       revalidatePath("/", "layout");
       revalidatePath("/shop");

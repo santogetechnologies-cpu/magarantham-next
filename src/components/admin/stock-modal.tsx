@@ -20,6 +20,11 @@ export function StockModal({
   const [selectedProductId, setSelectedProductId] = useState(
     productId || products[0]?.id || "",
   );
+  React.useEffect(() => {
+    if (!productId && !selectedProductId && products.length > 0) {
+      setSelectedProductId(products[0].id);
+    }
+  }, [productId, selectedProductId, products]);
   const [adjustmentType, setAdjustmentType] = useState<
     "stock_in" | "stock_out" | "adjustment" | "transfer" | "damaged" | "returned"
   >("stock_in");
@@ -120,7 +125,9 @@ export function StockModal({
           ) : (
             <div className="selected-product-box">
               <span className="box-label">Target Product</span>
-              <span className="box-val">{productName || selectedProd?.name || "Selected Saree"}</span>
+              <span className="box-val">
+                {productName || selectedProd?.name || (!productId ? "Loading saree list..." : "Selected Saree")}
+              </span>
             </div>
           )}
 

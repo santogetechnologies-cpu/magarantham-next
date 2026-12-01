@@ -99,6 +99,7 @@ const DONUT_COLORS = ["#850F32", "#E85D83", "#E8B96B", "#A83256", "#C49A52", "#D
 
 function formatCompactRupees(paise: number): string {
   const rs = Math.round(paise / 100);
+  if (rs === 0) return "0k";
   if (rs >= 1000) {
     const k = rs / 1000;
     return `${Number.isInteger(k) ? k : k.toFixed(1)}k`;
@@ -140,9 +141,21 @@ export function DashboardOverview({
   const rangeTotalPaise = salesSeries.reduce((sum, d) => sum + (d.total || 0), 0);
 
   const stockDist = viz.stockDistribution || [];
+  const nonZeroDist = stockDist.filter((c) => (c.stock || 0) > 0);
+  const groupedDist =
+    nonZeroDist.length > 5
+      ? [
+          ...nonZeroDist.slice(0, 4),
+          {
+            category: "Other Sarees",
+            count: nonZeroDist.slice(4).reduce((s, c) => s + (c.count || 0), 0),
+            stock: nonZeroDist.slice(4).reduce((s, c) => s + (c.stock || 0), 0),
+          },
+        ]
+      : nonZeroDist;
   const totalStockForDonut = Math.max(
     1,
-    stockDist.reduce((s, c) => s + (c.stock || 0), 0),
+    groupedDist.reduce((s, c) => s + (c.stock || 0), 0),
   );
   const totalStockDisplay = stats.totalStockQuantity ?? stockDist.reduce((s, c) => s + (c.stock || 0), 0);
 
@@ -157,7 +170,7 @@ export function DashboardOverview({
   const svgW = 540;
   const svgH = 200;
   const padL = 44;
-  const padR = 16;
+  const padR = 24;
   const padT = 18;
   const padB = 34;
   const plotW = svgW - padL - padR;
@@ -189,19 +202,32 @@ export function DashboardOverview({
       ? `${linePath} L ${points[points.length - 1].x} ${padT + plotH} L ${points[0].x} ${padT + plotH} Z`
       : "";
 
-  // Donut segments (SVG circle stroke-dasharray)
+  // Donut segments (largest-remainder percentage rounding so slices always sum to 100%)
   const donutRadius = 46;
   const donutCircumference = 2 * Math.PI * donutRadius;
+  const rawPcts = groupedDist.map((item) => ((item.stock || 0) / totalStockForDonut) * 100);
+  const roundedPcts = rawPcts.map((p) => Math.floor(p));
+  let remainderPct = groupedDist.length > 0 ? 100 - roundedPcts.reduce((s, v) => s + v, 0) : 0;
+  const orderByFrac = rawPcts
+    .map((p, idx) => ({ idx, frac: p - Math.floor(p) }))
+    .sort((a, b) => b.frac - a.frac);
+  for (const entry of orderByFrac) {
+    if (remainderPct <= 0) break;
+    roundedPcts[entry.idx] += 1;
+    remainderPct -= 1;
+  }
+
   let runningOffset = 0;
-  const donutSegments = stockDist.slice(0, 5).map((item, idx) => {
+  const donutSegments = groupedDist.map((item, idx) => {
     const share = (item.stock || 0) / totalStockForDonut;
-    const pct = Math.round(share * 100);
+    const pct = roundedPcts[idx] ?? 0;
     const dashLen = share * donutCircumference;
+    const gap = groupedDist.length > 1 ? 1.5 : 0;
     const seg = {
       ...item,
       pct,
       color: DONUT_COLORS[idx % DONUT_COLORS.length],
-      dashArray: `${Math.max(0, dashLen - 2)} ${donutCircumference}`,
+      dashArray: `${Math.max(1, dashLen - gap)} ${donutCircumference}`,
       dashOffset: -runningOffset,
     };
     runningOffset += dashLen;
@@ -346,7 +372,7 @@ export function DashboardOverview({
                   </linearGradient>
                 </defs>
 
-                {[0, 0.333, 0.666, 1].map((pct, i) => {
+                {[0, 1 / 3, 2 / 3, 1].map((pct, i) => {
                   const y = padT + plotH - plotH * pct;
                   const tickPaise = Math.round(maxYPaise * pct);
                   return (

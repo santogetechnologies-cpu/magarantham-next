@@ -1,8 +1,7 @@
 import 'server-only';
 import { Fault, service } from './server';
+import { getGlobalCacheState, invalidateStoreCache } from './store-cache';
 import { Profile, publicProduct } from './core';
-
-const CATEGORY_IMAGES_KEY = 'category-images.json';
 
 export function can(profile: Profile, cap: string) {
   return (
@@ -14,39 +13,93 @@ export function can(profile: Profile, cap: string) {
 
 const CATEGORY_META_KEY = 'category-metadata.json';
 const LEGACY_IMAGES_KEY = 'category-images.json';
+const CATEGORY_META_TTL_MS = 60_000;
+const CATEGORY_MISSING_COOLDOWN_MS = 5 * 60_000;
 
 export type CategoryMeta = {
   image_path?: string;
   description?: string;
 };
 
+export function invalidateCategoryMetaCache(): void {
+  const cacheState = getGlobalCacheState();
+  cacheState.categoryMetaCache = null;
+}
+
+function isMissingStorageErr(err: { status?: number; statusCode?: string | number; message?: string } | null | undefined): boolean {
+  if (!err) return false;
+  const status = Number(err.status || 0);
+  const code = String(err.statusCode || '');
+  const msg = String(err.message || '').toLowerCase();
+  return status === 400 || status === 404 || code === '404' || msg.includes('not found') || msg.includes('nosuchkey');
+}
+
 export async function getCategoryMetaMap(): Promise<Record<string, CategoryMeta>> {
-  const db = service();
-  try {
-    const { data } = await db.storage
-      .from('store-media')
-      .download(CATEGORY_META_KEY);
-    if (data) {
-      const parsed = JSON.parse(await data.text());
-      if (parsed && typeof parsed === 'object') return parsed;
-    }
-  } catch {}
-  try {
-    const { data } = await db.storage
-      .from('store-media')
-      .download(LEGACY_IMAGES_KEY);
-    if (data) {
-      const parsed = JSON.parse(await data.text());
-      if (parsed && typeof parsed === 'object') {
-        const converted: Record<string, CategoryMeta> = {};
-        for (const [k, v] of Object.entries(parsed)) {
-          if (typeof v === 'string') converted[k] = { image_path: v };
+  const cacheState = getGlobalCacheState();
+  const now = Date.now();
+  if (cacheState.categoryMetaCache && now < cacheState.categoryMetaCache.expiresAt) {
+    return cacheState.categoryMetaCache.data as Record<string, CategoryMeta>;
+  }
+  if (cacheState.inflightCategoryMeta) {
+    return cacheState.inflightCategoryMeta as Promise<Record<string, CategoryMeta>>;
+  }
+
+  const promise = (async (): Promise<Record<string, CategoryMeta>> => {
+    const db = service();
+    const ts = Date.now();
+    if (ts >= cacheState.categoryMetaMissingUntil) {
+      try {
+        const { data, error } = await db.storage
+          .from('store-media')
+          .download(CATEGORY_META_KEY);
+        if (error) {
+          if (isMissingStorageErr(error as { status?: number; statusCode?: string | number; message?: string })) {
+            cacheState.categoryMetaMissingUntil = ts + CATEGORY_MISSING_COOLDOWN_MS;
+          }
+        } else if (data) {
+          const parsed = JSON.parse(await data.text());
+          if (parsed && typeof parsed === 'object') {
+            cacheState.categoryMetaCache = { data: parsed, expiresAt: ts + CATEGORY_META_TTL_MS };
+            return parsed;
+          }
         }
-        return converted;
-      }
+      } catch {}
     }
-  } catch {}
-  return {};
+
+    if (ts >= cacheState.categoryLegacyMissingUntil) {
+      try {
+        const { data, error } = await db.storage
+          .from('store-media')
+          .download(LEGACY_IMAGES_KEY);
+        if (error) {
+          if (isMissingStorageErr(error as { status?: number; statusCode?: string | number; message?: string })) {
+            cacheState.categoryLegacyMissingUntil = ts + CATEGORY_MISSING_COOLDOWN_MS;
+          }
+        } else if (data) {
+          const parsed = JSON.parse(await data.text());
+          if (parsed && typeof parsed === 'object') {
+            const converted: Record<string, CategoryMeta> = {};
+            for (const [k, v] of Object.entries(parsed)) {
+              if (typeof v === 'string') converted[k] = { image_path: v };
+            }
+            cacheState.categoryMetaCache = { data: converted, expiresAt: ts + CATEGORY_META_TTL_MS };
+            return converted;
+          }
+        }
+      } catch {}
+    }
+
+    const empty: Record<string, CategoryMeta> = {};
+    cacheState.categoryMetaCache = { data: empty, expiresAt: ts + CATEGORY_META_TTL_MS };
+    return empty;
+  })().finally(() => {
+    if (cacheState.inflightCategoryMeta === promise) {
+      cacheState.inflightCategoryMeta = null;
+    }
+  });
+
+  cacheState.inflightCategoryMeta = promise;
+  return promise;
 }
 
 export async function getCategoryImageMap(): Promise<Record<string, string>> {
@@ -63,19 +116,23 @@ export async function saveCategoryMeta(
   meta: { image_path?: string; description?: string },
 ): Promise<void> {
   const db = service();
+  const cacheState = getGlobalCacheState();
   try {
-    const map = await getCategoryMetaMap();
+    const map = { ...(await getCategoryMetaMap()) };
     map[categoryId] = {
       ...(map[categoryId] || {}),
       ...(meta.image_path !== undefined ? { image_path: meta.image_path.trim() } : {}),
       ...(meta.description !== undefined ? { description: meta.description.trim() } : {}),
     };
+    cacheState.categoryMetaCache = { data: map, expiresAt: Date.now() + CATEGORY_META_TTL_MS };
+    cacheState.categoryMetaMissingUntil = 0;
+    invalidateStoreCache();
     await db.storage
       .from('store-media')
       .upload(
         CATEGORY_META_KEY,
         Buffer.from(JSON.stringify(map)),
-        { upsert: true, contentType: 'image/webp' },
+        { upsert: true, contentType: 'image/webp', cacheControl: '300' },
       );
   } catch {}
 }
@@ -101,16 +158,20 @@ export async function saveCategoryImage(
 
 export async function removeCategoryImage(categoryId: string): Promise<void> {
   const db = service();
+  const cacheState = getGlobalCacheState();
   try {
-    const map = await getCategoryMetaMap();
+    const map = { ...(await getCategoryMetaMap()) };
     if (categoryId in map) {
       delete map[categoryId];
+      cacheState.categoryMetaCache = { data: map, expiresAt: Date.now() + CATEGORY_META_TTL_MS };
+      cacheState.categoryMetaMissingUntil = 0;
+      invalidateStoreCache();
       await db.storage
         .from('store-media')
         .upload(
           CATEGORY_META_KEY,
           Buffer.from(JSON.stringify(map)),
-          { upsert: true, contentType: 'image/webp' },
+          { upsert: true, contentType: 'image/webp', cacheControl: '300' },
         );
     }
   } catch {}

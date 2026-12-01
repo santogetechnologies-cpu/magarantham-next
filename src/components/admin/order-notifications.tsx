@@ -71,10 +71,20 @@ export function OrderNotificationsManager({ enabled }: { enabled: boolean }) {
   const [activePopup, setActivePopup] = useState<AdminNotification | null>(null);
   const initializedRef = useRef(false);
   const seenOrdersRef = useRef<Set<string>>(new Set());
+  const soundEnabledRef = useRef(soundEnabled);
+
+  useEffect(() => {
+    soundEnabledRef.current = soundEnabled;
+  }, [soundEnabled]);
 
   useEffect(() => {
     if (!enabled) return;
     seenOrdersRef.current = getSeenSet();
+
+    let cancelled = false;
+    let pollTimer: ReturnType<typeof setTimeout> | null = null;
+    let realtimeSubscribed = false;
+    let consecutiveFailures = 0;
 
     function handleIncoming(n: AdminNotification, isInitialLoad: boolean) {
       if (seenOrdersRef.current.has(n.order_id)) return;
@@ -83,8 +93,21 @@ export function OrderNotificationsManager({ enabled }: { enabled: boolean }) {
 
       if (!isInitialLoad && !n.is_read) {
         setActivePopup(n);
-        if (soundEnabled) playOrderChime();
+        if (soundEnabledRef.current) playOrderChime();
       }
+    }
+
+    function scheduleNextPoll(delayMs: number) {
+      if (cancelled) return;
+      if (pollTimer) clearTimeout(pollTimer);
+      pollTimer = setTimeout(() => {
+        if (cancelled) return;
+        if (document.visibilityState === "visible") {
+          void fetchNotifications();
+        } else {
+          scheduleNextPoll(delayMs);
+        }
+      }, delayMs);
     }
 
     async function fetchNotifications() {
@@ -93,6 +116,8 @@ export function OrderNotificationsManager({ enabled }: { enabled: boolean }) {
           notifications: AdminNotification[];
           unreadCount: number;
         }>("/api/admin/notifications");
+        if (cancelled) return;
+        consecutiveFailures = 0;
         const list = res.notifications || [];
         setNotifications(list);
         setUnreadCount(res.unreadCount || 0);
@@ -102,15 +127,21 @@ export function OrderNotificationsManager({ enabled }: { enabled: boolean }) {
         for (const item of list) {
           handleIncoming(item, isInitial);
         }
-      } catch {
-        // Ignore transient fetch errors
+        // Only fall back to low-frequency polling when Realtime is not subscribed;
+        // once Realtime is healthy, keep a lightweight 2-minute safety reconciliation.
+        scheduleNextPoll(realtimeSubscribed ? 120_000 : 45_000);
+      } catch (err) {
+        if (cancelled) return;
+        const status = Number((err as { status?: number })?.status || 0);
+        // Never retry permission/auth errors automatically
+        if (status === 401 || status === 403) return;
+        consecutiveFailures += 1;
+        const backoffMs = Math.min(180_000, 30_000 * 2 ** (consecutiveFailures - 1));
+        scheduleNextPoll(backoffMs);
       }
     }
 
     void fetchNotifications();
-    const poll = setInterval(() => {
-      if (document.visibilityState === "visible") void fetchNotifications();
-    }, 12000);
 
     // Supabase Realtime subscription
     const supabase = createSupabaseBrowserClient();
@@ -131,16 +162,19 @@ export function OrderNotificationsManager({ enabled }: { enabled: boolean }) {
               handleIncoming(row, false);
             },
           )
-          .subscribe()
+          .subscribe((status) => {
+            realtimeSubscribed = status === "SUBSCRIBED";
+          })
       : null;
 
     return () => {
-      clearInterval(poll);
+      cancelled = true;
+      if (pollTimer) clearTimeout(pollTimer);
       if (channel && supabase) {
         void supabase.removeChannel(channel);
       }
     };
-  }, [enabled, soundEnabled]);
+  }, [enabled]);
 
   if (!enabled) return null;
 

@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { staff, service, origin, json, rate, rpc, ok, failure, Fault } from "@/lib/server";
 import { uuid } from "@/lib/schemas";
 import { parseColours } from "@/lib/core";
+import { invalidateStoreCache } from "@/lib/store-cache";
 
 /**
  * Online Store Setup: every saree with its POS / website readiness.
@@ -98,6 +99,7 @@ export async function POST(req: Request) {
     if (p.published !== undefined) data.published = p.published;
     if (p.description !== undefined) data.description = p.description;
     await rpc("admin_save", { p_actor: s.user.id, p_entity: "products", p_id: p.product_id, p_data: data });
+    invalidateStoreCache();
     try {
       revalidatePath("/", "layout");
       revalidatePath("/shop");

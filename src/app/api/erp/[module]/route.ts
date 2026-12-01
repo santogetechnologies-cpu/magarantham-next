@@ -3,6 +3,7 @@ import {z} from 'zod';
 import {staff,service,origin,json,rate,rpc,ok,failure,Fault} from '@/lib/server';
 import {Capability} from '@/lib/core';
 import {can,enrichCategories,erpReferences,posProducts,removeCategoryImage,saveCategoryImage} from '@/lib/erp-server';
+import {invalidateStoreCache} from '@/lib/store-cache';
 import {erpSchemas,employeeSchema,attendanceSchema,posInput,posCart,purchaseSchema,expenseSchema,payrollInput,id} from '@/lib/erp-schemas';
 const access:Record<string,Capability|'superadmin'|undefined>={reference:undefined,scan:'pos',pos:'pos',pos_quote:'pos',pos_sale:'pos',pos_return:'pos',labels:'inventory',suppliers:'purchases',purchases:'purchases',purchase_status:'purchases',purchase_receive:'purchases',purchase_pay:'purchases',expenses:'expenses',expense_void:'superadmin',expense_review:'superadmin',expense_status:'superadmin',attendance:'attendance',employees:'superadmin',employee_login:'superadmin',product_categories:'superadmin',catalog_discounts:'superadmin',expense_categories:'superadmin',salary_policies:'superadmin',pos_settings:'superadmin',payroll:'superadmin',payroll_preview:'superadmin',payroll_finalize:'superadmin',reports:'reports'};
 export async function GET(req:Request,{params}:{params:Promise<{module:string}>}){try{
@@ -125,7 +126,9 @@ result=await rpc('purchase_save',{p_actor:actor,p_id:p.id,p_data:p.data,p_lines:
  else if(module==='labels'){const p=z.object({ids:z.array(z.string().regex(/^[1-9][0-9]*$/)).min(1).max(500)}).strict().parse(input);await rpc('labels_printed',{p_actor:actor,p_ids:p.ids});}
  else if(module==='payroll'){const p=payrollInput.parse(input);result=await rpc('payroll_from_attendance',{p_actor:actor,p_employee:p.employee_id,p_period:p.period,p_bonus:p.bonus_paise,p_allowances:p.allowances,p_deductions:p.deductions});}
  else if(module==='payroll_finalize'){const p=z.object({id,action:z.enum(['approve','reopen','paid']),reference:z.string().trim().max(100).default(''),method:z.enum(['cash','upi','card','bank']).default('bank'),checked:z.boolean().default(false)}).strict().parse(input);await rpc('payroll_finalize',{p_actor:actor,p_run:p.id,p_action:p.action,p_reference:p.reference,p_method:p.method,p_checked:p.checked});}
- else throw new Fault(404,'NOT_FOUND');return ok({id:result,message:module==='employee_login'?'Login linked. Confirmation email requested for a newly created account.':module==='expenses'&&session.profile.role!=='superadmin'?'Expense sent to the owner for approval.':module==='expense_review'?'Expense review saved.':module==='expense_status'?'Expense status updated.':'Saved.'});
+ else throw new Fault(404,'NOT_FOUND');
+ if(['product_categories','catalog_discounts','pos_sale','pos_return','purchase_receive'].includes(module))invalidateStoreCache();
+ return ok({id:result,message:module==='employee_login'?'Login linked. Confirmation email requested for a newly created account.':module==='expenses'&&session.profile.role!=='superadmin'?'Expense sent to the owner for approval.':module==='expense_review'?'Expense review saved.':module==='expense_status'?'Expense status updated.':'Saved.'});
 }catch(e){return failure(e);}}
 export async function DELETE(req:Request,{params}:{params:Promise<{module:string}>}){try{
  origin(req);const {module}=await params;if(module!=='product_categories'&&module!=='employees'&&module!=='catalog_discounts'&&module!=='suppliers')throw new Fault(403,'CANNOT_DELETE');const session=await staff(module==='suppliers'?'purchases':'superadmin');await rate(req,'erp-write',session.user.id,60);const targetId=id.parse(new URL(req.url).searchParams.get('id'));const db=service();
@@ -144,7 +147,7 @@ export async function DELETE(req:Request,{params}:{params:Promise<{module:string
   try{await db.from('audit_log').insert({actor_id:session.user.id,action:'suppliers.deactivated',entity:'suppliers',entity_id:targetId,details:{name:sup.name,purchase_count:poCount}});}catch{}
   return ok({message:`Supplier "${sup.name}" deactivated (purchase order history preserved).`});
  }
- if(module==='catalog_discounts'){const del=await db.from('catalog_discounts').delete().eq('id',targetId);if(del.error)throw new Fault(503,'DELETE_FAILED');try{await db.from('audit_log').insert({actor_id:session.user.id,action:'catalog_discounts.deleted',entity:'catalog_discounts',entity_id:targetId,details:{}});}catch{}return ok({message:'Discount removed. Prices are back to normal in POS and online.'});}
+ if(module==='catalog_discounts'){const del=await db.from('catalog_discounts').delete().eq('id',targetId);if(del.error)throw new Fault(503,'DELETE_FAILED');invalidateStoreCache();try{await db.from('audit_log').insert({actor_id:session.user.id,action:'catalog_discounts.deleted',entity:'catalog_discounts',entity_id:targetId,details:{}});}catch{}return ok({message:'Discount removed. Prices are back to normal in POS and online.'});}
  if(module==='employees'){
   const {data:emp,error:empErr}=await db.from('employees').select('id,name,profile_id,joined_on').eq('id',targetId).single();
   if(empErr||!emp)throw new Fault(404,'NOT_FOUND');
@@ -194,6 +197,7 @@ export async function DELETE(req:Request,{params}:{params:Promise<{module:string
  const del=await db.from('product_categories').delete().eq('id',catId);
  if(del.error)throw new Fault(409,'DELETE_FAILED','This category could not be deleted.');
  await removeCategoryImage(catId);
+ invalidateStoreCache();
  try{await db.from('audit_log').insert({actor_id:session.user.id,action:'product_categories.deleted',entity:'product_categories',entity_id:catId,details:{name:cat.name,parent_id:cat.parent_id}});}catch{}
  return ok({message:`"${cat.name}" deleted.`});
 }catch(e){return failure(e);}}

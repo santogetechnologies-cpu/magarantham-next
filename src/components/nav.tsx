@@ -48,19 +48,8 @@ export function Nav({
   }, [path]);
 
   useEffect(() => {
-    if (path?.startsWith("/admin")) return;
-    let active = true;
-    api<{ profile?: Profile }>("/api/account/session")
-      .then((res) => {
-        if (active) setProfile(res?.profile ?? null);
-      })
-      .catch(() => {
-        if (active) setProfile(null);
-      });
-    return () => {
-      active = false;
-    };
-  }, [path]);
+    setProfile(initialProfile ?? null);
+  }, [initialProfile]);
 
   if (path?.startsWith("/admin")) return null;
 
