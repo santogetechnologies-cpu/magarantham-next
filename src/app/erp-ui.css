@@ -88,6 +88,10 @@ body:has(.luxury-admin-shell) {
   color: var(--ms-ink);
   letter-spacing: -0.01em;
 }
+.luxury-admin-shell .dashboard-hero-header .hero-main-title,
+.luxury-admin-shell .dashboard-hero-banner .hero-title {
+  color: #FFFFFF;
+}
 .luxury-admin-shell ::selection {
   background: var(--ms-brand-100);
 }
