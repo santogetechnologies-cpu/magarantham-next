@@ -769,6 +769,17 @@ body:has(.luxury-admin-shell) {
   outline: none !important;
   min-height: auto !important;
 }
+.luxury-admin-shell .datatable-search-box .search-symbol {
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  line-height: 1;
+}
+.luxury-admin-shell .datatable-search-input {
+  padding-left: 36px !important;
+  padding-right: 14px !important;
+  border-radius: 999px !important;
+}
 .luxury-admin-shell input::placeholder,
 .luxury-admin-shell textarea::placeholder { color: #a79b9d; }
 .luxury-admin-shell input:disabled,
