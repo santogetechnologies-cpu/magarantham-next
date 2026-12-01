@@ -1036,7 +1036,7 @@ export function CatalogueHierarchyManager({
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="oss-modal"
+            className="luxury-admin-shell oss-modal"
             role="dialog"
             aria-modal="true"
             aria-label={editingProduct?.id ? "Edit saree" : "Add saree"}
