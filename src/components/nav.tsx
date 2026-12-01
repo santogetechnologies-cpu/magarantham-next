@@ -64,6 +64,16 @@ export function Nav({
 
   if (path?.startsWith("/admin")) return null;
 
+  const isStaff = Boolean(profile && profile.role !== "customer");
+  const accountHref = isStaff ? "/admin" : "/account";
+  const accountLabel = !profile
+    ? "Login / My Account"
+    : profile.role === "billing"
+      ? `Billing Dashboard · ${profile.display_name || "Staff"}`
+      : isStaff
+        ? `Admin Dashboard · ${profile.display_name || "Admin"}`
+        : `My Account · ${profile.display_name || "Signed in"}`;
+
   function toggle() {
     if (open) dialog.current?.close();
     else dialog.current?.showModal();
@@ -99,7 +109,7 @@ export function Nav({
             Bag ({cart.reduce((s, x) => s + x.quantity, 0)})
           </Link>
           <Link
-            href="/account"
+            href={accountHref}
             onClick={(e) => {
               if (!profile) {
                 e.preventDefault();
@@ -107,18 +117,12 @@ export function Nav({
               }
             }}
             className={`header-account-link ${profile ? "is-logged-in" : ""}`}
-            aria-label={
-              profile
-                ? `My Account, signed in as ${profile.display_name || "customer"}`
-                : "Login / My Account"
-            }
+            aria-label={accountLabel}
           >
             <UserRoundIcon className="account-icon-svg" />
             {profile && <span className="account-status-dot" aria-hidden="true" />}
             <span className="account-tooltip" role="tooltip">
-              {profile
-                ? `My Account · ${profile.display_name || "Signed in"}`
-                : "Login / My Account"}
+              {accountLabel}
             </span>
           </Link>
         </nav>
@@ -161,7 +165,7 @@ export function Nav({
               Bulk purchase
             </Link>
             <div className="menu-links">
-              <Link href="/account">My account</Link>
+              {!isStaff && <Link href="/account">My account</Link>}
               <Link href="/cart">Shopping bag</Link>
               {!profile ? (
                 <button
@@ -176,6 +180,10 @@ export function Nav({
                 >
                   Sign in
                 </button>
+              ) : isStaff ? (
+                <Link href="/admin">
+                  {profile.role === "billing" ? "Billing Dashboard" : "Admin Dashboard"}
+                </Link>
               ) : (
                 <Link href="/account">Account settings</Link>
               )}

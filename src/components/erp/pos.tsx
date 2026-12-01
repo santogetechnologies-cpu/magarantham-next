@@ -8,6 +8,7 @@ import { Row, useERP } from './shared';
 import { buildCategoryMap, EnhancedOffer, resolveProductOffer } from '@/lib/offers';
 import { UNDEF, ColourOption, colourOptions, scanDecision } from '@/lib/pos-colours';
 import { DEFAULT_TEMPLATES, renderTemplate, whatsappLink } from '@/lib/message-templates';
+import { createSupabaseBrowserClient } from '@/lib/supabase-browser';
 import { CameraScannerModal, CameraScanResult } from './camera-scanner';
 
 type CartLine = {
@@ -103,6 +104,20 @@ export function POS({ profile }: { profile: Profile }) {
   const [barcodeInput, setBarcodeInput] = useState('');
   const [scanning, setScanning] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);
+  const [remoteModalOpen, setRemoteModalOpen] = useState(false);
+  const [remoteCreating, setRemoteCreating] = useState(false);
+  const [remoteSession, setRemoteSession] = useState<{
+    sessionId: string;
+    shortCode: string;
+    token: string;
+    expiresAt: number;
+  } | null>(null);
+  const [remoteStatus, setRemoteStatus] = useState<'disconnected' | 'waiting' | 'connected'>('disconnected');
+  const [remoteDeviceLabel, setRemoteDeviceLabel] = useState('');
+  const [remoteLastBarcode, setRemoteLastBarcode] = useState('');
+  const [remoteQrSvg, setRemoteQrSvg] = useState('');
+  const processedRemoteEventsRef = useRef<Set<string>>(new Set());
+  const remoteSinceRef = useRef<string>('');
   const [lastScanned, setLastScanned] = useState<LastScanned | null>(null);
   const [quote, setQuote] = useState<Row | null>(null);
   const [quoteError, setQuoteError] = useState('');
@@ -885,6 +900,175 @@ export function POS({ profile }: { profile: Profile }) {
       setScanning(false);
     }
   }
+
+  const handleRemoteScanRef = useRef<(payload: {
+    eventId?: string;
+    barcode?: string;
+    product?: Row;
+    unit?: Row | null;
+    scannedAt?: string;
+    deviceLabel?: string;
+  }) => void>(() => {});
+
+  handleRemoteScanRef.current = (payload) => {
+    const eventId = String(payload?.eventId || '');
+    const barcode = String(payload?.barcode || '').trim();
+    if (!eventId || !barcode) return;
+    if (processedRemoteEventsRef.current.has(eventId)) return;
+    processedRemoteEventsRef.current.add(eventId);
+    if (processedRemoteEventsRef.current.size > 500) {
+      const first = processedRemoteEventsRef.current.values().next().value;
+      if (first) processedRemoteEventsRef.current.delete(first);
+    }
+
+    if (payload.scannedAt && payload.scannedAt > remoteSinceRef.current) {
+      remoteSinceRef.current = payload.scannedAt;
+    }
+    setRemoteLastBarcode(barcode);
+    if (payload.deviceLabel) setRemoteDeviceLabel(payload.deviceLabel);
+    setRemoteStatus('connected');
+
+    if (payload.product) {
+      playScanBeep(true);
+      add(payload.product, payload.unit || undefined, barcode);
+      notice(`📱 Mobile Scanner: Added "${payload.product.name}" to bill.`);
+    } else {
+      void scan(barcode);
+    }
+  };
+
+  async function createRemotePairingSession() {
+    setRemoteCreating(true);
+    try {
+      const res = await api<{
+        sessionId: string;
+        shortCode: string;
+        token: string;
+        expiresAt: number;
+      }>('/api/erp/mobile-scanner', { action: 'create_session' });
+
+      processedRemoteEventsRef.current.clear();
+      remoteSinceRef.current = new Date().toISOString();
+      setRemoteSession(res);
+      setRemoteStatus('waiting');
+      setRemoteDeviceLabel('');
+      setRemoteLastBarcode('');
+
+      const pairUrl = `${window.location.origin}/admin/mobile-scanner?token=${encodeURIComponent(res.token)}`;
+      try {
+        const { BrowserQRCodeSvgWriter } = await import('@zxing/browser');
+        const writer = new BrowserQRCodeSvgWriter();
+        const svgEl = writer.write(pairUrl, 220, 220);
+        svgEl.setAttribute('viewBox', '0 0 220 220');
+        svgEl.style.width = '100%';
+        svgEl.style.height = 'auto';
+        setRemoteQrSvg(svgEl.outerHTML);
+      } catch {
+        setRemoteQrSvg('');
+      }
+    } catch (e) {
+      notice((e as Error).message || 'Could not start mobile scanner pairing.');
+    } finally {
+      setRemoteCreating(false);
+    }
+  }
+
+  async function disconnectRemoteScanner() {
+    const sid = remoteSession?.sessionId;
+    setRemoteStatus('disconnected');
+    setRemoteSession(null);
+    setRemoteDeviceLabel('');
+    setRemoteQrSvg('');
+    if (sid) {
+      try {
+        await api('/api/erp/mobile-scanner', {
+          action: 'disconnect',
+          sessionId: sid,
+        });
+      } catch {}
+    }
+    notice('Mobile scanner disconnected.');
+  }
+
+  function openConnectMobileModal() {
+    setRemoteModalOpen(true);
+    if (!remoteSession || remoteStatus === 'disconnected') {
+      void createRemotePairingSession();
+    }
+  }
+
+  // Subscribe to Supabase Realtime Broadcast + fallback polling while pairing session is active
+  useEffect(() => {
+    const sid = remoteSession?.sessionId;
+    if (!sid || remoteStatus === 'disconnected') return;
+
+    const supabase = createSupabaseBrowserClient();
+    const channel = supabase ? supabase.channel(`pos-scanner:${sid}`) : null;
+    if (channel && supabase) {
+      channel
+        .on('broadcast', { event: 'barcode_scan' }, ({ payload }) => {
+          handleRemoteScanRef.current(payload as any);
+        })
+        .on('broadcast', { event: 'scanner_status' }, ({ payload }) => {
+          if (payload?.revoked) {
+            setRemoteStatus('disconnected');
+            setRemoteSession(null);
+            setRemoteDeviceLabel('');
+            notice('Mobile scanner disconnected.');
+          } else if (payload?.connected) {
+            setRemoteStatus('connected');
+            setRemoteDeviceLabel(String(payload.deviceLabel || 'Mobile Phone'));
+            notice(`📱 Mobile scanner connected (${payload.deviceLabel || 'Phone'})`);
+          }
+        })
+        .subscribe();
+    }
+
+    const pollTimer = setInterval(async () => {
+      try {
+        const res = await api<{
+          connected: boolean;
+          revoked: boolean;
+          deviceLabel: string;
+          events: Array<{
+            eventId: string;
+            barcode: string;
+            product?: Row;
+            unit?: Row | null;
+            scannedAt: string;
+            deviceLabel: string;
+          }>;
+        }>(
+          `/api/erp/mobile-scanner?session_id=${encodeURIComponent(sid)}&since=${encodeURIComponent(remoteSinceRef.current)}`,
+        );
+        if (res.revoked) {
+          setRemoteStatus('disconnected');
+          setRemoteSession(null);
+          setRemoteDeviceLabel('');
+          return;
+        }
+        if (res.connected) {
+          setRemoteStatus((prev) => {
+            if (prev !== 'connected') {
+              notice(`📱 Mobile scanner connected (${res.deviceLabel || 'Phone'})`);
+            }
+            return 'connected';
+          });
+          if (res.deviceLabel) setRemoteDeviceLabel(res.deviceLabel);
+        }
+        for (const ev of res.events || []) {
+          handleRemoteScanRef.current(ev);
+        }
+      } catch {}
+    }, 1800);
+
+    return () => {
+      clearInterval(pollTimer);
+      if (supabase && channel) {
+        void supabase.removeChannel(channel);
+      }
+    };
+  }, [remoteSession?.sessionId, remoteStatus]);
 
   async function openBill(
     id: string,
@@ -1710,7 +1894,46 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
               </svg>
               <span>Scan with Camera</span>
             </button>
+            <button
+              type="button"
+              className={`pos-remote-btn ${remoteStatus === 'connected' ? 'connected' : ''}`}
+              onClick={openConnectMobileModal}
+              disabled={busy}
+              title="Pair a mobile phone to scan saree barcodes directly into this bill"
+              aria-label="Connect Mobile Scanner"
+            >
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect width="14" height="20" x="5" y="2" rx="2" ry="2" />
+                <path d="M12 18h.01" />
+              </svg>
+              <span>
+                {remoteStatus === 'connected'
+                  ? 'Mobile Connected'
+                  : 'Connect Mobile Scanner'}
+              </span>
+            </button>
           </div>
+
+          {remoteStatus === 'connected' && (
+            <div className="pos-remote-pill" role="status">
+              <span className="pos-remote-dot" />
+              <span>
+                <strong>Mobile Scanner Connected</strong> ({remoteDeviceLabel || 'Phone'})
+                {remoteLastBarcode && (
+                  <>
+                    {' · '}Latest: <code>{remoteLastBarcode}</code>
+                  </>
+                )}
+              </span>
+              <button
+                type="button"
+                onClick={() => void disconnectRemoteScanner()}
+                className="pos-remote-pill-disc"
+              >
+                Disconnect Mobile
+              </button>
+            </div>
+          )}
 
           {/* Autocomplete Dropdown */}
           {manualDropdownOpen && barcodeInput.trim() && (
@@ -1903,6 +2126,103 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
               setTimeout(() => scannerRef.current?.focus(), 0);
             }}
           />,
+          document.body,
+        )}
+
+      {mounted &&
+        remoteModalOpen &&
+        createPortal(
+          <div
+            className="pos-cam-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Connect Mobile Scanner"
+            onClick={() => setRemoteModalOpen(false)}
+          >
+            <div className="pos-pair-modal" onClick={(e) => e.stopPropagation()}>
+              <div className="pos-cam-header">
+                <div className="pos-cam-title-wrap">
+                  <span className="pos-cam-badge">REMOTE SCANNER PAIRING</span>
+                  <h3>Connect Mobile Scanner</h3>
+                </div>
+                <button
+                  type="button"
+                  className="pos-cam-close-btn"
+                  onClick={() => setRemoteModalOpen(false)}
+                >
+                  ✕ Close
+                </button>
+              </div>
+
+              <div className="pos-pair-body">
+                <div className={`pos-pair-status ${remoteStatus}`}>
+                  <span className="pos-remote-dot" />
+                  <span>
+                    {remoteStatus === 'connected'
+                      ? `Connected · ${remoteDeviceLabel || 'Mobile Phone'}`
+                      : remoteStatus === 'waiting'
+                        ? 'Disconnected · Waiting for phone to scan QR…'
+                        : 'Disconnected'}
+                  </span>
+                </div>
+
+                {remoteCreating ? (
+                  <div className="pos-pair-loading">Generating secure pairing QR code…</div>
+                ) : remoteSession ? (
+                  <>
+                    <div className="pos-pair-qr-box">
+                      {remoteQrSvg ? (
+                        <div
+                          className="pos-pair-qr-svg"
+                          dangerouslySetInnerHTML={{ __html: remoteQrSvg }}
+                        />
+                      ) : (
+                        <p className="pos-pair-fallback-url">
+                          Open <code>/admin/mobile-scanner</code> on your phone and enter the code below.
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="pos-pair-code-box">
+                      <span>Alternative Pairing Code</span>
+                      <strong>
+                        {remoteSession.shortCode.slice(0, 3)} {remoteSession.shortCode.slice(3)}
+                      </strong>
+                      <small>
+                        Open <code>/admin/mobile-scanner</code> on your mobile phone and enter this code, or scan the QR above with your phone camera.
+                      </small>
+                    </div>
+
+                    {remoteLastBarcode && (
+                      <div className="pos-pair-last">
+                        Latest Scanned Barcode: <code>{remoteLastBarcode}</code>
+                      </div>
+                    )}
+                  </>
+                ) : null}
+
+                <div className="pos-pair-actions">
+                  {remoteStatus === 'connected' || remoteSession ? (
+                    <button
+                      type="button"
+                      className="pos-pair-disc-btn"
+                      onClick={() => void disconnectRemoteScanner()}
+                    >
+                      Disconnect Mobile
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="pos-pair-new-btn"
+                    onClick={() => void createRemotePairingSession()}
+                    disabled={remoteCreating}
+                  >
+                    ↻ New QR Code
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>,
           document.body,
         )}
 
