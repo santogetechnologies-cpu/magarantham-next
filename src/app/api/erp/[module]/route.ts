@@ -10,48 +10,9 @@ export async function GET(req:Request,{params}:{params:Promise<{module:string}>}
  if(module==='reference')return ok(await erpReferences(session.profile,url.searchParams.get('module')||undefined));
  if(module==='scan'){
   const rawCode=url.searchParams.get('barcode')||'';
-  // Scanners may append Tab/CR or other control characters; keep the printable code only.
   const code=z.string().trim().min(1).max(100).parse(rawCode.replace(/[\x00-\x1f\x7f]/g,''));
-  const likeCode=code.replace(/[\\%_]/g,m=>'\\'+m);
-  let productId:string|undefined;
-  let unit:Record<string,unknown>|null=null;
-
-  // 1. Check ERP serialized units in product_units (MSU...)
-  if(/^MSU[0-9]+$/i.test(code)){
-   const r=await db.from('product_units').select('id,product_id,state,barcode').eq('barcode',code).maybeSingle();
-   if(r.data){
-    if(r.data.state!=='in_stock')throw new Fault(409,'UNIT_UNAVAILABLE','This serialized unit is already sold or unavailable.');
-    productId=r.data.product_id;
-    unit={...r.data,id:String(r.data.id)};
-   }
-  }
-
-  // 2. Check Products table by barcode (case-insensitive)
-  if(!productId){
-   const r=await db.from('products').select('id').ilike('barcode',likeCode).limit(1).maybeSingle();
-   if(r.data?.id)productId=r.data.id;
-  }
-
-  // 3. Check Products table by SKU (case-insensitive)
-  if(!productId){
-   const r=await db.from('products').select('id').ilike('sku',likeCode).limit(1).maybeSingle();
-   if(r.data?.id)productId=r.data.id;
-  }
-
-  if(!productId)throw new Fault(404,'BARCODE_NOT_FOUND',`Barcode or SKU "${code}" was not found in catalogue.`);
-
-  // 4. Load full product data
-  let r=await db.from('store_catalogue').select('*').eq('id',productId).maybeSingle();
-  if(!r.data){
-   r=await db.from('products').select('*').eq('id',productId).maybeSingle();
-  }
-  if(r.error||!r.data||r.data.archived)throw new Fault(404,'PRODUCT_UNAVAILABLE','This saree is archived or unavailable for sale.');
-
-  const {publicProduct}=await import('@/lib/core');
-  // One barcode per saree: the scan returns its colour split (colours + undefined pieces) so the
-  // cashier picks which colour is being billed.
-  const prodData=publicProduct(r.data);
-  return ok({product:{...prodData,barcode:r.data.barcode||code,stock_on_hand:Number(r.data.stock_on_hand||0),reserved:Number(r.data.reserved||0),category_visible:r.data.category_visible!==false},unit});
+  const {lookupBarcodeForPos}=await import('@/lib/mobile-scanner');
+  return ok(await lookupBarcodeForPos(code));
  }
  if(module==='pos'){const {data:settings,error}=await db.from('pos_settings').select('*').eq('id',true).single();if(error)throw new Fault(503,'ERP_LOAD_FAILED');const {getOffersWithTargets}=await import('@/lib/offers-server');const {isOfferValid}=await import('@/lib/offers');const posOffers=(await getOffersWithTargets().catch(()=>[])).filter(o=>!o.code&&o.apply_in_pos&&isOfferValid(o));return ok({settings,products:(await posProducts()).filter(p=>p.category_visible!==false),offers:posOffers,references:await erpReferences(session.profile)});}
  if(module==='pos_sale'){const saleId=url.searchParams.get('id');let q=db.from('pos_sales').select('*').order('created_at',{ascending:false}).order('id');if(session.profile.role==='billing')q=q.eq('cashier_id',session.user.id);if(saleId)q=q.eq('id',id.parse(saleId));const {data,error}=await q.range(page*50,page*50+50);if(error)throw new Fault(503,'ERP_LOAD_FAILED');return ok({rows:data.slice(0,50),nextPage:data.length>50?page+1:null});}
