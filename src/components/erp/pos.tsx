@@ -6,6 +6,7 @@ import { Profile, money, unitPrice, unitSuffix } from '@/lib/core';
 import { api } from '../api';
 import { Row, useERP } from './shared';
 import { buildCategoryMap, EnhancedOffer, resolveProductOffer } from '@/lib/offers';
+import { UNDEF, ColourOption, colourOptions, scanDecision } from '@/lib/pos-colours';
 import { DEFAULT_TEMPLATES, renderTemplate, whatsappLink } from '@/lib/message-templates';
 import { CameraScannerModal, CameraScanResult } from './camera-scanner';
 
@@ -17,31 +18,6 @@ type CartLine = {
   colours: Record<string, number>;
 };
 
-const UNDEF = 'undef';
-type ColourOption = { key: string; label: string; hex: string; image: string; free: number };
-
-/** Colours (and undefined pieces) still free to bill for this saree, after what is already in the bill. */
-function colourOptions(p: Row | undefined, line?: CartLine): ColourOption[] {
-  if (!p) return [];
-  const colours: Row[] = Array.isArray(p.colours) ? p.colours : [];
-  const inBill = (k: string) => Number(line?.colours?.[k] || 0);
-  const colouredQty = colours.reduce((s, c) => s + Number(c.quantity || 0), 0);
-  const colouredHeld = colours.reduce((s, c) => s + Number(c.reserved || 0), 0);
-  const stock = Number(p.stock_on_hand ?? p.available ?? 0);
-  const undefQty = p.undefined_quantity != null ? Number(p.undefined_quantity) : Math.max(0, stock - colouredQty);
-  const undefHeld = Math.max(0, Number(p.reserved || 0) - colouredHeld);
-  const out: ColourOption[] = colours.map((c) => ({
-    key: String(c.id),
-    label: String(c.colour),
-    hex: String(c.colour_hex || ''),
-    image: String(c.image_path || ''),
-    free: Math.max(0, Number(c.quantity || 0) - Number(c.reserved || 0) - inBill(String(c.id))),
-  }));
-  if (undefQty > 0 || inBill(UNDEF) > 0 || !colours.length) {
-    out.push({ key: UNDEF, label: 'Undefined colour', hex: '', image: '', free: Math.max(0, undefQty - undefHeld - inBill(UNDEF)) });
-  }
-  return out;
-}
 const normaliseLine = (l: Partial<CartLine> & { product_id: string; quantity: number }): CartLine => ({
   product_id: l.product_id,
   quantity: l.quantity,
@@ -782,17 +758,19 @@ export function POS({ profile }: { profile: Profile }) {
     });
     if (!colourKey) {
       // One barcode per saree: work out which colour this piece is.
-      const opts = colourOptions(product, cart.find((l) => l.product_id === product.id)).filter((o) => o.free > 0);
-      if (!opts.length) {
+      // Colours set for this saree -> always ask (every variant + pieces whose colour is not set);
+      // not set up yet -> add straight away.
+      const decision = scanDecision(product, cart.find((l) => l.product_id === product.id));
+      if (decision.action === 'none') {
         notice(`No more pieces of ${product.name} are free to bill.`);
         playScanBeep(false);
         return;
       }
-      if (opts.length > 1) {
+      if (decision.action === 'ask') {
         setColourPick({ product, unit, code: scannedCode });
         return;
       }
-      colourKey = opts[0].key;
+      colourKey = decision.key;
     }
     const key = colourKey;
     let added = false;
@@ -1899,7 +1877,7 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
       {colourPick && (
         <PosColourPicker
           product={colourPick.product}
-          options={colourOptions(colourPick.product, cart.find((l) => l.product_id === colourPick.product.id)).filter((o) => o.free > 0)}
+          options={colourOptions(colourPick.product, cart.find((l) => l.product_id === colourPick.product.id))}
           onPick={(key) => {
             const pick = colourPick;
             setColourPick(null);
@@ -2064,8 +2042,9 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                               </strong>
                               {(() => {
                                 if (!p || !Array.isArray(p.colours) || p.colours.length === 0) return null;
+                                // Configured colours plus "Colour not set" pieces, so the bill matches the store.
                                 const colouredOpts = colourOptions(p, line).filter(
-                                  (o) => o.key !== UNDEF && (o.free > 0 || (line.colours?.[o.key] || 0) > 0)
+                                  (o) => o.free > 0 || (line.colours?.[o.key] || 0) > 0
                                 );
                                 if (colouredOpts.length === 0) return null;
                                 return (
@@ -2073,8 +2052,8 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                                     {colouredOpts.map((o) => {
                                       const n = line.colours?.[o.key] || 0;
                                       return (
-                                        <span key={o.key} className={`pos-colour-chip ${n ? 'active' : ''}`} title={`${o.free} more free`}>
-                                          <i style={{ background: o.hex || '#C49A52' }} />
+                                        <span key={o.key} className={`pos-colour-chip ${n ? 'active' : ''} ${o.key === UNDEF ? 'undef' : ''}`} title={`${o.free} more free`}>
+                                          {o.key !== UNDEF && <i style={{ background: o.hex || '#C49A52' }} />}
                                           {o.label} <small>({o.free} left)</small>
                                           <button type="button" disabled={!n || busy || line.unit_ids.length > 0} onClick={() => dropPiece(line.product_id, o.key)} aria-label={`One less ${o.label}`}>−</button>
                                           <b>{n}</b>
@@ -3867,33 +3846,45 @@ export function Receipt({ sale: s }: { sale: Row }) {
 
 /** Colour chooser shown after scanning a saree that has several colours (keys 1-9, Esc to cancel). */
 function PosColourPicker({ product, options, onPick, onClose }: { product: Row; options: ColourOption[]; onPick: (key: string) => void; onClose: () => void }) {
+  const firstFree = options.findIndex((o) => o.free > 0);
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.key === 'Escape') { e.preventDefault(); onClose(); return; }
       const n = Number(e.key);
-      if (Number.isInteger(n) && n >= 1 && n <= options.length) { e.preventDefault(); onPick(options[n - 1].key); }
+      if (Number.isInteger(n) && n >= 1 && n <= options.length) {
+        e.preventDefault();
+        if (options[n - 1].free > 0) onPick(options[n - 1].key);
+      }
     }
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
   }, [options, onPick, onClose]);
+  const coloured = options.filter((o) => o.key !== UNDEF).length;
   return (
     <div className="cat-modal-backdrop" onClick={onClose} role="presentation">
-      <div className="cat-modal-card" role="dialog" aria-modal="true" aria-label="Choose colour" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 440 }}>
-        <h2 style={{ margin: 0 }}>Which colour?</h2>
+      <div className="cat-modal-card" role="dialog" aria-modal="true" aria-label="Choose colour" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 460 }}>
+        <h2 style={{ margin: 0 }}>Which colour is the customer buying?</h2>
         <p style={{ margin: '4px 0 0', fontSize: 13, color: '#6B4F47' }}>
-          {product.name} · {money(unitPrice(product as any))} · same barcode for all colours
+          {product.name} · {money(unitPrice(product as any))} · {coloured} colour{coloured === 1 ? '' : 's'} set · same barcode for all
         </p>
         <div className="pos-colour-modal-list">
-          {options.map((o, i) => (
-            <button key={o.key} type="button" autoFocus={i === 0} onClick={() => onPick(o.key)}>
-              {o.image ? <img src={o.image} alt="" /> : o.key !== 'undef' ? <i style={{ background: o.hex || '#C49A52' }} /> : <i style={{ background: 'repeating-linear-gradient(45deg,#eee,#eee 3px,#ccc 3px,#ccc 6px)' }} />}
-              <span>
-                <strong>{o.key === 'undef' ? 'Undefined colour' : o.label}</strong>
-                <span className="count"> · {o.free} in stock</span>
-              </span>
-              <kbd>{i + 1}</kbd>
-            </button>
-          ))}
+          {options.map((o, i) => {
+            const out = o.free < 1;
+            return (
+              <button key={o.key} type="button" autoFocus={i === firstFree} disabled={out} onClick={() => onPick(o.key)} className={o.key === UNDEF ? 'undef' : ''}>
+                {o.image ? <img src={o.image} alt="" /> : o.key !== UNDEF ? <i style={{ background: o.hex || '#C49A52' }} /> : <i style={{ background: 'repeating-linear-gradient(45deg,#eee,#eee 3px,#ccc 3px,#ccc 6px)' }} />}
+                <span>
+                  <strong>{o.label}</strong>
+                  <span className="count">
+                    {' · '}
+                    {out ? (o.held > 0 ? `sold out here · ${o.held} held for online orders` : 'sold out') : `${o.free} in stock${o.held > 0 ? ` · ${o.held} held online` : ''}`}
+                  </span>
+                  {o.key === UNDEF && <small className="count" style={{ display: 'block' }}>Pieces not yet set up in Online Store Setup</small>}
+                </span>
+                <kbd>{i + 1}</kbd>
+              </button>
+            );
+          })}
         </div>
         <button type="button" className="button outline-btn" onClick={onClose}>Cancel (Esc)</button>
       </div>
