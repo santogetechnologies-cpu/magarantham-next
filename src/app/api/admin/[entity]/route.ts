@@ -116,17 +116,25 @@ export async function GET(
       // Employees and attendance
       const { data: empData } = await db
         .from("employees")
-        .select("id,code,name,department,designation,active")
-        .eq("active", true);
+        .select("id,code,name,department,designation,joined_on,active")
+        .eq("active", true)
+        .order("name");
       const totalEmployees = empData?.length || 0;
 
       const todayStr = new Date().toISOString().slice(0, 10);
       const monthStartStr = `${todayStr.slice(0, 7)}-01`;
+      const thirtyDaysAgo = new Date();
+      thirtyDaysAgo.setUTCDate(thirtyDaysAgo.getUTCDate() - 29);
+      const since30Str = thirtyDaysAgo.toISOString().slice(0, 10);
 
       const { data: todayAttendance } = await db
         .from("attendance")
         .select("employee_id,status,work_on")
         .eq("work_on", todayStr);
+
+      const attStatusByEmp = new Map<string, string>(
+        (todayAttendance || []).map((a) => [String(a.employee_id), String(a.status)]),
+      );
 
       const presentList =
         todayAttendance?.filter((a) =>
@@ -140,6 +148,56 @@ export async function GET(
         totalEmployees - presentToday - onLeaveToday,
       );
 
+      const staffAttendanceList = (empData || []).slice(0, 8).map((emp) => {
+        const rawStatus = attStatusByEmp.get(String(emp.id)) || "";
+        const status = ["full_day", "half_day", "permission"].includes(rawStatus)
+          ? "Present"
+          : rawStatus === "leave"
+            ? "Leave"
+            : "Absent";
+        return {
+          id: emp.id,
+          name: emp.name,
+          department: emp.department || "",
+          status,
+        };
+      });
+
+      // Growth comparisons vs start of month
+      const productsBeforeMonth = productsList.filter(
+        (p) => String(p.created_at || "") < `${monthStartStr}T00:00:00`,
+      ).length;
+      const sareesGrowthPct =
+        productsBeforeMonth > 0
+          ? Math.round(((totalProducts - productsBeforeMonth) / productsBeforeMonth) * 100)
+          : totalProducts > 0
+            ? 100
+            : 0;
+
+      const { data: monthMovements } = await db
+        .from("inventory_movements")
+        .select("delta")
+        .gte("created_at", `${monthStartStr}T00:00:00Z`);
+      const netMonthDelta = (monthMovements || []).reduce(
+        (sum, m) => sum + Number(m.delta || 0),
+        0,
+      );
+      const stockAtMonthStart = totalStockQuantity - netMonthDelta;
+      const stockGrowthPct =
+        stockAtMonthStart > 0
+          ? Math.round((netMonthDelta / stockAtMonthStart) * 100)
+          : netMonthDelta > 0
+            ? 100
+            : 0;
+
+      const staffBeforeMonth = (empData || []).filter(
+        (e) => !e.joined_on || String(e.joined_on) < monthStartStr,
+      ).length;
+      const staffGrowthPct =
+        staffBeforeMonth > 0
+          ? Math.round(((totalEmployees - staffBeforeMonth) / staffBeforeMonth) * 100)
+          : 0;
+
       // Active offers
       const { count: activeOffersCount } = await db
         .from("offers")
@@ -147,65 +205,68 @@ export async function GET(
         .eq("active", true);
       const activeOffers = activeOffersCount || 0;
 
-      // Sales: today & monthly
+      // Sales: today & 30-day window (covers current month & 7/14/30d trend)
       const { data: todayOrders } = await db
         .from("orders")
-        .select("total_paise,created_at,status,customer_id")
+        .select("id,customer_id,total_paise,created_at,status")
         .gte("created_at", `${todayStr}T00:00:00Z`)
         .not("status", "in", '("cancelled","expired")');
 
       const { data: todayPos } = await db
         .from("pos_sales")
-        .select("total_paise,created_at,customer_phone,customer_name")
+        .select("id,customer_name,customer_phone,total_paise,created_at")
         .gte("created_at", `${todayStr}T00:00:00Z`);
 
       const todaySales =
         (todayOrders?.reduce((s, o) => s + (o.total_paise || 0), 0) || 0) +
         (todayPos?.reduce((s, p) => s + (p.total_paise || 0), 0) || 0);
 
-      const todayInvoices = (todayOrders?.length || 0) + (todayPos?.length || 0);
+      const todayInvoicesCount = (todayOrders?.length || 0) + (todayPos?.length || 0);
       const customerSet = new Set<string>();
       for (const o of todayOrders || []) {
-        if (o.customer_id) customerSet.add(`o:${o.customer_id}`);
+        if (o.customer_id) customerSet.add(`c:${o.customer_id}`);
       }
       for (const p of todayPos || []) {
-        const key = (p.customer_phone || p.customer_name || "").trim();
-        customerSet.add(key ? `p:${key}` : `p:${p.created_at}`);
+        const key = (p.customer_phone || "").trim() || (p.customer_name || "").trim() || p.id;
+        if (key) customerSet.add(`p:${key}`);
       }
-      const todayCustomers = customerSet.size;
+      const todayCustomersCount = customerSet.size;
 
-      const attStatusMap = new Map(
-        (todayAttendance || []).map((a) => [a.employee_id, a.status]),
-      );
-      const staffToday = (empData || []).slice(0, 6).map((emp) => {
-        const rawStatus = attStatusMap.get(emp.id) || "";
-        const status = ["full_day", "half_day", "permission"].includes(rawStatus)
-          ? "present"
-          : rawStatus === "leave"
-            ? "leave"
-            : "absent";
-        return {
-          id: emp.id,
-          name: emp.name,
-          department: emp.department || emp.designation || "Staff",
-          status,
-        };
-      });
+      // Average bill interval today in MM:SS (00:00 if < 2 bills)
+      let avgBillTime = "00:00";
+      const allBillTimes = [
+        ...(todayOrders || []).map((o) => new Date(o.created_at).getTime()),
+        ...(todayPos || []).map((p) => new Date(p.created_at).getTime()),
+      ]
+        .filter((t) => Number.isFinite(t))
+        .sort((a, b) => a - b);
+      if (allBillTimes.length >= 2) {
+        const spanSec = Math.round((allBillTimes[allBillTimes.length - 1] - allBillTimes[0]) / 1000);
+        const avgSec = Math.max(0, Math.round(spanSec / (allBillTimes.length - 1)));
+        const mins = Math.min(99, Math.floor(avgSec / 60));
+        const secs = avgSec % 60;
+        avgBillTime = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+      }
 
-      const { data: monthOrders } = await db
+      const rangeStart = since30Str < monthStartStr ? since30Str : monthStartStr;
+      const { data: rangeOrders } = await db
         .from("orders")
         .select("total_paise,created_at,status")
-        .gte("created_at", `${monthStartStr}T00:00:00Z`)
+        .gte("created_at", `${rangeStart}T00:00:00Z`)
         .not("status", "in", '("cancelled","expired")');
 
-      const { data: monthPos } = await db
+      const { data: rangePos } = await db
         .from("pos_sales")
         .select("total_paise,created_at")
-        .gte("created_at", `${monthStartStr}T00:00:00Z`);
+        .gte("created_at", `${rangeStart}T00:00:00Z`);
 
       const monthlySales =
-        (monthOrders?.reduce((s, o) => s + (o.total_paise || 0), 0) || 0) +
-        (monthPos?.reduce((s, p) => s + (p.total_paise || 0), 0) || 0);
+        (rangeOrders || [])
+          .filter((o) => String(o.created_at || "").slice(0, 10) >= monthStartStr)
+          .reduce((s, o) => s + (o.total_paise || 0), 0) +
+        (rangePos || [])
+          .filter((p) => String(p.created_at || "").slice(0, 10) >= monthStartStr)
+          .reduce((s, p) => s + (p.total_paise || 0), 0);
 
       // Recent Orders
       const { data: recentOrders } = await db
@@ -221,12 +282,12 @@ export async function GET(
         .order("created_at", { ascending: false })
         .limit(6);
 
-      // Daily Sales (last 7 days trend)
+      // Daily Sales (last 30 days trend; frontend slices 7 / 14 / 30 days)
       const dailySalesMap = new Map<
         string,
         { date: string; label: string; online: number; pos: number; total: number }
       >();
-      for (let i = 6; i >= 0; i--) {
+      for (let i = 29; i >= 0; i--) {
         const d = new Date();
         d.setUTCDate(d.getUTCDate() - i);
         const dateKey = d.toISOString().slice(0, 10);
@@ -243,7 +304,7 @@ export async function GET(
         });
       }
 
-      for (const o of monthOrders || []) {
+      for (const o of rangeOrders || []) {
         const d = o.created_at?.slice(0, 10);
         if (d && dailySalesMap.has(d)) {
           const entry = dailySalesMap.get(d)!;
@@ -251,7 +312,7 @@ export async function GET(
           entry.total += o.total_paise || 0;
         }
       }
-      for (const p of monthPos || []) {
+      for (const p of rangePos || []) {
         const d = p.created_at?.slice(0, 10);
         if (d && dailySalesMap.has(d)) {
           const entry = dailySalesMap.get(d)!;
@@ -259,7 +320,8 @@ export async function GET(
           entry.total += p.total_paise || 0;
         }
       }
-      const dailySales = Array.from(dailySalesMap.values());
+      const dailySales30 = Array.from(dailySalesMap.values());
+      const dailySales = dailySales30.slice(-7);
 
       let cashierSummary: Record<string, unknown> | null = null;
       if (s.profile.role === "billing") {
@@ -358,11 +420,16 @@ export async function GET(
           activeOffers,
           todaySales,
           monthlySales,
-          todayInvoices,
-          todayCustomers,
+          todayInvoicesCount,
+          todayCustomersCount,
+          avgBillTime,
+          sareesGrowthPct,
+          stockGrowthPct,
+          staffGrowthPct,
         },
         visualizations: {
           dailySales,
+          dailySales30,
           stockDistribution: stockDistribution.slice(0, 6),
           attendanceOverview: {
             total: totalEmployees,
@@ -370,7 +437,7 @@ export async function GET(
             absent: absentToday,
             onLeave: onLeaveToday,
           },
-          staffToday,
+          staffAttendanceList,
           lowStockAlerts,
           recentOrders: recentOrders || [],
           recentMovements: recentMovements || [],
@@ -378,21 +445,21 @@ export async function GET(
         readiness:
           s.profile.role === "superadmin"
             ? {
-                gateway: Boolean(
-                  process.env.RAZORPAY_KEY_ID &&
-                    process.env.RAZORPAY_KEY_SECRET,
-                ),
-                gateway_webhook: Boolean(process.env.RAZORPAY_WEBHOOK_SECRET),
-                email: Boolean(
-                  process.env.RESEND_API_KEY && process.env.ORDER_FROM_EMAIL,
-                ),
-                captcha: Boolean(process.env.TURNSTILE_SECRET_KEY),
-                tracking_webhook: Boolean(process.env.TRACKING_WEBHOOK_SECRET),
-                cron: Boolean(
-                  process.env.CRON_SECRET &&
-                    process.env.CRON_SECRET.length >= 32,
-                ),
-              }
+              gateway: Boolean(
+                process.env.RAZORPAY_KEY_ID &&
+                process.env.RAZORPAY_KEY_SECRET,
+              ),
+              gateway_webhook: Boolean(process.env.RAZORPAY_WEBHOOK_SECRET),
+              email: Boolean(
+                process.env.RESEND_API_KEY && process.env.ORDER_FROM_EMAIL,
+              ),
+              captcha: Boolean(process.env.TURNSTILE_SECRET_KEY),
+              tracking_webhook: Boolean(process.env.TRACKING_WEBHOOK_SECRET),
+              cron: Boolean(
+                process.env.CRON_SECRET &&
+                process.env.CRON_SECRET.length >= 32,
+              ),
+            }
             : null,
       });
     }
@@ -466,7 +533,7 @@ export async function GET(
     const { data, error } = await q.range(page * 100, page * 100 + 100);
     if (error) {
       const detail =
-        error.code === "42501" || !(process.env.SUPABASE_SERVICE_ROLE_KEY||process.env.SUPABASE_SECRET_KEY)
+        error.code === "42501" || !(process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY)
           ? "Missing SUPABASE_SERVICE_ROLE_KEY in .env.local. Add your Supabase Secret / service_role key and restart the server."
           : undefined;
       throw new Fault(503, "LOAD_FAILED", detail);
@@ -616,14 +683,14 @@ export async function POST(
           reason: p.reason,
           notes: p.notes,
         });
-      } catch {}
+      } catch { }
 
       try {
         revalidatePath("/", "layout");
         revalidatePath("/shop");
         revalidatePath("/category/[slug]", "page");
         revalidatePath("/products/[slug]", "page");
-      } catch {}
+      } catch { }
     } else if (entity === "profiles") {
       const p = z
         .object({
@@ -701,7 +768,7 @@ export async function POST(
         revalidatePath("/shop");
         revalidatePath("/category/[slug]", "page");
         revalidatePath("/products/[slug]", "page");
-      } catch {}
+      } catch { }
 
       return ok({ id, message: "Festival offer saved successfully." });
     } else if (entity in schemaFor) {
@@ -753,7 +820,7 @@ export async function POST(
               change_reason: "Admin dashboard update",
               changed_by: s.user.id,
             });
-          } catch {}
+          } catch { }
         }
       }
 
@@ -774,7 +841,7 @@ export async function POST(
           revalidatePath("/shop");
           revalidatePath("/category/[slug]", "page");
           revalidatePath("/products/[slug]", "page");
-        } catch {}
+        } catch { }
       }
 
       return ok({ id, message: "Saved." });
@@ -920,7 +987,7 @@ export async function DELETE(
         revalidatePath("/shop");
         revalidatePath("/category/[slug]", "page");
         revalidatePath("/products/[slug]", "page");
-      } catch {}
+      } catch { }
     } else if (entity === "offers") {
       await deleteOfferWithTargets(id);
       try {
@@ -928,7 +995,7 @@ export async function DELETE(
         revalidatePath("/shop");
         revalidatePath("/category/[slug]", "page");
         revalidatePath("/products/[slug]", "page");
-      } catch {}
+      } catch { }
       message = "Festival offer deleted successfully.";
     } else {
       const del = await db.from(entity).delete().eq("id", id);
@@ -942,7 +1009,7 @@ export async function DELETE(
         try {
           revalidatePath("/", "layout");
           revalidatePath("/shop");
-        } catch {}
+        } catch { }
       }
     }
 
@@ -954,7 +1021,7 @@ export async function DELETE(
         entity_id: id,
         details: {},
       });
-    } catch {}
+    } catch { }
 
     return ok({ message, archived: archivedInstead });
   } catch (e) {

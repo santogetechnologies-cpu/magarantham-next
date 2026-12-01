@@ -847,32 +847,30 @@ export function Admin({
             <OrderView id={orderId} admin />
           ) : (
             <>
-              {section !== "product-new" && section !== "products" && (
+              {section && section !== "dashboard" && section !== "product-new" && section !== "products" && (
                 <PageHeader
                   section={section}
                   actions={
-                    section && section !== "dashboard" ? (
-                      <>
+                    <>
+                      <button
+                        className="ms-btn ms-btn-ghost ms-btn-sm"
+                        onClick={() => void load()}
+                        disabled={busy}
+                      >
+                        Refresh
+                      </button>
+                      {section === "inventory" && (
                         <button
-                          className="ms-btn ms-btn-ghost ms-btn-sm"
-                          onClick={() => void load()}
-                          disabled={busy}
+                          className="ms-btn ms-btn-primary ms-btn-sm"
+                          onClick={() => {
+                            setStockModalProductId("");
+                            setStockModalOpen(true);
+                          }}
                         >
-                          Refresh
+                          + Record stock movement
                         </button>
-                        {section === "inventory" && (
-                          <button
-                            className="ms-btn ms-btn-primary ms-btn-sm"
-                            onClick={() => {
-                              setStockModalProductId("");
-                              setStockModalOpen(true);
-                            }}
-                          >
-                            + Record stock movement
-                          </button>
-                        )}
-                      </>
-                    ) : undefined
+                      )}
+                    </>
                   }
                 />
               )}

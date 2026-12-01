@@ -160,6 +160,11 @@ export function AdminTopbar({
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
           </button>
           <nav className="ms-crumbs" aria-label="Breadcrumb">
+            <Link href="/admin" className="ms-crumb-home" aria-label="Dashboard Home">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 3 2 12h3v8h6v-6h2v6h6v-8h3L12 3Z" />
+              </svg>
+            </Link>
             <Link href="/admin">ERP</Link>
             <span aria-hidden="true">/</span>
             <strong>{title}</strong>
@@ -168,7 +173,7 @@ export function AdminTopbar({
 
         <button type="button" className="ms-top-search" onClick={() => setPaletteOpen(true)}>
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
-          <span>Search pages, sarees…</span>
+          <span>Search sarees, customers…</span>
           <kbd>Ctrl K</kbd>
         </button>
 
@@ -176,20 +181,24 @@ export function AdminTopbar({
           <OrderNotificationsManager enabled={Boolean(canOrders)} />
           {now && (
             <span className="ms-top-date" suppressHydrationWarning>
-              {now.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })}
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" aria-hidden="true">
+                <rect width="18" height="18" x="3" y="4" rx="2" />
+                <path d="M16 2v4M8 2v4M3 10h18" />
+              </svg>
+              <span>{now.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })}</span>
               <b>{now.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}</b>
             </span>
           )}
-          {canPos && section !== "pos" && (
+          {canPos && section !== "pos" && section !== "" && section !== "dashboard" && (
             <Link href="/admin/pos" className="ms-btn ms-btn-soft ms-btn-sm">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2" /><path d="M8 21h8M12 18v3" /></svg>
               New bill
             </Link>
           )}
           {canCatalogue && (
-            <Link href="/admin/products?action=new" className="ms-btn ms-btn-primary ms-btn-sm">
+            <Link href="/admin/products?action=new" className="ms-btn ms-btn-primary ms-btn-sm ms-top-add-btn">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-              Add saree
+              Add Saree
             </Link>
           )}
         </div>

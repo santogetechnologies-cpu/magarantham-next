@@ -580,6 +580,7 @@ export function AdminSidebar({
       .toUpperCase() || "MS";
 
   const [filter, setFilter] = useState("");
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const q = filter.trim().toLowerCase();
 
   return (
@@ -589,12 +590,23 @@ export function AdminSidebar({
       )}
 
       <aside className={`luxury-admin-sidebar ms-side ${isOpen ? "open" : ""}`}>
-        <div className="ms-side-brand">
-          <Link href="/admin" className="ms-brand-link" onClick={onClose}>
-            <span className="ms-brand-mark" aria-hidden="true">M</span>
-            <span className="ms-brand-text">
-              <strong>Magarantham</strong>
-              <small lang="ta">மகரந்தம் சில்க்ஸ் · ERP</small>
+        <div className="ms-side-brand ms-side-brand-lotus">
+          <Link href="/admin" className="ms-brand-link-lotus" onClick={onClose}>
+            <span className="ms-lotus-emblem" aria-hidden="true">
+              <svg width="42" height="28" viewBox="0 0 64 42" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M32 6C27 14 27 24 32 32C37 24 37 14 32 6Z" />
+                <path d="M32 32C22 28 17 19 19 10C25 14 29 21 32 32Z" />
+                <path d="M32 32C42 28 47 19 45 10C39 14 35 21 32 32Z" />
+                <path d="M32 33C19 33 10 26 8 17C16 19 23 24 32 33Z" />
+                <path d="M32 33C45 33 54 26 56 17C48 19 41 24 32 33Z" />
+                <path d="M18 37C24 35 40 35 46 37" strokeWidth="1.8" />
+              </svg>
+            </span>
+            <strong className="ms-brand-serif">Magarantham</strong>
+            <span className="ms-brand-sub-line">
+              <i />
+              <small>ERP Solutions</small>
+              <i />
             </span>
           </Link>
           {onClose && (
@@ -670,21 +682,51 @@ export function AdminSidebar({
         </nav>
 
         <div className="ms-side-foot">
-          <div className="ms-user">
+          <button
+            type="button"
+            className="ms-user ms-user-toggle"
+            onClick={() => setProfileMenuOpen((v) => !v)}
+            aria-expanded={profileMenuOpen}
+          >
             <span className="ms-avatar">{initials}</span>
             <span className="ms-user-text">
               <strong>{profile.display_name || profile.email.split("@")[0]}</strong>
               <small>{roleDisplay}</small>
             </span>
-          </div>
-          <div className="ms-foot-actions">
-            <Link href="/" target="_blank" className="ms-foot-btn" title="Open the online store in a new tab">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M3 9h18l-2 11H5Z" /><path d="M8 9V6a4 4 0 0 1 8 0v3" /></svg>
-              Store
+            <svg className={`ms-chevron ${profileMenuOpen ? "open" : ""}`} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          </button>
+          {profileMenuOpen && (
+            <div className="ms-user-dropdown">
+              <Link href="/" target="_blank" className="ms-foot-link" onClick={onClose}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M3 9h18l-2 11H5Z" /><path d="M8 9V6a4 4 0 0 1 8 0v3" /></svg>
+                <span>Open Storefront</span>
+              </Link>
+              {permitted("superadmin") && (
+                <Link href="/admin/settings" className="ms-foot-link" onClick={onClose}>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" /></svg>
+                  <span>Settings</span>
+                </Link>
+              )}
+              <Link href="/admin/app-workflows" className="ms-foot-link" onClick={onClose}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><path d="M12 17h.01" /></svg>
+                <span>Help &amp; Support</span>
+              </Link>
+            </div>
+          )}
+          <div className="ms-foot-links-row">
+            {permitted("superadmin") && (
+              <Link href="/admin/settings" className="ms-foot-btn" title="Store Settings" onClick={onClose}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" /></svg>
+                Settings
+              </Link>
+            )}
+            <Link href="/admin/app-workflows" className="ms-foot-btn" title="Help & Support" onClick={onClose}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><path d="M12 17h.01" /></svg>
+              Support
             </Link>
-            <button type="button" onClick={handleSignOut} className="ms-foot-btn" title="Sign out">
+            <button type="button" onClick={handleSignOut} className="ms-foot-btn ms-logout-btn" title="Logout">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" /></svg>
-              Sign out
+              Logout
             </button>
           </div>
         </div>
