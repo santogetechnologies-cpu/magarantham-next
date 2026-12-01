@@ -161,6 +161,9 @@ export default async function Page({
         );
       redirect(route === "checkout" ? "/login?returnTo=/checkout" : "/login");
     }
+    if (session.profile.role !== "customer") {
+      redirect("/admin");
+    }
     if (route === "checkout") return <Checkout {...store} profile={session.profile} />;
     if (route === "account")
       return (

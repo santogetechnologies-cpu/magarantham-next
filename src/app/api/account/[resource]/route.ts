@@ -39,6 +39,13 @@ export async function GET(
       }
     }
     const s = await identity();
+    if (s.profile.role !== "customer") {
+      throw new Fault(
+        403,
+        "CUSTOMER_ONLY",
+        "Customer account data is only accessible to customer accounts.",
+      );
+    }
     const db = service();
 
     if (resource === "summary") {
@@ -119,6 +126,13 @@ export async function POST(
   try {
     origin(req);
     const s = await identity();
+    if (s.profile.role !== "customer") {
+      throw new Fault(
+        403,
+        "CUSTOMER_ONLY",
+        "Customer account actions are only accessible to customer accounts.",
+      );
+    }
     await rate(req, "account-write", s.user.id, 60);
     const { resource } = await params;
     const input = await json(req, 350000);

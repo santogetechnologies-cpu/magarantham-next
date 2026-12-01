@@ -111,7 +111,7 @@ export async function POST(
       return ok({
         redirect:
           session.profile.role === "customer"
-            ? "/"
+            ? "/account"
             : "/admin",
       });
     }

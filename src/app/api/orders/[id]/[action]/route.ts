@@ -29,6 +29,13 @@ export async function GET(
 ) {
   try {
     const s = await identity();
+    if (s.profile.role !== "customer") {
+      throw new Fault(
+        403,
+        "CUSTOMER_ONLY",
+        "Use the Admin or Billing dashboard to view customer orders.",
+      );
+    }
     const { id, action } = await params;
     uuid.parse(id);
     if (action !== "view") throw new Fault(404, "NOT_FOUND");
@@ -94,6 +101,13 @@ export async function POST(
   try {
     origin(req);
     const s = await identity();
+    if (s.profile.role !== "customer") {
+      throw new Fault(
+        403,
+        "CUSTOMER_ONLY",
+        "Use the Admin or Billing dashboard to view customer orders.",
+      );
+    }
     const { id, action } = await params;
     uuid.parse(id);
     await rate(req, "order-action", s.user.id, 30);
