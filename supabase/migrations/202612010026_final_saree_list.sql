@@ -274,6 +274,12 @@ begin
       delete from public.product_colours where product_id = old.id and reserved = 0;
       update public.product_colours set quantity = reserved, updated_at = now() where product_id = old.id;
       if old.stock_on_hand > old.reserved then
+        -- Old stock is thrown away. Its stickers may not match the old count (earlier versions deleted
+        -- stickers of archived sarees), so first give it exactly one sticker per counted piece, then
+        -- drop the stock to what unpaid orders still hold; the sticker trigger removes the rest.
+        update public.product_units set state = 'removed', updated_at = now() where product_id = old.id and state = 'in_stock';
+        insert into public.product_units(product_id, barcode)
+        select old.id, 'MSU' || lpad(nextval('private.unit_barcode_seq')::text, 12, '0') from generate_series(1, old.stock_on_hand);
         insert into public.inventory_movements(product_id, actor_id, delta, reason)
         values (old.id, actor, old.reserved - old.stock_on_hand, 'Removed: replaced by final saree list');
         update public.products set stock_on_hand = old.reserved where id = old.id;

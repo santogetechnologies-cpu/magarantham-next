@@ -32,6 +32,11 @@ before(async () => {
       const red = (await one("select id from product_colours where product_id=$1", [ordered])).id;
       await db.query("select create_checkout($1,$2,$3,$4,'upi',null)", [customer, uid(), JSON.stringify([{ product_id: ordered, colour_id: red, quantity: 1 }]),
         JSON.stringify({ name: "Test", phone: "9876543210", line1: "1 Main Road", line2: "", city: "Nagercoil", state: "TN", pin: "629003" })]);
+      // As on the live database: stickers of some old sarees no longer match their stock count.
+      await db.query("delete from product_units where id in (select id from product_units where product_id=$1 and state='in_stock' order by id limit 2)", [ordered]);
+      const other = (await one("select id from products where sku='MS-WK-02'")).id;
+      await db.query("update product_units set state='removed' where product_id=$1 and state='in_stock'", [other]);
+      await db.query("insert into order_items(order_id,product_id,name,image_path,quantity,unit_price_paise,list_price_paise,line_total_paise) select order_id,$1,'Old',''::text,1,1,1,1 from order_items limit 1", [other]);
       categoriesBefore = await q("select id,name,parent_id,active from product_categories order by id");
     }
     await db.exec(await migration(file));
@@ -83,7 +88,8 @@ test("4. old sarees removed; one with a customer order is kept hidden for histor
   assert.equal(Number((await one("select count(*) n from products where sku ~ '^MS-(WK|CB|SD|AK)-' and not archived")).n), 0);
   const kept = await one("select archived, published, stock_on_hand, reserved from products where id=$1", [ordered]);
   assert.deepEqual(kept, { archived: true, published: false, stock_on_hand: 1, reserved: 1 }, "only the piece held by the order remains");
-  assert.equal(Number((await one("select count(*) n from products where archived")).n), 1);
+  assert.equal(Number((await one("select count(*) n from products where archived")).n), 2);
+  assert.equal(Number((await one("select stock_on_hand from products where sku='MS-WK-02'")).stock_on_hand), 0, "old stock thrown away even with mismatched stickers");
   assert.deepEqual(await q("select id,name,parent_id,active from product_categories order by id"), categoriesBefore);
   assert.equal(Number((await one("select count(*) n from purchases where supplier_invoice in ('203','OPENING-CB-P1','OPENING-WK','SDHS-685/26-27')")).n), 0);
 });
