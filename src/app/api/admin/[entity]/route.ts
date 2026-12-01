@@ -150,18 +150,47 @@ export async function GET(
       // Sales: today & monthly
       const { data: todayOrders } = await db
         .from("orders")
-        .select("total_paise,created_at,status")
+        .select("total_paise,created_at,status,customer_id")
         .gte("created_at", `${todayStr}T00:00:00Z`)
         .not("status", "in", '("cancelled","expired")');
 
       const { data: todayPos } = await db
         .from("pos_sales")
-        .select("total_paise,created_at")
+        .select("total_paise,created_at,customer_phone,customer_name")
         .gte("created_at", `${todayStr}T00:00:00Z`);
 
       const todaySales =
         (todayOrders?.reduce((s, o) => s + (o.total_paise || 0), 0) || 0) +
         (todayPos?.reduce((s, p) => s + (p.total_paise || 0), 0) || 0);
+
+      const todayInvoices = (todayOrders?.length || 0) + (todayPos?.length || 0);
+      const customerSet = new Set<string>();
+      for (const o of todayOrders || []) {
+        if (o.customer_id) customerSet.add(`o:${o.customer_id}`);
+      }
+      for (const p of todayPos || []) {
+        const key = (p.customer_phone || p.customer_name || "").trim();
+        customerSet.add(key ? `p:${key}` : `p:${p.created_at}`);
+      }
+      const todayCustomers = customerSet.size;
+
+      const attStatusMap = new Map(
+        (todayAttendance || []).map((a) => [a.employee_id, a.status]),
+      );
+      const staffToday = (empData || []).slice(0, 6).map((emp) => {
+        const rawStatus = attStatusMap.get(emp.id) || "";
+        const status = ["full_day", "half_day", "permission"].includes(rawStatus)
+          ? "present"
+          : rawStatus === "leave"
+            ? "leave"
+            : "absent";
+        return {
+          id: emp.id,
+          name: emp.name,
+          department: emp.department || emp.designation || "Staff",
+          status,
+        };
+      });
 
       const { data: monthOrders } = await db
         .from("orders")
@@ -329,6 +358,8 @@ export async function GET(
           activeOffers,
           todaySales,
           monthlySales,
+          todayInvoices,
+          todayCustomers,
         },
         visualizations: {
           dailySales,
@@ -339,6 +370,7 @@ export async function GET(
             absent: absentToday,
             onLeave: onLeaveToday,
           },
+          staffToday,
           lowStockAlerts,
           recentOrders: recentOrders || [],
           recentMovements: recentMovements || [],
