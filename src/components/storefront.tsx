@@ -1,6 +1,7 @@
 "use client";
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { CategoryItem, Product, Profile, Settings, money, unitPrice, unitSuffix } from "@/lib/core";
 import { Catalogue, ProductCard } from "./catalogue";
 import { useShop, checkoutLines } from "./shop-context";
@@ -376,6 +377,7 @@ export function ProductDetail({
   p: Product;
   settings: Settings;
 }) {
+  const router = useRouter();
   const { add } = useShop();
   // One saree, one price; customers choose among the colours that have a photo.
   const colours = p.colours || [];
@@ -390,6 +392,48 @@ export function ProductDetail({
 
   return (
     <section className="section detail-layout">
+      <div style={{ gridColumn: "1 / -1", marginBottom: -16 }}>
+        <button
+          type="button"
+          onClick={() => {
+            if (typeof window !== "undefined" && window.history.length > 1) {
+              router.back();
+            } else {
+              router.push("/shop");
+            }
+          }}
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 8,
+            padding: "8px 16px",
+            borderRadius: 999,
+            border: "1px solid #E2D2C2",
+            background: "#FAF5EE",
+            color: "#650019",
+            fontSize: 13.5,
+            fontWeight: 600,
+            cursor: "pointer",
+          }}
+          aria-label="Go back to previous page"
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M19 12H5" />
+            <path d="m12 19-7-7 7-7" />
+          </svg>
+          <span>Back</span>
+        </button>
+      </div>
       <div className="detail-photo">
         <img src={selected?.image_path || p.image_path} alt={selected ? `${p.name} in ${selected.colour}` : p.name} />
       </div>
