@@ -1,5 +1,6 @@
 "use client";
 import React, { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { api } from "../api";
 import { ProductModal, ProductFormData } from "./product-modal";
@@ -1031,18 +1032,38 @@ export function CatalogueHierarchyManager({
       {/* ------------------------------------------------------------- */}
       {/* PRODUCT ADD / EDIT MODAL                                      */}
       {/* ------------------------------------------------------------- */}
-      {productModalOpen && (
-        <ProductModal
-          product={editingProduct}
-          categories={categories}
-          onClose={() => setProductModalOpen(false)}
-          onSaved={() => {
-            setProductModalOpen(false);
-            if (onNotice) onNotice("Saree saved successfully.");
-            void reloadAll();
-          }}
-        />
-      )}
+      {productModalOpen &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="oss-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label={editingProduct?.id ? "Edit saree" : "Add saree"}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) {
+                setProductModalOpen(false);
+                setEditingProduct(null);
+              }
+            }}
+          >
+            <ProductModal
+              product={editingProduct}
+              categories={categories}
+              onClose={() => {
+                setProductModalOpen(false);
+                setEditingProduct(null);
+              }}
+              onSaved={() => {
+                setProductModalOpen(false);
+                setEditingProduct(null);
+                if (onNotice) onNotice("Saree saved successfully.");
+                void reloadAll();
+              }}
+            />
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

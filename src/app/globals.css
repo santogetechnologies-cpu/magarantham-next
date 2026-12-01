@@ -13000,8 +13000,8 @@ select.ap-variant-colour-select:focus-visible {
 .oss-block textarea { width: 100%; }
 .oss-publish { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 12px; }
 .oss-foot { display: flex; justify-content: space-between; gap: 10px; padding-top: 12px; border-top: 1px solid #F3EAE0; }
-.oss-modal { position: fixed; inset: 0; z-index: 200; overflow-y: auto; background: rgba(20, 8, 8, .45); padding: 24px 12px; }
-.oss-modal > .ap-page-root { max-width: 1180px; margin: 0 auto; background: #FFFDF9; border-radius: 14px; padding: 18px; }
+.oss-modal { position: fixed; inset: 0; z-index: 9999; overflow-y: auto; background: rgba(20, 8, 8, .55); backdrop-filter: blur(3px); padding: 28px 16px; display: flex; align-items: flex-start; justify-content: center; }
+.oss-modal > .ap-page-root { width: 100%; max-width: 1180px; margin: auto; background: #FFFDF9; border-radius: 16px; padding: 22px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35); }
 @media (max-width: 900px) {
   .oss-layout.has-detail { grid-template-columns: 1fr; }
   .oss-detail { position: static; }
