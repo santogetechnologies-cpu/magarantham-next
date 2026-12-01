@@ -402,9 +402,32 @@ test("11 reports & labels: day totals match the bills; printed labels are marked
   assert.equal(Number(await scalar("select count(*) from product_units where id=any($1) and printed_at is not null", [ids])), 3);
 });
 
-test("12 opening stock & categories: imported bills are intact and all sarees are classified", async () => {
-  assert.equal(Number(await scalar("select count(*) from products where sku ~ '^MS-(WK|CB|SD|AK)-'")), 95);
+test("12 final saree list & categories: 211 sarees from 6 suppliers, all classified", async () => {
+  assert.equal(Number(await scalar("select count(*) from products where sku ~ '^MS-(MSSH|SSDM|SSMG|SSML|SSRV|SSTL)-'")), 211);
   assert.equal(Number(await scalar("select count(*) from product_categories where parent_id is null")), 6);
   assert.equal(Number(await scalar("select count(*) from product_categories")), 37);
-  assert.equal(Number(await scalar("select count(*) from purchases where supplier_invoice in ('203','OPENING-CB-P1','OPENING-WK','SDHS-685/26-27')")), 4);
+  assert.equal(Number(await scalar("select count(*) from purchases where supplier_invoice like 'FINAL-LIST-%' and status='received'")), 6);
+  assert.equal(Number(await scalar("select count(*) from purchases where supplier_invoice in ('203','OPENING-CB-P1','OPENING-WK','SDHS-685/26-27')")), 0);
+});
+
+test("13 purchase colours: received pieces go into the line's colour; returns come out of it", async () => {
+  const supplier = String(await scalar("select id from suppliers where active order by name limit 1"));
+  const p = await saree({ name: "Flow Colour Purchase Soft Silk Saree", sub: await sub("handloom-sarees", "Soft Silk Sarees") });
+  const q2 = await saree({ name: "Flow Undefined Purchase Cotton Saree", sub: await sub("casual-everyday-wear-sarees", "Cotton Sarees") });
+  const po = uid();
+  await scalar("select purchase_save($1,$2,$3,$4)", [manager, po, JSON.stringify({ supplier_id: supplier, supplier_invoice: "COL-1", note: "", expected_on: null }),
+    JSON.stringify([{ product_id: p, colour: "Green", quantity: 4, unit_cost_paise: 100000, tax_bps: 0 }, { product_id: q2, colour: "Undefined", quantity: 2, unit_cost_paise: 50000, tax_bps: 0 }])]);
+  assert.deepEqual((await q("select colour from purchase_items where purchase_id=$1 order by colour", [po])).map((r) => r.colour), ["", "Green"]);
+  await scalar("select purchase_status($1,$2,'ordered')", [manager, po]);
+  await scalar("select purchase_receive($1,$2,$3,'receive',$4,'')", [manager, po, uid(), JSON.stringify([{ product_id: p, quantity: 3 }, { product_id: q2, quantity: 2 }])]);
+  assert.deepEqual(await colourQty(p), { Green: "3/0" });
+  assert.equal((await stock(p)).undefined_quantity, 0);
+  assert.equal((await stock(q2)).undefined_quantity, 2, "no colour on the line = undefined pieces");
+  await scalar("select purchase_receive($1,$2,$3,'receive',$4,'')", [manager, po, uid(), JSON.stringify([{ product_id: p, quantity: 1 }])]);
+  assert.deepEqual(await colourQty(p), { Green: "4/0" });
+  // The green pieces sell at the POS straight away (no setup needed) and stay in sync.
+  await posSale(cashier, [{ product_id: p, quantity: 1, unit_ids: [], colours: [{ colour_id: await colourId(p, "Green"), quantity: 1 }] }]);
+  await scalar("select purchase_receive($1,$2,$3,'return',$4,'Weaving fault')", [manager, po, uid(), JSON.stringify([{ product_id: p, quantity: 1 }])]);
+  assert.deepEqual(await colourQty(p), { Green: "2/0" });
+  assert.equal((await stock(p)).stock_on_hand, 2);
 });

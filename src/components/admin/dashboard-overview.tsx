@@ -1,5 +1,6 @@
 "use client";
-import React from "react";
+import React, { useEffect, useState } from "react";
+import { api } from "../api";
 import Link from "next/link";
 import { money } from "@/lib/core";
 
@@ -154,6 +155,8 @@ export function DashboardOverview({
           </Link>
         </div>
       </div>
+
+      <TodoStrip />
 
       {/* 10 Real Statistics KPI Grid */}
       <section className="kpi-section" aria-label="Key Performance Indicators">
@@ -751,5 +754,37 @@ export function DashboardOverview({
         </div>
       </section>
     </div>
+  );
+}
+
+type Todo = { key: string; label: string; hint: string; href: string; count: number };
+
+/** "What needs doing": one tap to each pending job, only for jobs this person can do. */
+function TodoStrip() {
+  const [tasks, setTasks] = useState<Todo[] | null>(null);
+  useEffect(() => {
+    api<{ tasks: Todo[] }>("/api/admin/todo").then((r) => setTasks(r.tasks)).catch(() => setTasks([]));
+  }, []);
+  if (!tasks) return null;
+  const open = tasks.filter((t) => t.count > 0);
+  return (
+    <section className="todo-strip" aria-label="What needs doing">
+      <div className="todo-head">
+        <h3>What needs doing</h3>
+        <span>{open.length ? `${open.length} job${open.length === 1 ? "" : "s"} waiting` : "All clear — nothing waiting right now."}</span>
+      </div>
+      {open.length > 0 && (
+        <div className="todo-grid">
+          {open.map((t) => (
+            <Link key={t.key} href={t.href} className={`todo-card todo-${t.key}`}>
+              <strong>{t.count}</strong>
+              <span className="todo-label">{t.label}</span>
+              <small>{t.hint}</small>
+              <span className="todo-go" aria-hidden="true">Open →</span>
+            </Link>
+          ))}
+        </div>
+      )}
+    </section>
   );
 }

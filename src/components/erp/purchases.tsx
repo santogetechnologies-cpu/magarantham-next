@@ -24,7 +24,6 @@ const COLOUR_PRESETS: { name: string; hex: string }[] = [
   { name: 'Orange', hex: '#EA580C' },
   { name: 'Terracotta', hex: '#B45309' },
   { name: 'Wine', hex: '#650019' },
-  { name: 'Undefined', hex: '#94A3B8' },
 ];
 
 function colourHex(name?: string): string {
@@ -97,7 +96,42 @@ export function Purchases({ refs }: { refs: References }) {
   const [supplier, setSupplier] = useState('');
   const { busy, send, notice } = useERP();
 
-  const products = refs.products || [];
+  const [created, setCreated] = useState<Row[]>([]);
+  const [newSaree, setNewSaree] = useState<{ line: number; name: string; sub: string; description: string; sell: string; cost: string; barcode: string } | null>(null);
+  const products = [...created, ...(refs.products || []).filter((p) => !created.some((c) => c.id === p.id))];
+  const subcategories = (refs.categories || [])
+    .filter((c: Row) => c.parent_id && c.active !== false)
+    .map((c: Row) => ({ id: String(c.id), label: `${(refs.categories || []).find((m: Row) => m.id === c.parent_id)?.name || ''} › ${c.name}` }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+
+  async function createSaree() {
+    if (!newSaree || !draft) return;
+    const sell = Math.round(Number(newSaree.sell) * 100), cost = Math.round(Number(newSaree.cost || 0) * 100);
+    if (newSaree.name.trim().length < 3) return notice('Enter the saree name.');
+    if (!newSaree.sub) return notice('Choose the category for this saree.');
+    if (newSaree.description.trim().length < 15) return notice('Write a short description customers will read (15+ letters).');
+    if (!(sell > 0)) return notice('Enter the selling price.');
+    const slugBase = newSaree.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 90) || 'saree';
+    const sku = `MS-${Date.now().toString(36).toUpperCase().slice(-6)}`;
+    try {
+      const r = await api<{ id: string }>('/api/admin/products', {
+        id: null,
+        data: {
+          name: newSaree.name.trim(), sku, barcode: newSaree.barcode.trim() || sku, slug: `${slugBase}-${sku.toLowerCase()}`,
+          category: 'Sarees', subcategory_id: newSaree.sub, colour: '', description: newSaree.description.trim(), image_path: '',
+          price_paise: sell, purchase_price_paise: cost, compare_at_price_paise: 0, discount_percent: 0, min_stock_level: 0,
+          published: true, archived: false, featured: false,
+        },
+      });
+      const row = { id: r.id, name: newSaree.name.trim(), sku, barcode: newSaree.barcode.trim() || sku, price_paise: sell, purchase_price_paise: cost, stock_on_hand: 0 };
+      setCreated((c) => [row, ...c]);
+      setLine(newSaree.line, { product_id: r.id, unit_cost_paise: cost });
+      setNewSaree(null);
+      notice('New saree added. It is ready for POS once received; add colours and photos in Online Store Setup.');
+    } catch (e) {
+      notice((e as Error).message);
+    }
+  }
   const suppliers = refs.suppliers || [];
   const product = (id: string) => products.find((p) => p.id === id);
 
@@ -131,13 +165,13 @@ export function Purchases({ refs }: { refs: References }) {
             id: copy ? crypto.randomUUID() : r.id,
             isNew: copy,
             data: { supplier_id: r.supplier_id, supplier_invoice: copy ? '' : r.supplier_invoice, note: r.note, expected_on: copy ? null : r.expected_on },
-            lines: r.purchase_items.map((i: Row) => ({ product_id: i.product_id, quantity: i.quantity, unit_cost_paise: i.unit_cost_paise, tax_bps: i.tax_bps })),
+            lines: r.purchase_items.map((i: Row) => ({ product_id: i.product_id, colour: i.colour || '', customColour: Boolean(i.colour) && !COLOUR_PRESETS.some((c) => c.name.toLowerCase() === String(i.colour).toLowerCase()), quantity: i.quantity, unit_cost_paise: i.unit_cost_paise, tax_bps: i.tax_bps })),
           }
         : {
             id: crypto.randomUUID(),
             isNew: true,
             data: { supplier_id: suppliers.find((s) => s.active)?.id || '', supplier_invoice: '', note: '', expected_on: null },
-            lines: [{ product_id: '', quantity: 1, unit_cost_paise: 0, tax_bps: 0 }],
+            lines: [{ product_id: '', colour: '', quantity: 1, unit_cost_paise: 0, tax_bps: 0 }],
           },
     );
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -249,26 +283,26 @@ export function Purchases({ refs }: { refs: References }) {
           <div className="table-responsive-wrapper pu-lines">
             <table className="luxury-table">
               <thead>
-                <tr><th style={{ minWidth: 260 }}>Saree</th><th style={{ minWidth: 145 }}>Colour</th><th>Qty</th><th>Unit cost (₹)</th><th>Tax %</th><th>Margin</th><th>Amount</th><th /></tr>
+                <tr><th style={{ minWidth: 260 }}>Saree</th><th style={{ minWidth: 150 }} title="Optional. Received pieces go into this colour; leave Undefined to set colours later in Online Store Setup.">Colour of these pieces</th><th>Qty</th><th>Unit cost (₹)</th><th>Tax %</th><th>Margin</th><th>Amount</th><th /></tr>
               </thead>
               <tbody>
                 {draft.lines.map((l: Line, i: number) => {
                   const p = product(l.product_id);
                   const sell = Number(p?.price_paise || 0);
                   const margin = sell > 0 && l.unit_cost_paise > 0 ? Math.round(((sell - l.unit_cost_paise) / sell) * 100) : null;
-                  const lineColour = l.colour ?? (p?.colour || 'Purple');
-                  const isPreset = COLOUR_PRESETS.some(
-                    (c) => c.name !== 'Undefined' && c.name.toLowerCase() === lineColour.trim().toLowerCase(),
-                  );
-                  const showTextInput = Boolean(l.customColour) || (Boolean(lineColour) && !isPreset);
+                  const lineColour = l.colour ?? '';
+                  const isPreset = !lineColour || COLOUR_PRESETS.some((c) => c.name.toLowerCase() === lineColour.trim().toLowerCase());
+                  const showTextInput = Boolean(l.customColour) || !isPreset;
                   return (
                     <tr key={i}>
-                      <td><ProductPicker products={products} value={l.product_id} exclude={draft.lines.map((x: Line) => x.product_id)} onChange={(id) => { const picked = product(id); setLine(i, { product_id: id, colour: picked?.colour || l.colour || 'Purple', customColour: false, unit_cost_paise: l.unit_cost_paise || Number(picked?.purchase_price_paise || 0) }); }} /></td>
+                      <td><ProductPicker products={products} value={l.product_id} exclude={draft.lines.map((x: Line) => x.product_id)} onChange={(id) => { const picked = product(id); setLine(i, { product_id: id, unit_cost_paise: l.unit_cost_paise || Number(picked?.purchase_price_paise || 0) }); }} />
+                        <button type="button" className="text-link pu-small-link" onClick={() => setNewSaree({ line: i, name: '', sub: '', description: '', sell: '', cost: '', barcode: '' })}>＋ New saree not in the list</button>
+                      </td>
                       <td>
                         <div className="ap-cell-box" style={{ gap: 6 }}>
                           <span
                             style={{
-                              backgroundColor: colourHex(lineColour),
+                              backgroundColor: lineColour ? colourHex(lineColour) : '#CBD5E1',
                               width: 10,
                               height: 10,
                               borderRadius: '50%',
@@ -291,7 +325,7 @@ export function Purchases({ refs }: { refs: References }) {
                               <button
                                 type="button"
                                 title="Back to colour list"
-                                onClick={() => setLine(i, { colour: 'Purple', customColour: false })}
+                                onClick={() => setLine(i, { colour: '', customColour: false })}
                                 style={{ border: 'none', background: 'transparent', color: '#800020', cursor: 'pointer', fontSize: 13, lineHeight: 1, padding: '0 2px', flexShrink: 0 }}
                               >
                                 ×
@@ -301,7 +335,7 @@ export function Purchases({ refs }: { refs: References }) {
                             <select
                               value={lineColour}
                               onChange={(e) => {
-                                if (e.target.value === 'Undefined') {
+                                if (e.target.value === '__other') {
                                   setLine(i, { colour: '', customColour: true });
                                 } else {
                                   setLine(i, { colour: e.target.value, customColour: false });
@@ -311,9 +345,11 @@ export function Purchases({ refs }: { refs: References }) {
                               style={{ border: 'none', background: 'transparent', fontWeight: 600, fontSize: 12.5, color: '#800020', cursor: 'pointer', width: '100%', padding: 0 }}
                               aria-label="Saree colour"
                             >
+                              <option value="">Undefined (set later)</option>
                               {COLOUR_PRESETS.map((c) => (
                                 <option key={c.name} value={c.name}>{c.name}</option>
                               ))}
+                              <option value="__other">Other colour…</option>
                             </select>
                           )}
                         </div>
@@ -330,8 +366,32 @@ export function Purchases({ refs }: { refs: References }) {
               </tbody>
             </table>
           </div>
+          {newSaree && (
+            <div className="pu-new-saree" role="group" aria-label="New saree">
+              <strong>New saree for line {newSaree.line + 1}</strong>
+              <div className="pu-head-grid">
+                <label className="ms-field"><span>Saree name</span><input value={newSaree.name} maxLength={120} placeholder="e.g. Korvai Border Kanchipuram Silk Saree" onChange={(e) => setNewSaree({ ...newSaree, name: e.target.value })} /></label>
+                <label className="ms-field"><span>Category</span>
+                  <select value={newSaree.sub} onChange={(e) => setNewSaree({ ...newSaree, sub: e.target.value })}>
+                    <option value="">Choose category › subcategory</option>
+                    {subcategories.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+                  </select>
+                </label>
+                <label className="ms-field"><span>Selling price (₹)</span><input type="number" min={1} step=".01" value={newSaree.sell} onChange={(e) => setNewSaree({ ...newSaree, sell: e.target.value })} /></label>
+                <label className="ms-field"><span>Cost price (₹)</span><input type="number" min={0} step=".01" value={newSaree.cost} onChange={(e) => setNewSaree({ ...newSaree, cost: e.target.value })} /></label>
+                <label className="ms-field"><span>Barcode (optional)</span><input value={newSaree.barcode} maxLength={48} placeholder="Blank = auto" onChange={(e) => setNewSaree({ ...newSaree, barcode: e.target.value })} /></label>
+              </div>
+              <label className="ms-field"><span>Description customers will read</span>
+                <textarea rows={2} maxLength={2000} value={newSaree.description} placeholder="e.g. Soft silk saree with zari border and contrast pallu." onChange={(e) => setNewSaree({ ...newSaree, description: e.target.value })} />
+              </label>
+              <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+                <button type="button" className="ms-btn ms-btn-ghost ms-btn-sm" onClick={() => setNewSaree(null)}>Cancel</button>
+                <button type="button" className="ms-btn ms-btn-primary ms-btn-sm" onClick={() => void createSaree()}>Create saree & use it</button>
+              </div>
+            </div>
+          )}
           <div className="pu-foot">
-            <button type="button" className="ms-btn ms-btn-soft ms-btn-sm" disabled={draft.lines.length >= 100} onClick={() => setDraft({ ...draft, lines: [...draft.lines, { product_id: '', quantity: 1, unit_cost_paise: 0, tax_bps: draft.lines[draft.lines.length - 1]?.tax_bps || 0 }] })}>+ Add saree</button>
+            <button type="button" className="ms-btn ms-btn-soft ms-btn-sm" disabled={draft.lines.length >= 100} onClick={() => setDraft({ ...draft, lines: [...draft.lines, { product_id: '', colour: '', quantity: 1, unit_cost_paise: 0, tax_bps: draft.lines[draft.lines.length - 1]?.tax_bps || 0 }] })}>+ Add saree</button>
             <div className="pu-total"><span>{draft.lines.reduce((s: number, l: Line) => s + l.quantity, 0)} units · total incl. tax</span><strong>{money(draftTotal)}</strong></div>
             <button className="ms-btn ms-btn-primary" disabled={busy || !draftValid}>{busy ? 'Saving…' : 'Save draft'}</button>
           </div>
@@ -376,7 +436,7 @@ export function Purchases({ refs }: { refs: References }) {
                   const max = kind === 'receive' ? i.quantity - i.received : i.received - i.returned;
                   return (
                     <tr key={i.id}>
-                      <td><strong>{p?.name || 'Removed saree'}</strong><small className="pu-sub">{p?.sku}</small></td>
+                      <td><strong>{p?.name || 'Removed saree'}</strong><small className="pu-sub">{p?.sku}{i.colour ? ` · ${i.colour}` : ' · colour undefined'}</small></td>
                       <td>{i.quantity}</td>
                       <td>
                         <div className="pu-progress"><i style={{ width: `${Math.min(100, (i.received / i.quantity) * 100)}%` }} /></div>

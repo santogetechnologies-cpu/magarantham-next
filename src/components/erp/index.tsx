@@ -19,6 +19,8 @@ import { AdminSidebar } from '../admin/sidebar';
 import { AdminTopbar } from '../admin/topbar';
 import { PageHeader } from '../admin/page-header';
 import { DiscountsManager } from './discounts';
+import { OnlineStoreSetup } from '../admin/online-store-setup';
+import { useShop } from '../shop-context';
 
 export function ERP({
   module,
@@ -30,6 +32,7 @@ export function ERP({
   const [refs, setRefs] = useState<References>({});
   const [error, setError] = useState('');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const { notice } = useShop();
 
   async function refreshRefs() {
     try {
@@ -86,6 +89,8 @@ export function ERP({
 
           {module === 'pos' ? (
             <POS profile={profile} />
+          ) : module === 'online-store' ? (
+            <OnlineStoreSetup notice={notice} />
           ) : module === 'categories' ? (
             <CategoriesManager refs={refs} onChanged={() => void refreshRefs()} />
           ) : module === 'purchases' ? (

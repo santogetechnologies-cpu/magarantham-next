@@ -1751,6 +1751,7 @@ export function Admin({
                     name: r.name,
                     sku: r.sku,
                     stock_on_hand: r.stock_on_hand ?? 0,
+                    description: r.description ?? "",
                   }))}
                   onClose={() => {
                     setStockModalOpen(false);

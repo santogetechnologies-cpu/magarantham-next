@@ -36,6 +36,17 @@ export const adminNavGroups: NavGroup[] = [
     ],
   },
   {
+    title: "Online Store Setup",
+    items: [
+      { key: "online-store", label: "Needs Setup", href: "/admin/online-store", cap: "catalogue", icon: "alert", badge: "Do first" },
+      { key: "online-store", label: "Partly Set Up", href: "/admin/online-store?tab=partial", cap: "catalogue", icon: "sliders", matchQuery: { param: "tab", value: "partial" } },
+      { key: "online-store", label: "Ready for Store", href: "/admin/online-store?tab=live", cap: "catalogue", icon: "sparkle", matchQuery: { param: "tab", value: "live" } },
+      { key: "online-store", label: "Ready for POS", href: "/admin/online-store?tab=pos", cap: "catalogue", icon: "pos", matchQuery: { param: "tab", value: "pos" } },
+      { key: "online-store", label: "Hidden from Website", href: "/admin/online-store?tab=hidden", cap: "catalogue", icon: "image", matchQuery: { param: "tab", value: "hidden" } },
+      { key: "online-store", label: "Missing Description", href: "/admin/online-store?tab=describe", cap: "catalogue", icon: "receipt", matchQuery: { param: "tab", value: "describe" } },
+    ],
+  },
+  {
     title: "Catalogue & Stock",
     items: [
       { key: "products", label: "All Sarees", href: "/admin/products", cap: "catalogue", icon: "layers" },
@@ -59,7 +70,12 @@ export const adminNavGroups: NavGroup[] = [
         matchQuery: { param: "tab", value: "low" },
       },
       { key: "labels", label: "Barcode Labels", href: "/admin/labels", cap: "inventory", icon: "barcode" },
-      { key: "purchases", label: "Purchases", href: "/admin/purchases", cap: "purchases", icon: "truck" },
+    ],
+  },
+  {
+    title: "Purchases & Suppliers",
+    items: [
+      { key: "purchases", label: "Purchases (Stock In)", href: "/admin/purchases", cap: "purchases", icon: "truck" },
       { key: "suppliers", label: "Suppliers", href: "/admin/suppliers", cap: "purchases", icon: "building" },
     ],
   },

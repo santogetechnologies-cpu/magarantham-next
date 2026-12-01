@@ -274,6 +274,7 @@ export const adminNav = [
   ["", "Overview", ""],
   ["dashboard", "Dashboard", ""],
   ["pos", "POS billing", "pos"],
+  ["online-store", "Online Store Setup", "catalogue"],
   ["products", "All Products", "catalogue"],
   ["product-new", "Add Product", "catalogue"],
   ["categories", "Categories", "superadmin"],

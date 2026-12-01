@@ -13,7 +13,7 @@ export function StockModal({
   productId?: string;
   productName?: string;
   currentStock?: number;
-  products?: { id: string; name: string; sku: string; stock_on_hand: number }[];
+  products?: { id: string; name: string; sku: string; stock_on_hand: number; description?: string }[];
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -30,6 +30,8 @@ export function StockModal({
   const [error, setError] = useState("");
 
   const selectedProd = products.find((p) => p.id === selectedProductId);
+  const [description, setDescription] = useState(selectedProd?.description || "");
+  React.useEffect(() => setDescription(products.find((p) => p.id === selectedProductId)?.description || ""), [selectedProductId, products]);
   const stockBase = selectedProd ? selectedProd.stock_on_hand : currentStock;
 
   // Compute delta based on adjustment type
@@ -66,6 +68,15 @@ export function StockModal({
         notes,
         adjustment_type: adjustmentType,
       });
+      // Keep the saree's description up to date while adding stock (saved only when changed).
+      const original = (selectedProd?.description || "").trim();
+      if (description.trim() !== original) {
+        if (description.trim().length < 15) {
+          setError("Stock saved. Description not saved: write at least a short sentence (15+ letters).");
+          return;
+        }
+        await api("/api/admin/store-setup", { product_id: selectedProductId, description: description.trim() });
+      }
 
       onSaved();
     } catch (err) {
@@ -174,6 +185,17 @@ export function StockModal({
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               placeholder="e.g. Received shipment invoice #1042"
+            />
+          </label>
+
+          <label className="input-group">
+            <span>Saree Description (shown to customers)</span>
+            <textarea
+              rows={2}
+              value={description}
+              maxLength={2000}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="e.g. Kanchipuram pure silk saree with korvai border and rich zari pallu."
             />
           </label>
 

@@ -60,6 +60,8 @@ async function pay(orderId: string) {
 }
 
 let legacyProduct: string;
+/** Legacy saree as the colour-stock upgrade left it (later migrations replace every saree). */
+let legacySnapshot: { colours: Record<string, any>[]; web: Record<string, any> };
 
 before(async () => {
   await db.exec(
@@ -78,6 +80,7 @@ before(async () => {
       );
     }
     await db.exec(await readFile(new URL(`../supabase/migrations/${file}`, import.meta.url), "utf8"));
+    if (file === "202611270023_colour_stock.sql") legacySnapshot = { colours: await colours(legacyProduct), web: await catalogue(legacyProduct) };
   }
   await db.exec("update store_settings set ordering_enabled=true,checkout_mode='both',whatsapp_phone='919876543210',upi_id='store@bank',upi_name='Store',shipping_paise=0,tax_bps=0");
   await db.exec("update pos_settings set enabled=true,max_discount_bps=2000,tax_bps=0");
@@ -92,11 +95,11 @@ after(async () => {
 });
 
 test("1. existing single-colour sarees keep selling online after the upgrade", async () => {
-  const c = await colours(legacyProduct);
+  const c = legacySnapshot.colours;
   assert.equal(c.length, 1);
   assert.equal(c[0].colour, "Maroon");
   assert.equal(c[0].quantity, 4);
-  const web = await catalogue(legacyProduct);
+  const web = legacySnapshot.web;
   assert.equal(web.online_ready, true);
   assert.equal(web.online_available, 4);
   assert.equal(web.undefined_quantity, 0);
@@ -271,7 +274,7 @@ test("9. category tree from the classification is in the database and editable",
   // Same sub name under two mains gets two distinct slugs.
   assert.equal(Number(await scalar("select count(*) from product_categories where lower(name) in ('kanchipuram','kanchipuram silk sarees')")), 2);
   // A saree can be moved to another category / subcategory.
-  const p = await one("select id from products where sku='MS-WK-07'");
+  const p = await one("select id from products where sku='MS-SSMG-07'");
   const target = await one("select s.id, m.name main from product_categories s join product_categories m on m.id=s.parent_id where s.name='Kanchipuram' and m.slug='regional-signature-weaves'");
   await scalar("select admin_save($1,'products',$2,$3)", [admin, p.id, JSON.stringify({ subcategory_id: target.id })]);
   const moved = await one("select category, subcategory_id from products where id=$1", [p.id]);
@@ -279,50 +282,22 @@ test("9. category tree from the classification is in the database and editable",
   assert.equal(moved.category, target.main);
 });
 
-test("10. opening stock: every bill line is one saree with undefined colours, cost = selling price, linked to its purchase", async () => {
-  const totals = await db.query<Record<string, any>>(
-    "select split_part(sku,'-',2) bill, count(*)::int sarees, sum(stock_on_hand)::int pieces, sum(stock_on_hand*purchase_price_paise)::bigint cost, bool_and(price_paise=purchase_price_paise) same_price, bool_and(barcode=sku) barcode_is_sku from products where sku ~ '^MS-(WK|CB|SD|AK)-' group by 1 order by 1",
-  );
-  assert.deepEqual(
-    totals.rows.map((r) => [r.bill, r.sarees, r.pieces, Number(r.cost) / 100, r.same_price, r.barcode_is_sku]),
-    [
-      ["AK", 4, 112, 296080, true, true],
-      ["CB", 25, 107, 526800, true, true],
-      ["SD", 36, 114, 418840, true, true],
-      ["WK", 30, 62, 549100, true, true],
-    ],
-  );
-  const web = await one("select bool_or(online_ready) any_online, sum(undefined_quantity)::int undef from store_catalogue where sku ~ '^MS-(WK|CB|SD|AK)-'");
-  assert.equal(web.any_online, false, "no colour/photo yet, so nothing is on the website");
-  assert.equal(web.undef, 395);
-  // Purchases: one received bill each, MSU stickers belong to the bill.
-  const bills = await db.query<Record<string, any>>("select p.supplier_invoice, p.status, (select sum(quantity*unit_cost_paise) from purchase_items i where i.purchase_id=p.id)::bigint cost, (select count(*) from product_units u where u.purchase_id=p.id)::int stickers from purchases p order by p.supplier_invoice");
-  assert.deepEqual(
-    bills.rows.map((r) => [r.supplier_invoice, r.status, Number(r.cost) / 100, r.stickers]),
-    [
-      ["203", "received", 296080, 112],
-      ["OPENING-CB-P1", "received", 526800, 107],
-      ["OPENING-WK", "received", 549100, 62],
-      ["SDHS-685/26-27", "received", 418840, 114],
-    ],
-  );
-  // Every opening saree is in a subcategory of the new tree.
-  assert.equal(Number(await scalar("select count(*) from products where sku ~ '^MS-(WK|CB|SD|AK)-' and subcategory_id is null")), 0);
-  // Running the import again adds nothing.
-  const before = Number(await scalar("select count(*) from products"));
-  await db.exec(await readFile(new URL("../supabase/migrations/202611270024_opening_stock_categories.sql", import.meta.url), "utf8"));
-  assert.equal(Number(await scalar("select count(*) from products")), before);
-  assert.equal(Number(await scalar("select count(*) from purchases")), 4);
+test("10. final saree list: every line is one saree with undefined colours, ready for POS, not yet online", async () => {
+  const web = await one("select count(*)::int n, bool_or(online_ready) any_online, sum(undefined_quantity)::int undef, sum(stock_on_hand)::int pieces from store_catalogue where sku ~ '^MS-(MSSH|SSDM|SSMG|SSML|SSRV|SSTL)-' and not archived");
+  assert.deepEqual(web, { n: 211, any_online: false, undef: 483, pieces: 483 });
+  // Earlier sarees (the sample and the 95 opening-stock sarees) are gone.
+  assert.equal(Number(await scalar("select count(*) from products where sku ~ '^MS-(WK|CB|SD|AK)-' or sku in ('KAN001','SOF002')")), 0);
 });
 
-test("11. an opening-stock saree gets colours later: 80 Luxury Soft Silk = colours + undefined, scan shows both", async () => {
-  const p = await one("select id from products where sku='MS-AK-01'");
+test("11. a final-list saree gets colours later: 22 S.V Turning Silk = colours + undefined", async () => {
+  const p = await one("select id, stock_on_hand from products where sku='MS-SSML-10'");
+  assert.equal(p.stock_on_hand, 22);
   await saveColours(p.id, [
-    { colour: "Green", quantity: 30, image_path: "/assets/product-03.jpg" },
-    { colour: "Red", quantity: 20, image_path: "/assets/product-04.jpg" },
+    { colour: "Green", quantity: 10, image_path: "/assets/product-03.jpg" },
+    { colour: "Red", quantity: 5, image_path: "/assets/product-04.jpg" },
   ]);
   const web = await catalogue(p.id);
-  assert.equal(web.undefined_quantity, 30);
-  assert.equal(web.online_available, 50);
+  assert.equal(web.undefined_quantity, 7);
+  assert.equal(web.online_available, 15);
   assert.equal(web.online_ready, true);
 });

@@ -1,6 +1,6 @@
 "use client";
 import React, { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { money, statusLabel } from "@/lib/core";
 import { api } from "../api";
@@ -73,8 +73,10 @@ export function OrdersDashboard() {
   const [error, setError] = useState("");
 
   const [q, setQ] = useState("");
-  const [status, setStatus] = useState("");
-  const [paymentStatus, setPaymentStatus] = useState("");
+  // Dashboard "What needs doing" links open this list already filtered (?status= / ?payment_status=).
+  const urlParams = useSearchParams();
+  const [status, setStatus] = useState(urlParams.get("status") || "");
+  const [paymentStatus, setPaymentStatus] = useState(urlParams.get("payment_status") || "");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [page, setPage] = useState(1);
