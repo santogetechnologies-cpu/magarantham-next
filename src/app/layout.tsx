@@ -1,11 +1,12 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { ReactNode } from "react";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { defaultSettings, getStore } from "@/lib/store";
 import { identity } from "@/lib/server";
 import { Profile } from "@/lib/core";
-import {StoreSync} from "@/components/store-sync";
+import { StoreSync } from "@/components/store-sync";
+import { PwaRegister } from "@/components/pwa-register";
 import { Nav } from "@/components/nav";
 import { Footer } from "@/components/footer";
 import { ShopProvider } from "@/components/shop-context";
@@ -22,6 +23,27 @@ export const metadata: Metadata = {
   },
   description:
     "Shop silk, bridal, cotton, soft silk, Banarasi, organza and more at மகரந்தம் சில்க்ஸ்.",
+  applicationName: "Magarantham",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "Magarantham",
+  },
+  icons: {
+    icon: [
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [
+      { url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+    ],
+  },
+};
+export const viewport: Viewport = {
+  themeColor: "#850F32",
+  width: "device-width",
+  initialScale: 1,
 };
 export const dynamic = "force-dynamic";
 export default async function RootLayout({
@@ -58,7 +80,7 @@ export default async function RootLayout({
         <a className="skip-link" href="#main">
           Skip to content
         </a>
-        <ShopProvider><StoreSync/>
+        <ShopProvider><PwaRegister /><StoreSync/>
           <Nav
             settings={settings}
             categories={mainCategoryNames}
