@@ -29,7 +29,9 @@ export async function POST(req: Request) {
     });
     const customerPhone = p.address.phone || session.profile?.phone || null;
     if (customerPhone) {
-      await service().from("orders").update({ customer_phone: customerPhone }).eq("id", id);
+      try {
+        await service().from("orders").update({ customer_phone: customerPhone }).eq("id", id);
+      } catch {}
     }
     try {
       const db = service();

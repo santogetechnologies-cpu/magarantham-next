@@ -764,6 +764,7 @@ export function Checkout({
 }) {
   const { cart, clear, notice } = useShop();
   const [busy, setBusy] = useState(false),
+    [checkoutError, setCheckoutError] = useState(""),
     [channel, setChannel] = useState(
       s.checkout_mode === "online_only"
         ? s.online_method === "manual_upi"
@@ -789,6 +790,7 @@ export function Checkout({
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true);
+    setCheckoutError("");
     const form = new FormData(e.currentTarget);
     const address = Object.fromEntries(
       addressFields.map(([k]) => [k, String(form.get(k) || "")]),
@@ -846,7 +848,9 @@ export function Checkout({
       store.del("ms-checkout-input");
       window.location.assign(result.redirect);
     } catch (error) {
-      notice((error as Error).message);
+      const msg = (error as Error).message || "Could not place order. Please try again.";
+      setCheckoutError(msg);
+      notice(msg);
       setBusy(false);
     }
   }
@@ -1009,6 +1013,22 @@ export function Checkout({
             The next screen shows the final total, including offers, delivery
             and tax. Saving an order does not take payment.
           </p>
+          {checkoutError && (
+            <div
+              role="alert"
+              style={{
+                padding: "10px 14px",
+                borderRadius: 8,
+                background: "#FEE2E2",
+                border: "1px solid #FCA5A5",
+                color: "#991B1B",
+                fontSize: 13.5,
+                fontWeight: 600,
+              }}
+            >
+              {checkoutError}
+            </div>
+          )}
           <button className="button" disabled={busy}>
             {busy ? "Saving order…" : "Save order & view final total ↗"}
           </button>

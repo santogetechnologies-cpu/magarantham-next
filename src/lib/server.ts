@@ -373,10 +373,11 @@ export async function rpc(name: string, args: Record<string, unknown>) {
       "LAST_SUPERADMIN",
       "INVALID_TRACKING",
     ];
-    throw new Fault(
-      409,
-      known.find((v) => error.message.includes(v)) || "CHANGE_FAILED",
-    );
+    const knownCode = known.find((v) => error.message.includes(v));
+    if (!knownCode) {
+      console.error("[rpc]", name, error.code, error.message);
+    }
+    throw new Fault(409, knownCode || "CHANGE_FAILED");
   }
   return data;
 }
