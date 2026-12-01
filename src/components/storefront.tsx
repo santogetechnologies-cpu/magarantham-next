@@ -85,6 +85,8 @@ export function Home({
   const discountedProducts = products.filter(
     (p) => Boolean(p.offer_badge || p.discount_percent > 0 || (p.effective_price_paise && p.effective_price_paise < p.price_paise)),
   );
+  const featuredProducts = products.filter((p) => p.featured);
+  const homeProducts = (featuredProducts.length > 0 ? featuredProducts : products).slice(0, 8);
 
   return (
     <>
@@ -256,16 +258,20 @@ export function Home({
           </Link>
         </div>
         <div className="product-grid">
-          {products
-            .filter((p) => p.featured)
-            .slice(0, 8)
-            .map((p) => (
+          {homeProducts.length > 0 ? (
+            homeProducts.map((p) => (
               <ProductCard
                 key={p.id}
                 product={p}
                 ordering={s.ordering_enabled}
               />
-            ))}
+            ))
+          ) : (
+            <p className="muted" style={{ gridColumn: "1 / -1", textAlign: "center", padding: "24px 0" }}>
+              New saree colours and photos are being prepared. Check back soon or browse{" "}
+              <Link href="/shop" className="text-link">all collections</Link>.
+            </p>
+          )}
         </div>
       </section>
 
