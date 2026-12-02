@@ -51,15 +51,20 @@ export async function GET(req: Request) {
     let filtered = rawOrders || [];
     if (q) {
       filtered = filtered.filter((o) => {
-        const orderNum = `ms-${o.number}`.toLowerCase();
+        const orderNum = `#ms-${o.number}`.toLowerCase();
         const numOnly = String(o.number);
         const name = String((o.address as Record<string, unknown>)?.name || "").toLowerCase();
         const phone = String((o.address as Record<string, unknown>)?.phone || "").toLowerCase();
+        const prof = (Array.isArray(o.profiles) ? o.profiles[0] : o.profiles) as Record<string, unknown> | null | undefined;
+        const displayName = String(prof?.display_name || "").toLowerCase();
+        const email = String(prof?.email || "").toLowerCase();
         return (
           orderNum.includes(q) ||
           numOnly.includes(q) ||
           name.includes(q) ||
-          phone.includes(q)
+          phone.includes(q) ||
+          displayName.includes(q) ||
+          email.includes(q)
         );
       });
     }

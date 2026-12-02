@@ -72,9 +72,9 @@ export function OrdersDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const [q, setQ] = useState("");
-  // Dashboard "What needs doing" links open this list already filtered (?status= / ?payment_status=).
+  // Dashboard "What needs doing" links open this list already filtered (?status= / ?payment_status= / ?search=).
   const urlParams = useSearchParams();
+  const [q, setQ] = useState(urlParams.get("search") || "");
   const [status, setStatus] = useState(urlParams.get("status") || "");
   const [paymentStatus, setPaymentStatus] = useState(urlParams.get("payment_status") || "");
   const [fromDate, setFromDate] = useState("");
@@ -117,8 +117,19 @@ export function OrdersDashboard() {
   }
 
   useEffect(() => {
-    void load(1);
-  }, [status, paymentStatus, fromDate, toDate]);
+    const timer = setTimeout(() => {
+      void load(1);
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [q, status, paymentStatus, fromDate, toDate]);
+
+  const trimmedQ = q.trim().toLowerCase();
+  const visibleOrders = trimmedQ
+    ? orders.filter((o) => {
+        const hay = `#ms-${o.number} ${o.address?.name || ""} ${o.profiles?.display_name || ""} ${o.profiles?.email || ""} ${o.customer_phone || ""} ${o.address?.phone || ""}`.toLowerCase();
+        return hay.includes(trimmedQ);
+      })
+    : orders;
 
   const cards = [
     { label: "Total Orders", value: summary?.totalOrders ?? 0, accent: "#800020" },
@@ -338,14 +349,14 @@ export function OrdersDashboard() {
                     </td>
                   </tr>
                 ))
-              ) : orders.length === 0 ? (
+              ) : visibleOrders.length === 0 ? (
                 <tr>
                   <td colSpan={8} style={{ padding: "40px 16px", textAlign: "center", color: "#6B7280" }}>
                     No orders match your current filters.
                   </td>
                 </tr>
               ) : (
-                orders.map((o) => {
+                visibleOrders.map((o) => {
                   const custName = o.address?.name || o.profiles?.display_name || "Customer";
                   const phone = o.customer_phone || o.address?.phone || "—";
                   return (
