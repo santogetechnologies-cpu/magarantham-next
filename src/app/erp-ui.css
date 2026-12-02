@@ -1631,17 +1631,6 @@ body:has(.luxury-admin-shell) {
   box-shadow: none !important;
 }
 
-@media (min-width: 960px) {
-  .luxury-admin-shell .luxury-datatable-container .table-responsive-wrapper {
-    overflow: visible;
-  }
-
-  .luxury-admin-shell .luxury-datatable-container .luxury-table td {
-    padding-top: 9px;
-    padding-bottom: 9px;
-  }
-}
-
 .luxury-admin-shell .table-widget-panel .table-responsive-wrapper {
   border-radius: var(--ms-r) !important;
 }
