@@ -362,6 +362,11 @@ export function PayrollRun({
                             </div>
                           )}
                         </div>
+                        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 10 }}>
+                          <button type="button" className="ms-btn ms-btn-ghost ms-btn-sm" onClick={() => patch(e.id, { open: false })}>
+                            Cancel
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   )}
