@@ -94,12 +94,21 @@ function playScanBeep(success = true) {
   } catch { }
 }
 
+let posBootstrapCache: {
+  catalog: Row[];
+  settings: Row;
+  offers: EnhancedOffer[];
+  categories: Row[];
+  bills: Row[];
+  next: number | null;
+} | null = null;
+
 export function POS({ profile }: { profile: Profile }) {
-  const [catalog, setCatalog] = useState<Row[]>([]);
-  const [settings, setSettings] = useState<Row>({});
+  const [catalog, setCatalog] = useState<Row[]>(() => posBootstrapCache?.catalog || []);
+  const [settings, setSettings] = useState<Row>(() => posBootstrapCache?.settings || {});
   // Automatic festival offers switched on for POS (shown on cards, scans and bill lines).
-  const [posOffers, setPosOffers] = useState<EnhancedOffer[]>([]);
-  const [posCategories, setPosCategories] = useState<Row[]>([]);
+  const [posOffers, setPosOffers] = useState<EnhancedOffer[]>(() => posBootstrapCache?.offers || []);
+  const [posCategories, setPosCategories] = useState<Row[]>(() => posBootstrapCache?.categories || []);
   const [cart, setCart] = useState<CartLine[]>([]);
   const [barcodeInput, setBarcodeInput] = useState('');
   const [scanning, setScanning] = useState(false);
@@ -161,8 +170,8 @@ export function POS({ profile }: { profile: Profile }) {
   }
   // Automatic festival offer the server applied to the last quote.
   const [offerInfo, setOfferInfo] = useState<{ paise: number; title: string }>({ paise: 0, title: '' });
-  const [bills, setBills] = useState<Row[]>([]);
-  const [next, setNext] = useState<number | null>(null);
+  const [bills, setBills] = useState<Row[]>(() => posBootstrapCache?.bills || []);
+  const [next, setNext] = useState<number | null>(() => posBootstrapCache?.next ?? null);
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
   const [receipt, setReceipt] = useState<Row | null>(null);
   const [returning, setReturning] = useState(false);
@@ -280,11 +289,22 @@ export function POS({ profile }: { profile: Profile }) {
   async function load() {
     try {
       const data = await api<Row>('/api/erp/pos');
-      setCatalog(data.products || []);
-      setPosOffers(Array.isArray(data.offers) ? data.offers : []);
-      setPosCategories(data.references?.categories || []);
+      const nextProducts = data.products || [];
+      const nextOffers = Array.isArray(data.offers) ? data.offers : [];
+      const nextCategories = data.references?.categories || [];
       const nextSettings = data.settings || {};
+      setCatalog(nextProducts);
+      setPosOffers(nextOffers);
+      setPosCategories(nextCategories);
       setSettings(nextSettings);
+      posBootstrapCache = {
+        catalog: nextProducts,
+        settings: nextSettings,
+        offers: nextOffers,
+        categories: nextCategories,
+        bills: posBootstrapCache?.bills || [],
+        next: posBootstrapCache?.next ?? null,
+      };
       if (!prefsApplied.current) {
         prefsApplied.current = true;
         if (['cash', 'upi', 'card'].includes(nextSettings.default_pay_mode)) setPayMode(nextSettings.default_pay_mode);
@@ -302,7 +322,14 @@ export function POS({ profile }: { profile: Profile }) {
   async function loadBills(page = 0) {
     try {
       const data = await api<Row>(`/api/erp/pos_sale?page=${page}`);
-      setBills((old) => (page === 0 ? data.rows : [...old, ...data.rows]));
+      setBills((old) => {
+        const merged = page === 0 ? data.rows : [...old, ...data.rows];
+        if (posBootstrapCache) {
+          posBootstrapCache.bills = merged;
+          posBootstrapCache.next = data.nextPage;
+        }
+        return merged;
+      });
       setNext(data.nextPage);
     } catch (e) {
       notice((e as Error).message);
@@ -312,7 +339,7 @@ export function POS({ profile }: { profile: Profile }) {
   useEffect(() => {
     void load();
     void loadBills();
-    scannerRef.current?.focus();
+    scannerRef.current?.focus({ preventScroll: true });
     const t = setInterval(() => {
       if (document.visibilityState === 'visible') void load();
     }, 120000);
@@ -1918,10 +1945,14 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
       <div className="pos-status-bar">
         <div className="pos-status-left">
           <span
-            className={`pos-live-badge ${settings.enabled ? 'is-open' : 'is-closed'}`}
+            className={`pos-live-badge ${settings.id === undefined ? 'is-open' : settings.enabled ? 'is-open' : 'is-closed'}`}
           >
             <span className="pos-live-dot" />
-            {settings.enabled ? 'POS Register Open' : 'POS Billing Disabled'}
+            {settings.id === undefined
+              ? 'Loading Register…'
+              : settings.enabled
+                ? 'POS Register Open'
+                : 'POS Billing Disabled'}
           </span>
           <span className="pos-meta-chip">
             Catalogue: <strong>{catalog.length}</strong> sarees
@@ -1998,7 +2029,7 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
               </span>
             )}
           </button>
-          {!settings.enabled && profile.role === 'superadmin' && (
+          {settings.id !== undefined && !settings.enabled && profile.role === 'superadmin' && (
             <button
               type="button"
               className="button gold-btn mini-btn"
