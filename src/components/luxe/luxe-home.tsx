@@ -18,8 +18,8 @@ function Words({ text, delay = 0, className = "" }: { text: string; delay?: numb
 }
 
 /* ------------------------------------------------------------------ HERO
-   Pinned, image-free opening. As you scroll, the headline splits apart, the gold arch opens like a doorway
-   and the screen fills with deep maroon, which is exactly where the look book begins. */
+   Three-photo editorial hero. Scrolling pins it: the headline splits apart, the side photos drift away
+   and the arch photo opens up to fill the screen, handing over to the look book. */
 export function LuxHero({ title, text, custom }: { title: string; text: string; custom: boolean }) {
   const root = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -48,29 +48,32 @@ export function LuxHero({ title, text, custom }: { title: string; text: string; 
   return (
     <section className="lx-hero" ref={root} aria-label="Welcome">
       <div className="lx-hero-pin">
-        <div className="lx-hero-bg" aria-hidden="true" />
         <div className="lx-hero-glow" aria-hidden="true" />
-        <svg className="lx-threads" viewBox="0 0 1200 800" preserveAspectRatio="none" aria-hidden="true">
-          {[0, 1, 2, 3, 4].map((i) => <path key={i} d={`M-50 ${180 + i * 120} C 250 ${60 + i * 130}, 520 ${420 + i * 60}, 800 ${260 + i * 100} S 1150 ${120 + i * 140}, 1260 ${300 + i * 90}`} style={{ animationDelay: `${i * 0.35}s` }} />)}
-        </svg>
-        <div className="lx-ghost" aria-hidden="true">SILK</div>
-
-        <div className="lx-portal" aria-hidden="true"><i /><i /><i /></div>
-
+        <div className="lx-ghost" aria-hidden="true">ம</div>
         <div className="lx-hero-copy">
           <span className="lx-eyebrow lx-fade" style={{ animationDelay: ".1s" }}>Nagercoil <i /> Silk &amp; heritage</span>
           <h1>
-            {custom ? <Words text={title} delay={0.2} /> : (<><span className="lx-line l1"><Words text="Wear the" delay={0.2} /></span><span className="lx-line l2 em"><Words text="warmth of silk." delay={0.45} /></span></>)}
+            {custom ? <Words text={title} delay={0.2} /> : (<><span className="lx-line l1"><Words text="Wear the" delay={0.2} /></span><span className="lx-line l2 em"><Words text="warmth of silk." delay={0.4} /></span></>)}
           </h1>
-          <p className="lx-fade" style={{ animationDelay: "1s" }}>{custom ? text : "Kanchipuram, soft silk and cotton — chosen for every celebration."}</p>
-          <div className="lx-cta lx-fade" style={{ animationDelay: "1.15s" }}>
+          <p className="lx-fade" style={{ animationDelay: ".95s" }}>{custom ? text : "Kanchipuram, soft silk and cotton — chosen for every celebration."}</p>
+          <div className="lx-cta lx-fade" style={{ animationDelay: "1.1s" }}>
             <Link href="/shop" className="lx-btn solid">Shop sarees <span>↗</span></Link>
             <a href="#moments" className="lx-btn ghost">See the moments</a>
           </div>
+          <div className="lx-scroll lx-fade" style={{ animationDelay: "1.5s" }} aria-hidden="true"><i /> Scroll</div>
         </div>
 
-        <span className="lx-spark s1">✦</span><span className="lx-spark s2">✦</span><span className="lx-spark s3">✦</span><span className="lx-spark s4">✦</span>
-        <div className="lx-scroll lx-fade" style={{ animationDelay: "1.6s" }} aria-hidden="true"><i /> Scroll</div>
+        <div className="lx-stage" aria-hidden="true">
+          <svg className="lx-ring" viewBox="0 0 200 200">
+            <defs><path id="lxcircle" d="M100,100 m-82,0 a82,82 0 1,1 164,0 a82,82 0 1,1 -164,0" /></defs>
+            <text><textPath href="#lxcircle" startOffset="0">SILK ✦ HERITAGE ✦ GRACE ✦ CELEBRATION ✦ SILK ✦ HERITAGE ✦ GRACE ✦</textPath></text>
+          </svg>
+          <figure className="lx-arch"><img src={G(2)} alt="" fetchPriority="high" /></figure>
+          <figure className="lx-float f1"><img src={G(1)} alt="" /></figure>
+          <figure className="lx-float f2"><img src={G(6)} alt="" /></figure>
+          <span className="lx-spark s1">✦</span><span className="lx-spark s2">✦</span><span className="lx-spark s3">✦</span>
+        </div>
+        <div className="lx-hero-veil" aria-hidden="true" />
       </div>
     </section>
   );
