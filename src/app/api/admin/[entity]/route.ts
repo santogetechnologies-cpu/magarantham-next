@@ -545,7 +545,8 @@ export async function GET(
       ? q.order("created_at", { ascending: false }).order("id")
       : q.order("id");
 
-    const { data, error } = await q.range(page * 100, page * 100 + 100);
+    const pageSize = entity === "inventory" ? 5000 : 100;
+    const { data, error } = await q.range(page * pageSize, page * pageSize + pageSize);
     if (error) {
       const detail =
         error.code === "42501" || !(process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY)
@@ -553,7 +554,7 @@ export async function GET(
           : undefined;
       throw new Fault(503, "LOAD_FAILED", detail);
     }
-    let outRows = data.slice(0, 100) as unknown as Record<string, unknown>[];
+    let outRows = data.slice(0, pageSize) as unknown as Record<string, unknown>[];
     if ((entity === "products" || entity === "inventory") && outRows.length > 0) {
       // Colour split per saree (one barcode, colours + undefined pieces).
       const ids = outRows.map((p) => String(p.id || ""));
@@ -620,7 +621,7 @@ export async function GET(
     }
     return ok({
       rows: outRows,
-      nextPage: data.length > 100 ? page + 1 : null,
+      nextPage: data.length > pageSize ? page + 1 : null,
     });
   } catch (e) {
     return failure(e);

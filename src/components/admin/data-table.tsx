@@ -68,9 +68,9 @@ export function DataTable<T extends Record<string, any>>({
     });
   }, [filtered, sortKey, sortDir]);
 
-  // Paginate
-  const totalPages = Math.ceil(sorted.length / pageSize) || 1;
-  const paged = sorted.slice(page * pageSize, (page + 1) * pageSize);
+  // Paginate (pageSize <= 0 shows all rows on a single page without Previous/Next controls)
+  const totalPages = pageSize > 0 ? Math.ceil(sorted.length / pageSize) || 1 : 1;
+  const paged = pageSize > 0 ? sorted.slice(page * pageSize, (page + 1) * pageSize) : sorted;
 
   function handleSort(key: string) {
     if (sortKey === key) {
