@@ -7999,12 +7999,34 @@ body:has(.luxury-admin-shell) #main {
   body:has(.erp-print) .pos-scan-toast,
   body:has(.erp-print) .pos-workspace-grid,
   body:has(.erp-print) .pos-receipt-controls,
+  body:has(.erp-print) .pos-receipt-bottom-actions,
   body:has(.erp-print) .pos-return-form,
   body:has(.erp-print) .pos-recent-bills {
     display: none !important;
   }
 
-  body:has(.erp-print) .erp-print-host>.pos-receipt-section {
+  body:has(.erp-print) .pos-receipt-modal-backdrop {
+    position: static !important;
+    width: auto !important;
+    height: auto !important;
+    padding: 0 !important;
+    background: #FFFFFF !important;
+    backdrop-filter: none !important;
+    overflow: visible !important;
+  }
+
+  body:has(.erp-print) .pos-receipt-modal-backdrop .cat-modal-card {
+    max-width: none !important;
+    max-height: none !important;
+    width: 100% !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+    background: #FFFFFF !important;
+  }
+
+  body:has(.erp-print) .erp-print-host>.pos-receipt-section,
+  body:has(.erp-print) .pos-receipt-modal-backdrop .pos-receipt-section {
     display: block !important;
     border: 0 !important;
     box-shadow: none !important;

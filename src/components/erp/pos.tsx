@@ -3409,9 +3409,24 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
         </section>
       </div>
 
-      {/* Receipt Preview & Print Panel */}
-      {receipt && (
-        <section ref={receiptRef} className="pos-receipt-section">
+      {/* Receipt Preview & Print Modal */}
+      {mounted && typeof document !== 'undefined' && receipt && createPortal(
+        <div
+          className="cat-modal-backdrop luxury-admin-shell pos-receipt-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`POS Invoice ${receipt.invoice_no || ''}`}
+          onClick={() => {
+            setReceipt(null);
+            setReturning(false);
+          }}
+        >
+          <div
+            className="cat-modal-card"
+            style={{ maxWidth: 860, width: '96%', maxHeight: '90vh', overflowY: 'auto' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <section ref={receiptRef} className="pos-receipt-section" style={{ margin: 0, border: 0, boxShadow: 'none' }}>
           <div className="pos-receipt-controls">
             <div>
               <span className="modal-eyebrow">✦ GENERATED POS INVOICE</span>
@@ -3533,7 +3548,10 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
               ✕ Close Receipt Preview
             </button>
           </div>
-        </section>
+            </section>
+          </div>
+        </div>,
+        document.body
       )}
 
       {/* POS History Modal */}
