@@ -278,3 +278,19 @@
   .ca-body { padding: 14px 22px 24px !important; }
   .ca-card { border-radius: 26px !important; }
 }
+
+/* Minimal "Install app" prompt */
+.ms-pwa-mini {
+  position: fixed; z-index: 9000; right: 20px; bottom: 20px;
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 10px 10px 12px; border-radius: 999px;
+  background: #fff; color: #4f0a20;
+  box-shadow: 0 18px 40px -16px rgba(60, 5, 20, .5), 0 0 0 1px rgba(226, 196, 136, .5);
+  animation: caRise .4s cubic-bezier(.2, .8, .2, 1) both;
+}
+.ms-pwa-mini img { border-radius: 12px; }
+.ms-pwa-mini strong { font-size: 15px; font-weight: 700; }
+.ms-pwa-mini-go { border: 0; border-radius: 999px; padding: 10px 20px; font-weight: 700; font-size: 14px; color: #fff; cursor: pointer; background: linear-gradient(180deg, #8f1a3b, #6b0f2b); }
+.ms-pwa-mini-hint { font-size: 12.5px; color: #7a6e70; }
+.ms-pwa-mini-x { border: 0; background: #f6ecde; color: #5e0c24; width: 30px; height: 30px; border-radius: 50%; cursor: pointer; }
+@media (max-width: 520px) { .ms-pwa-mini { left: 12px; right: 12px; bottom: 12px; justify-content: space-between; } .ms-pwa-mini strong { flex: 1; } }

@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   CUSTOMER_LOGIN_PWA_POPUP_KEY,
   clearCustomerLoginPwaPopup,
+  detectPwaDeviceSnapshot,
   usePwaInstallState,
 } from "@/lib/pwa-client";
 
@@ -13,6 +14,19 @@ const BLOCKED_PREFIXES = ["/admin", "/login", "/mfa", "/reset-password", "/insta
 const POPUP_DELAY_MS = 10_000;
 const VISIT_PWA_POPUP_STARTED_KEY = "ms_pwa_visit_started_at";
 const VISIT_PWA_POPUP_DONE_KEY = "ms_pwa_visit_done";
+const SNOOZE_KEY = "ms_pwa_popup_snooze_until";
+const SNOOZE_MS = 14 * 24 * 60 * 60 * 1000;
+
+/** True when the app is installed / running as the app, or the visitor said "not now" recently. */
+function suppressed(): boolean {
+  try {
+    const snap = detectPwaDeviceSnapshot();
+    if (snap.isStandalone || snap.installedOnThisDevice) return true;
+    return Number(localStorage.getItem(SNOOZE_KEY) || 0) > Date.now();
+  } catch {
+    return false;
+  }
+}
 
 export function CustomerPwaLoginPopup() {
   const pathname = usePathname() || "";
@@ -42,6 +56,7 @@ export function CustomerPwaLoginPopup() {
     try {
       sessionStorage.setItem(VISIT_PWA_POPUP_DONE_KEY, "1");
       sessionStorage.removeItem(VISIT_PWA_POPUP_STARTED_KEY);
+      localStorage.setItem(SNOOZE_KEY, String(Date.now() + SNOOZE_MS));
     } catch {}
     setOpen(false);
   }
@@ -54,6 +69,7 @@ export function CustomerPwaLoginPopup() {
     }
 
     function schedulePopup() {
+      if (suppressed()) return;
       const params = new URLSearchParams(window.location.search);
       if (params.get("pwa_login") === "1") {
         try {
@@ -88,7 +104,7 @@ export function CustomerPwaLoginPopup() {
             sessionStorage.removeItem(CUSTOMER_LOGIN_PWA_POPUP_KEY);
             sessionStorage.setItem(VISIT_PWA_POPUP_DONE_KEY, "1");
           } catch {}
-          setOpen(true);
+          if (!suppressed()) setOpen(true);
         }, remaining);
         return;
       }
@@ -112,7 +128,7 @@ export function CustomerPwaLoginPopup() {
             sessionStorage.setItem(VISIT_PWA_POPUP_DONE_KEY, "1");
             sessionStorage.removeItem(VISIT_PWA_POPUP_STARTED_KEY);
           } catch {}
-          setOpen(true);
+          if (!suppressed()) setOpen(true);
         }, remaining);
       }
     }
@@ -135,240 +151,24 @@ export function CustomerPwaLoginPopup() {
     };
   }, [isRestrictedRoute, pathname]);
 
-  if (!open || isRestrictedRoute) return null;
-
-  const desktopCurrent = snap.ready && !snap.isMobile;
-  const mobileCurrent = snap.ready && snap.isMobile;
+  // Never nag once the app is installed or already running as the app.
+  if (!open || isRestrictedRoute || !snap.ready || snap.isStandalone || snap.installedOnThisDevice) return null;
+  // Only offer when the browser can really install, or on iPhone where it is a manual step.
+  if (!snap.canPrompt && !snap.isIos) return null;
 
   return (
-    <div
-      className="ms-pwa-popup-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="ms-pwa-popup-title"
-      onClick={skipForNow}
-    >
-      <div className="ms-pwa-popup-card" onClick={(e) => e.stopPropagation()}>
-        <button
-          type="button"
-          className="ms-pwa-popup-close"
-          onClick={skipForNow}
-          aria-label="Skip for Now"
-          title="Skip for Now"
-        >
-          ✕
+    <div className="ms-pwa-mini" role="dialog" aria-label="Install app">
+      <img src="/icons/icon-192.png" alt="" width={40} height={40} />
+      <strong>Install app</strong>
+      {snap.canPrompt ? (
+        <button type="button" className="ms-pwa-mini-go" disabled={installing} onClick={() => void triggerNativeInstall().then(skipForNow)}>
+          {installing ? "…" : "Install"}
         </button>
-
-        <header className="ms-pwa-popup-head">
-          <img src="/icons/icon-192.png" alt="Magarantham Silks logo" />
-          <span className="ms-pwa-eyebrow">✦ MAGARANTHAM SILKS · APP</span>
-          <h2 id="ms-pwa-popup-title">Install Magarantham App</h2>
-          <p>
-            Save Magarantham on your device for faster saree browsing and instant
-            order tracking.
-          </p>
-        </header>
-
-        {feedback && (
-          <div className="ms-pwa-notice" role="status">
-            {feedback}
-          </div>
-        )}
-
-        <div className="ms-pwa-grid">
-          {/* CARD 1: LAPTOP / DESKTOP */}
-          <article className={`ms-pwa-card ${desktopCurrent ? "is-current-device" : ""}`}>
-            <div className="ms-pwa-card-top">
-              <div className="ms-pwa-device-icon" aria-hidden="true">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="3" y="4" width="18" height="12" rx="2" />
-                  <path d="M2 20h20" />
-                </svg>
-              </div>
-              <div>
-                <span className="ms-pwa-card-kicker">CHROME &amp; EDGE</span>
-                <h3>Laptop / Desktop</h3>
-              </div>
-              <span
-                className={`ms-pwa-status-pill ${
-                  !desktopCurrent
-                    ? "neutral"
-                    : snap.installedOnThisDevice
-                      ? "installed"
-                      : snap.canPrompt
-                        ? "ready"
-                        : "manual"
-                }`}
-              >
-                {!desktopCurrent
-                  ? "Other Device"
-                  : snap.installedOnThisDevice
-                    ? "Already Installed"
-                    : snap.canPrompt
-                      ? "Ready"
-                      : "Manual"}
-              </span>
-            </div>
-
-            {desktopCurrent ? (
-              snap.installedOnThisDevice ? (
-                <div className="ms-pwa-state-box is-success">
-                  <strong>✓ Already Installed</strong>
-                  <div className="ms-pwa-actions">
-                    <Link
-                      href="/"
-                      className="ms-pwa-btn-primary"
-                      onClick={skipForNow}
-                    >
-                      Open App →
-                    </Link>
-                  </div>
-                </div>
-              ) : snap.canPrompt ? (
-                <div className="ms-pwa-state-box">
-                  <p>Install via {snap.browserLabel} for desktop access.</p>
-                  <div className="ms-pwa-actions">
-                    <button
-                      type="button"
-                      className="ms-pwa-btn-primary"
-                      disabled={installing}
-                      onClick={() => void triggerNativeInstall()}
-                    >
-                      {installing ? "Opening Installer…" : "Install App"}
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="ms-pwa-state-box">
-                  <ol className="ms-pwa-steps">
-                    <li>Click the <b>Install</b> icon in the address bar, or open <b>⋮ Menu → Install page as app</b>.</li>
-                  </ol>
-                </div>
-              )
-            ) : (
-              <div className="ms-pwa-state-box is-muted">
-                <p>Open on Windows Chrome or Edge to install on your laptop.</p>
-              </div>
-            )}
-          </article>
-
-          {/* CARD 2: MOBILE */}
-          <article className={`ms-pwa-card ${mobileCurrent ? "is-current-device" : ""}`}>
-            <div className="ms-pwa-card-top">
-              <div className="ms-pwa-device-icon" aria-hidden="true">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="6" y="2" width="12" height="20" rx="2.5" />
-                  <path d="M11 18h2" />
-                </svg>
-              </div>
-              <div>
-                <span className="ms-pwa-card-kicker">ANDROID &amp; IPHONE</span>
-                <h3>Mobile</h3>
-              </div>
-              <span
-                className={`ms-pwa-status-pill ${
-                  !mobileCurrent
-                    ? "neutral"
-                    : snap.installedOnThisDevice
-                      ? "installed"
-                      : snap.isIos
-                        ? "ios"
-                        : snap.canPrompt
-                          ? "ready"
-                          : "manual"
-                }`}
-              >
-                {!mobileCurrent
-                  ? "Other Device"
-                  : snap.installedOnThisDevice
-                    ? "Already Installed"
-                    : snap.isIos
-                      ? "Safari Steps"
-                      : snap.canPrompt
-                        ? "Ready"
-                        : "Chrome Steps"}
-              </span>
-            </div>
-
-            {mobileCurrent ? (
-              snap.installedOnThisDevice ? (
-                <div className="ms-pwa-state-box is-success">
-                  <strong>✓ Already Installed</strong>
-                  <div className="ms-pwa-actions">
-                    <Link
-                      href="/"
-                      className="ms-pwa-btn-primary"
-                      onClick={skipForNow}
-                    >
-                      Open App →
-                    </Link>
-                  </div>
-                </div>
-              ) : snap.isIos ? (
-                <div className="ms-pwa-state-box">
-                  <ol className="ms-pwa-steps">
-                    <li>Tap <b>Share</b> in Safari → <b>Add to Home Screen</b> → <b>Add</b>.</li>
-                  </ol>
-                </div>
-              ) : snap.canPrompt ? (
-                <div className="ms-pwa-state-box">
-                  <p>Add Magarantham to your mobile home screen.</p>
-                  <div className="ms-pwa-actions">
-                    <button
-                      type="button"
-                      className="ms-pwa-btn-primary"
-                      disabled={installing}
-                      onClick={() => void triggerNativeInstall()}
-                    >
-                      {installing ? "Installing…" : "Install App"}
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="ms-pwa-state-box">
-                  <ol className="ms-pwa-steps">
-                    <li>Tap <b>⋮ Menu</b> in Chrome → <b>Add to Home screen</b> / <b>Install app</b>.</li>
-                  </ol>
-                </div>
-              )
-            ) : (
-              <div className="ms-pwa-state-box">
-                <p>Install on Android Chrome or iPhone Safari for mobile access.</p>
-                <div className="ms-pwa-actions">
-                  {snap.canPrompt ? (
-                    <button
-                      type="button"
-                      className="ms-pwa-btn-primary"
-                      disabled={installing}
-                      onClick={() => void triggerNativeInstall()}
-                    >
-                      {installing ? "Opening Installer…" : "Install App"}
-                    </button>
-                  ) : (
-                    <Link
-                      href="/install"
-                      className="ms-pwa-btn-primary"
-                      onClick={skipForNow}
-                    >
-                      Install App
-                    </Link>
-                  )}
-                </div>
-              </div>
-            )}
-          </article>
-        </div>
-
-        <div className="ms-pwa-popup-foot">
-          <button
-            type="button"
-            className="ms-pwa-popup-skip-btn"
-            onClick={skipForNow}
-          >
-            Skip for Now
-          </button>
-        </div>
-      </div>
+      ) : (
+        <span className="ms-pwa-mini-hint">Share → Add to Home Screen</span>
+      )}
+      <button type="button" className="ms-pwa-mini-x" onClick={skipForNow} aria-label="Not now">✕</button>
+      {feedback && <span className="sr-only" role="status">{feedback}</span>}
     </div>
   );
 }
