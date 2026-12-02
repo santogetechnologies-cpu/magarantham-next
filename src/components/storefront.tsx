@@ -7,6 +7,7 @@ import { Catalogue, ProductCard } from "./catalogue";
 import { useShop, checkoutLines } from "./shop-context";
 import { api } from "./api";
 import { BannerSlot } from "./banner-slot";
+import { LuxHero, LuxFilmstrip, LuxQuote, LuxMosaic, LuxStoryPhoto } from "./luxe/luxe-home";
 export type Banner = {
   id: string;
   title: string;
@@ -89,7 +90,7 @@ export function Home({
   const homeProducts = (featuredProducts.length > 0 ? featuredProducts : products).slice(0, 8);
 
   return (
-    <>
+    <div className="lx-home">
       {/* Top Promotional Offer Banner */}
       {offers && offers.length > 0 && (
         <div
@@ -144,41 +145,25 @@ export function Home({
       )}
 
       <BannerSlot banners={banners} position="home_hero" />
-      <section className="hero">
-        <img
-          className="hero-image"
-          src={s.hero_image}
-          alt="Our collection model wearing a silk saree"
-          fetchPriority="high"
-        />
-        <div className="hero-shade" />
-        <div className="hero-copy">
-          <span className="eyebrow">
-            மகரந்தம் சில்க்ஸ் · A saree for every you
-          </span>
-          <h1>{s.hero_title}</h1>
-          <p>{s.hero_text}</p>
-          <Link href="/shop" className="button">
-            Shop sarees <span>↗</span>
-          </Link>
-          <div className="hero-note">Silk · Bridal · Cotton · Daily wear</div>
-        </div>
-        <Wave />
-      </section>
+      <LuxHero
+        custom={s.hero_title !== "Sarees for every occasion."}
+        title={s.hero_title}
+        text={s.hero_text}
+      />
       <div className="ticker" aria-label="Available saree styles">
         <div>
           {[0, 1].map((k) => (
             <span key={k}>
-              KANCHIPURAM ✦ BRIDAL ✦ SOFT SILK ✦ COTTON ✦ BANARASI ✦ ORGANZA ✦
-              LINEN ✦{" "}
+              KANCHIPURAM ✦ WEDDING ✦ SOFT SILK ✦ TUSSAR ✦ HANDLOOM ✦ COTTON ✦
+              KOTA ✦{" "}
             </span>
           ))}
         </div>
       </div>
-      <section className="section">
+      <section className="section" id="collections">
         <div className="section-heading" data-reveal>
           <div>
-            <p className="eyebrow">So many styles. One lovely place.</p>
+            <p className="eyebrow">Collections</p>
             <h2>Find your favourite.</h2>
           </div>
           <Link className="text-link" href="/shop">
@@ -247,10 +232,12 @@ export function Home({
                 ))}
         </div>
       </section>
+      <LuxFilmstrip />
+      <LuxQuote />
       <section className="section featured-section">
         <div className="section-heading" data-reveal>
           <div>
-            <p className="eyebrow">Made for your favourite moments</p>
+            <p className="eyebrow">Fresh from the loom</p>
             <h2>Sarees you will love.</h2>
           </div>
           <Link href="/shop" className="text-link">
@@ -299,24 +286,15 @@ export function Home({
         </section>
       )}
       <section className="bridal-story" data-reveal>
-        <div className="story-photo">
-          <img
-            src="/assets/product-04.jpg"
-            alt="Rose gold bridal silk saree"
-            loading="lazy"
-          />
-        </div>
+        <LuxStoryPhoto />
         <div className="story-copy">
-          <span className="eyebrow">For a day you will always remember</span>
+          <span className="eyebrow">The big day</span>
           <h2>
-            A special saree.
+            Wedding silk,
             <br />
-            For your special day.
+            woven to be remembered.
           </h2>
-          <p>
-            Beautiful silk, rich colours and gold details. Find your wedding
-            saree with us.
-          </p>
+          <p>Rich colours. Real zari. Made for the moment.</p>
           <Link className="button" href="/shop?category=Bridal">
             Shop bridal sarees ↗
           </Link>
@@ -326,8 +304,9 @@ export function Home({
         </div>
       </section>
       <BannerSlot banners={banners} position="home" />
+      <LuxMosaic />
       <section className="section types-section">
-        <p className="eyebrow">Every kind of saree, all in one place</p>
+        <p className="eyebrow">Browse by style</p>
         <h2>Your style is here.</h2>
         <div className="type-cloud">
           {[...new Set(products.map((p) => p.category))].map((c, i) => (
@@ -342,15 +321,15 @@ export function Home({
         </div>
       </section>
       <section className="bulk-banner" data-reveal>
-        <span className="eyebrow">For families, celebrations & businesses</span>
-        <h2>Buying more? Let’s talk.</h2>
-        <p>Contact us for bulk saree orders and prices.</p>
+        <span className="eyebrow">Weddings · Gifting · Events</span>
+        <h2>Planning a celebration?</h2>
+        <p>Order sarees in bulk, at a better price.</p>
         <Link href="/bulk" className="button">
           Bulk purchase ↗
         </Link>
       </section>
       <BannerSlot banners={banners} position="home_bottom" />
-    </>
+    </div>
   );
 }
 function colourHex(name?: string): string {

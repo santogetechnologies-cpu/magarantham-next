@@ -1,0 +1,11 @@
+/* Brand loader + header logo colour match (site-wide, public pages). */
+.site-loader { position: fixed; inset: 0; z-index: 9999; background: #fbe6d0; transition: opacity .5s ease, transform .6s cubic-bezier(.7,0,.2,1), filter .5s; }
+.site-loader canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.site-loader.out { opacity: 0; transform: scale(1.04); filter: blur(6px); pointer-events: none; }
+html.ms-loading { overflow: hidden; }
+html.ms-loading .lx-hero *, html.ms-loading .lx-hero { animation-play-state: paused !important; }
+
+/* The logo image has its own warm background (#FAE0C8). The header uses exactly that colour and the
+   image is blended with "darken", so the logo sits on the header with no visible box. */
+.site-header.site-header { background: #FAE0C8; }
+.site-header .brand img { mix-blend-mode: darken; background: transparent; }

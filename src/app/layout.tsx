@@ -11,6 +11,7 @@ import { CustomerPwaLoginPopup } from "@/components/customer-pwa-login-popup";
 import { Nav } from "@/components/nav";
 import { Footer } from "@/components/footer";
 import { ShopProvider } from "@/components/shop-context";
+import { SiteLoader } from "@/components/luxe/site-loader";
 import { Inter, Fraunces } from "next/font/google";
 import "./globals.css";
 import "./erp-ui.css";
@@ -81,6 +82,7 @@ export default async function RootLayout({
   return (
     <html lang="en" data-scroll-behavior="smooth" className={`${uiFont.variable} ${displayFont.variable}`}>
       <body>
+        {!isAdminRoute && <SiteLoader />}
         <a className="skip-link" href="#main">
           Skip to content
         </a>
