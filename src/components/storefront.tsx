@@ -7,7 +7,8 @@ import { Catalogue, ProductCard } from "./catalogue";
 import { useShop, checkoutLines } from "./shop-context";
 import { api } from "./api";
 import { BannerSlot } from "./banner-slot";
-import { LuxHero, LuxFilmstrip, LuxQuote, LuxMarquee, LuxStoryPhoto } from "./luxe/luxe-home";
+import { LuxHero, LuxFilmstrip, LuxStoryPhoto } from "./luxe/luxe-home";
+import { Reveal, Heading, CollectionStack, StyleIndex, BulkFinale } from "./luxe/showcase";
 import { isTestName } from "@/lib/core";
 export type Banner = {
   id: string;
@@ -89,6 +90,11 @@ export function Home({
   );
   const featuredProducts = products.filter((p) => p.featured);
   const homeProducts = (featuredProducts.length > 0 ? featuredProducts : products).slice(0, 8);
+  const topCategories = categories.filter((c) => !c.parent_id && c.active !== false && !isTestName(c.name));
+  const styles = [...new Set(products.map((p) => p.category))].filter((c) => !isTestName(c));
+  const collections = topCategories.length
+    ? topCategories.map((c) => ({ key: c.id, name: c.name, href: `/category/${c.slug}`, note: c.description?.slice(0, 110) || "Handpicked sarees, chosen for colour, weave and fall.", image: c.image_path }))
+    : styles.slice(0, 4).map((c) => ({ key: c, name: c, href: `/shop?category=${encodeURIComponent(c)}`, note: "Handpicked sarees, chosen for colour, weave and fall.", image: "" }));
 
   return (
     <div className="lx-home">
@@ -152,183 +158,56 @@ export function Home({
         text={s.hero_text}
       />
       <LuxFilmstrip />
-      <div className="ticker" aria-label="Available saree styles">
-        <div>
-          {[0, 1].map((k) => (
-            <span key={k}>
-              KANCHIPURAM ✦ WEDDING ✦ SOFT SILK ✦ TUSSAR ✦ HANDLOOM ✦ COTTON ✦
-              KOTA ✦{" "}
-            </span>
-          ))}
-        </div>
-      </div>
-      <section className="section" id="collections">
-        <div className="section-heading" data-reveal>
-          <div>
-            <p className="eyebrow">Collections</p>
-            <h2>Find your favourite.</h2>
-          </div>
-          <Link className="text-link" href="/shop">
-            View all sarees ↗
-          </Link>
-        </div>
-        <div className="collection-grid">
-          {(categories && categories.length > 0
-            ? categories.filter((c) => !c.parent_id && c.active !== false && !isTestName(c.name))
-            : []
-          ).length > 0
-            ? categories
-                .filter((c) => !c.parent_id && c.active !== false && !isTestName(c.name))
-                .map((cat, i) => {
-                  const fallbackThumb =
-                    cat.image_path ||
-                    products.find(
-                      (p) =>
-                        p.category.toLowerCase() === cat.name.toLowerCase() &&
-                        p.image_path,
-                    )?.image_path ||
-                    "/assets/brand-logo.png";
-                  return (
-                    <Link
-                      data-reveal
-                      className={`collection-card collection-${i % 4}`}
-                      key={cat.id}
-                      href={`/category/${cat.slug}`}
-                    >
-                      <img src={fallbackThumb} alt={cat.name} loading="lazy" />
-                      <div>
-                        <span className="eyebrow">
-                          {cat.description
-                            ? cat.description.slice(0, 42)
-                            : "Handcrafted Pure Silk"}
-                        </span>
-                        <h3>{cat.name}</h3>
-                        <span>Explore Collection ↗</span>
-                      </div>
-                    </Link>
-                  );
-                })
-            : [products[0], products[3], products[16], products[5]]
-                .filter(Boolean)
-                .map((p, i) => (
-                  <Link
-                    data-reveal
-                    className={`collection-card collection-${i % 4}`}
-                    key={p.id}
-                    href={`/shop?category=${encodeURIComponent(p.category)}`}
-                  >
-                    <img src={p.image_path} alt={p.category} loading="lazy" />
-                    <div>
-                      <span className="eyebrow">
-                        {[
-                          "The silk collection",
-                          "For your big day",
-                          "Easy, everyday wear",
-                          "Light & lovely",
-                        ][i % 4]}
-                      </span>
-                      <h3>{p.category}</h3>
-                      <span>Shop collection ↗</span>
-                    </div>
-                  </Link>
-                ))}
-        </div>
-      </section>
-      <LuxQuote />
-      <LuxMarquee />
-      <section className="section featured-section">
-        <div className="section-heading" data-reveal>
-          <div>
-            <p className="eyebrow">Fresh from the loom</p>
-            <h2>Sarees you will love.</h2>
-          </div>
-          <Link href="/shop" className="text-link">
-            See all styles ↗
-          </Link>
-        </div>
-        <div className="product-grid">
-          {homeProducts.length > 0 ? (
-            homeProducts.map((p) => (
-              <ProductCard
-                key={p.id}
-                product={p}
-                ordering={s.ordering_enabled}
-              />
-            ))
-          ) : (
-            <p className="muted" style={{ gridColumn: "1 / -1", textAlign: "center", padding: "24px 0" }}>
-              New saree colours and photos are being prepared. Check back soon or browse{" "}
-              <Link href="/shop" className="text-link">all collections</Link>.
-            </p>
-          )}
-        </div>
-      </section>
+      <Reveal>
+        <section className="sc-section" id="collections">
+          <Heading eyebrow="Collections" title="Find your" accent="favourite." link="/shop" linkLabel="View all sarees" />
+          <CollectionStack items={collections} />
+        </section>
 
-      {/* SHOP BY OFFERS CURATED SECTION */}
-      {discountedProducts.length > 0 && (
-        <section className="section" style={{ background: "#FBF7F0", padding: "40px 24px", borderRadius: 12, margin: "24px 0" }}>
-          <div className="section-heading" data-reveal>
-            <div>
-              <p className="eyebrow" style={{ color: "#C49A52" }}>Festive Specials &amp; Limited-Time Discounts</p>
-              <h2 style={{ color: "#800020" }}>Shop by Offers</h2>
-            </div>
-            <Link href="/shop?offers=true" className="text-link" style={{ color: "#800020", fontWeight: 700 }}>
-              View all offers ({discountedProducts.length} styles) ↗
-            </Link>
-          </div>
+        <section className="sc-section">
+          <Heading eyebrow="Fresh from the loom" title="Sarees you will" accent="love." link="/shop" linkLabel="See all styles" />
           <div className="product-grid">
-            {discountedProducts.slice(0, 8).map((p) => (
-              <ProductCard
-                key={p.id}
-                product={p}
-                ordering={s.ordering_enabled}
-              />
-            ))}
+            {homeProducts.length > 0 ? (
+              homeProducts.map((p) => <ProductCard key={p.id} product={p} ordering={s.ordering_enabled} />)
+            ) : (
+              <p className="sc-note">
+                New saree colours and photos are being prepared. Check back soon or browse{" "}
+                <Link href="/shop" className="text-link">all collections</Link>.
+              </p>
+            )}
           </div>
         </section>
-      )}
-      <section className="bridal-story" data-reveal>
-        <LuxStoryPhoto />
-        <div className="story-copy">
-          <span className="eyebrow">The big day</span>
-          <h2>
-            Wedding silk,
-            <br />
-            woven to be remembered.
-          </h2>
-          <p>Rich colours. Real zari. Made for the moment.</p>
-          <Link className="button" href="/shop?category=Bridal">
-            Shop bridal sarees ↗
-          </Link>
-          <div className="orbit" aria-hidden="true">
-            ✦
+
+        {discountedProducts.length > 0 && (
+          <section className="sc-offers">
+            <Heading eyebrow="Limited-time discounts" title="Shop by" accent="offers." link="/shop?offers=true" linkLabel={`View all (${discountedProducts.length})`} />
+            <div className="product-grid">
+              {discountedProducts.slice(0, 8).map((p) => <ProductCard key={p.id} product={p} ordering={s.ordering_enabled} />)}
+            </div>
+          </section>
+        )}
+
+        <section className="sc-bridal">
+          <LuxStoryPhoto />
+          <div>
+            <div className="rv">
+              <span className="sc-eyebrow"><i />The big day</span>
+              <h2>Wedding silk, woven to be remembered.</h2>
+              <p>Rich colours. Real zari. Made for the moment.</p>
+              <Link className="sc-btn" href="/shop?category=Bridal">Shop bridal sarees ↗</Link>
+            </div>
           </div>
-        </div>
-      </section>
-      <BannerSlot banners={banners} position="home" />
-      <section className="section types-section">
-        <p className="eyebrow">Browse by style</p>
-        <h2>Your style is here.</h2>
-        <div className="type-cloud">
-          {[...new Set(products.map((p) => p.category))].filter((c) => !isTestName(c)).map((c, i) => (
-            <Link
-              key={c}
-              href={`/shop?category=${encodeURIComponent(c)}`}
-              style={{ animationDelay: `${i * 0.1}s` }}
-            >
-              {c} <span>↗</span>
-            </Link>
-          ))}
-        </div>
-      </section>
-      <section className="bulk-banner" data-reveal>
-        <span className="eyebrow">Weddings · Gifting · Events</span>
-        <h2>Planning a celebration?</h2>
-        <p>Order sarees in bulk, at a better price.</p>
-        <Link href="/bulk" className="button">
-          Bulk purchase ↗
-        </Link>
-      </section>
+        </section>
+        <BannerSlot banners={banners} position="home" />
+
+        {styles.length > 0 && (
+          <section className="sc-section">
+            <Heading eyebrow="Browse by style" title="Your style is" accent="here." />
+            <StyleIndex items={styles} />
+          </section>
+        )}
+        <BulkFinale />
+      </Reveal>
       <BannerSlot banners={banners} position="home_bottom" />
     </div>
   );

@@ -134,58 +134,6 @@ export function LuxFilmstrip() {
   );
 }
 
-/* ------------------------------------------------------------------ QUOTE (words light up as you scroll) */
-export function LuxQuote() {
-  const ref = useRef<HTMLParagraphElement>(null);
-  const text = "A saree is never just cloth. It is a memory, woven in light, worn with love.";
-  useEffect(() => {
-    const el = ref.current; if (!el) return;
-    const words = [...el.querySelectorAll<HTMLElement>("span")];
-    if (reduced()) { words.forEach((w) => w.classList.add("on")); return; }
-    let raf = 0;
-    const update = () => {
-      raf = 0;
-      const r = el.getBoundingClientRect();
-      const p = Math.min(1, Math.max(0, (innerHeight * 0.85 - r.top) / (innerHeight * 0.55 + r.height)));
-      const lit = Math.round(p * words.length * 1.15);
-      words.forEach((w, i) => w.classList.toggle("on", i < lit));
-    };
-    const on = () => { if (!raf) raf = requestAnimationFrame(update); };
-    update(); addEventListener("scroll", on, { passive: true });
-    return () => { cancelAnimationFrame(raf); removeEventListener("scroll", on); };
-  }, []);
-  return (
-    <section className="lx-quote">
-      <span className="lx-eyebrow">Our belief</span>
-      <p ref={ref}>{text.split(" ").map((w, i) => <span key={i}>{w} </span>)}</p>
-    </section>
-  );
-}
-
-/* ------------------------------------------------------------------ MARQUEE (a band of words that slides with your scroll) */
-export function LuxMarquee() {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = ref.current; if (!el || reduced()) return;
-    let raf = 0;
-    const update = () => {
-      raf = 0;
-      const r = el.getBoundingClientRect();
-      if (r.bottom < 0 || r.top > innerHeight) return;
-      el.style.setProperty("--mq", String(Math.round((r.top - innerHeight / 2) * 0.35)));
-    };
-    const on = () => { if (!raf) raf = requestAnimationFrame(update); };
-    update(); addEventListener("scroll", on, { passive: true });
-    return () => { cancelAnimationFrame(raf); removeEventListener("scroll", on); };
-  }, []);
-  const words = ["Kanchipuram", "Soft Silk", "Tussar", "Handloom", "Bridal", "Cotton"];
-  return (
-    <div className="lx-marquee" ref={ref} aria-hidden="true">
-      <div>{[0, 1].map((k) => <span key={k}>{words.map((w) => <b key={w}>{w}<i>✦</i></b>)}</span>)}</div>
-    </div>
-  );
-}
-
 /* ------------------------------------------------------------------ BRIDAL ART (no photo: gold arches that open as you scroll) */
 export function LuxStoryPhoto() {
   const ref = useRef<HTMLDivElement>(null);

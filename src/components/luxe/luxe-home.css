@@ -68,36 +68,10 @@
 .lx-film-progress { position: absolute; left: 6%; right: 6%; bottom: 5vh; height: 2px; background: rgba(255, 235, 210, .18); }
 .lx-film-progress div { height: 100%; background: #E6B96E; transform-origin: left; transform: scaleX(0); }
 
-/* ---------- quote ---------- */
-.lx-quote { padding: 16vh 8% 10vh; text-align: center; background: var(--lc2); display: flex; flex-direction: column; align-items: center; gap: 28px; }
-.lx-quote p { margin: 0; max-width: 1000px; font: 400 clamp(30px, 4.6vw, 64px)/1.18 Georgia, serif; letter-spacing: -.02em; }
-.lx-quote p span { color: rgba(121, 5, 30, .16); transition: color .5s ease; }
-.lx-quote p span.on { color: var(--lwd); }
-
-/* ---------- marquee ---------- */
-.lx-marquee { --mq: 0; overflow: hidden; padding: 3vh 0 12vh; background: var(--lc2); }
-.lx-marquee > div { display: flex; width: max-content; transform: translate3d(calc(var(--mq) * 1px), 0, 0); will-change: transform; }
-.lx-marquee span { display: flex; align-items: center; }
-.lx-marquee b { display: inline-flex; align-items: center; gap: 3vw; padding-right: 3vw; font: 400 clamp(54px, 9vw, 150px)/1 Georgia, serif; letter-spacing: -.03em; color: transparent; -webkit-text-stroke: 1.5px rgba(121, 5, 30, .38); white-space: nowrap; }
-.lx-marquee b:nth-child(even) { color: var(--lw); -webkit-text-stroke: 0; font-style: italic; }
-.lx-marquee b i { font-style: normal; font-size: .28em; color: var(--lg); -webkit-text-stroke: 0; }
-
 /* ---------- bridal art (no photo) ---------- */
 .lx-story-photo { --zp: 0; position: relative; height: 640px; overflow: hidden; background: radial-gradient(600px 420px at 50% 100%, #8e0f2b, var(--lwd)); }
 .lx-arc { position: absolute; left: 50%; bottom: -2%; width: calc(26% + var(--i) * 17%); aspect-ratio: 1 / 1.25; border: 1.5px solid rgba(230, 185, 110, calc(.8 - var(--i) * .17)); border-bottom: 0; border-radius: 999px 999px 0 0; transform: translateX(-50%) scale(calc(.72 + var(--zp) * .42)); transform-origin: 50% 100%; }
 .lx-story-mark { position: absolute; left: 50%; top: 34%; color: #E6B96E; font-size: 56px; transform: translate(-50%, -50%) rotate(calc(var(--zp) * 220deg)); text-shadow: 0 0 30px rgba(230, 185, 110, .6); }
-
-/* ---------- upgrades to existing sections (scoped) ---------- */
-.lx-home .section-heading h2 { font-family: Georgia, serif; font-weight: 400; font-size: clamp(32px, 4.4vw, 58px); letter-spacing: -.02em; }
-.lx-home .ticker { background: var(--lwd); color: #E6B96E; border-block: 0; }
-.lx-home .collection-card { border-radius: 20px; overflow: hidden; transition: transform .5s cubic-bezier(.2, .7, .2, 1), box-shadow .5s; }
-.lx-home .collection-card:hover { transform: translateY(-6px); box-shadow: 0 30px 50px -30px rgba(78, 7, 24, .6); }
-.lx-home .bridal-story { border-radius: 28px; margin: 40px 3%; overflow: hidden; }
-.lx-home .bulk-banner { border-radius: 28px; margin: 40px 3% 60px; }
-.lx-home .type-cloud a { transition: transform .3s, background .3s; }
-.lx-home .type-cloud a:hover { transform: translateY(-3px) rotate(-1deg); }
-/* richer scroll reveal for every existing data-reveal block */
-.lx-home [data-reveal] { transition-duration: 1s; transition-timing-function: cubic-bezier(.2, .7, .2, 1); }
 
 @keyframes lxUp { to { transform: translateY(0); } }
 @keyframes lxFade { to { opacity: 1; transform: none; } }

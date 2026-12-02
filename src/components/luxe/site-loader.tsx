@@ -159,6 +159,7 @@ function start(cv: HTMLCanvasElement, still: boolean, onDone: () => void, freeze
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   }
   function render(t: number) {
+    if (!W || !H) return;   // zero-size window (hidden tab): nothing to draw yet
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(BG, 0, 0);
     const z = S * (1.07 - 0.07 * easeOut(prog(t, 0, 6.4)));
     const toLogo = () => ctx.setTransform(z, 0, 0, z, W / 2 - CENTER.x * z, H / 2 - CENTER.y * z);
