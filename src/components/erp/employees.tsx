@@ -718,33 +718,23 @@ export function EmployeesManager({
                   Inactive ({inactiveStaff.length})
                 </button>
               </div>
-
-              <button
-                type="button"
-                className="ms-btn ms-btn-primary ms-btn-sm"
-                onClick={openAdd}
-                style={{ height: 38, padding: '0 16px', display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}
-              >
-                <span>+</span>
-                <span>Add Employee</span>
-              </button>
             </div>
           </div>
 
           {/* Employee Directory Table */}
           {filtered.length > 0 ? (
             <div className="table-responsive-wrapper">
-              <table className="luxury-table" style={{ minWidth: 920 }}>
+              <table className="luxury-table" style={{ minWidth: 980 }}>
                 <thead>
                   <tr>
-                    <th style={{ minWidth: 180, whiteSpace: 'nowrap' }}>Employee</th>
-                    <th style={{ minWidth: 120, whiteSpace: 'nowrap' }}>Employee ID</th>
-                    <th style={{ minWidth: 130, whiteSpace: 'nowrap' }}>Job Role</th>
-                    <th style={{ minWidth: 130, whiteSpace: 'nowrap' }}>Department</th>
-                    <th style={{ minWidth: 120, whiteSpace: 'nowrap' }}>Phone</th>
-                    <th style={{ minWidth: 110, whiteSpace: 'nowrap' }}>Joining Date</th>
+                    <th style={{ minWidth: 170, whiteSpace: 'nowrap' }}>Employee</th>
+                    <th style={{ minWidth: 110, whiteSpace: 'nowrap' }}>Employee ID</th>
+                    <th style={{ minWidth: 120, whiteSpace: 'nowrap' }}>Job Role</th>
+                    <th style={{ minWidth: 120, whiteSpace: 'nowrap' }}>Department</th>
+                    <th style={{ minWidth: 110, whiteSpace: 'nowrap' }}>Phone</th>
+                    <th style={{ minWidth: 105, whiteSpace: 'nowrap' }}>Joining Date</th>
                     <th style={{ minWidth: 90, whiteSpace: 'nowrap' }}>Status</th>
-                    <th style={{ minWidth: 140, textAlign: 'right', whiteSpace: 'nowrap' }}>Actions</th>
+                    <th style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -869,11 +859,12 @@ export function EmployeesManager({
                         </td>
 
                         {/* Actions: View Profile, Edit, View Attendance, Deactivate */}
-                        <td>
-                          <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                        <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
                             <button
                               type="button"
                               className="button outline-btn mini-btn"
+                              style={{ padding: '5px 9px', fontSize: 11.5, whiteSpace: 'nowrap' }}
                               onClick={() => setViewingEmployee(r)}
                               title="View Employee Profile (6 Tabs)"
                             >
@@ -882,6 +873,7 @@ export function EmployeesManager({
                             <button
                               type="button"
                               className="button outline-btn mini-btn"
+                              style={{ padding: '5px 9px', fontSize: 11.5, whiteSpace: 'nowrap' }}
                               onClick={() => openEdit(r)}
                               title="Edit Employee Details"
                             >
@@ -890,6 +882,7 @@ export function EmployeesManager({
                             <Link
                               href={`/admin/attendance?employee_id=${r.id}`}
                               className="button outline-btn mini-btn"
+                              style={{ padding: '5px 9px', fontSize: 11.5, whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center' }}
                               title="View Daily Attendance Log"
                             >
                               Attendance
@@ -900,6 +893,9 @@ export function EmployeesManager({
                               disabled={togglingId === r.id}
                               onClick={() => void toggleEmployeeActive(r)}
                               style={{
+                                padding: '5px 9px',
+                                fontSize: 11.5,
+                                whiteSpace: 'nowrap',
                                 color: r.active !== false ? '#B45309' : '#047857',
                                 borderColor: r.active !== false ? '#FDE68A' : '#A7F3D0',
                               }}
@@ -910,7 +906,7 @@ export function EmployeesManager({
                             <button
                               type="button"
                               className="button outline-btn mini-btn"
-                              style={{ color: '#B91C1C', borderColor: '#FCA5A5' }}
+                              style={{ padding: '5px 8px', fontSize: 11.5, color: '#B91C1C', borderColor: '#FCA5A5' }}
                               onClick={() => setDeletingTarget(r)}
                               title="Delete staff record"
                             >
