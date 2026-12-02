@@ -13,11 +13,11 @@ export const MESSAGE_TEMPLATE_LABELS: Record<MessageTemplateKey, { title: string
 
 export const DEFAULT_TEMPLATES: Record<MessageTemplateKey, string> = {
   pos_bill_whatsapp:
-    "Vanakkam {customer_name} 🙏\n\nThank you for shopping with {store_name}! Your bill *{invoice_no}* dated {date} comes to *{total}*.\n\n{items}\n\nWe hope you love wearing it. Please visit us again 💐\n{store_phone}",
+    "Vanakkam {customer_name},\n\nThank you for shopping with {store_name}! Your bill *{invoice_no}* dated {date} comes to *{total}*.\n\n{items}\n\nWe hope you love wearing it. Please visit us again!\n{store_phone}",
   order_whatsapp:
-    "Vanakkam {customer_name} 🙏\n\nThank you for your order *#{order_no}* with {store_name}. Order total: *{total}*.\n\n{items}\n\nWe will keep you updated at every step 💐",
+    "Vanakkam {customer_name},\n\nThank you for your order *#{order_no}* with {store_name}. Order total: *{total}*.\n\n{items}\n\nWe will keep you updated at every step.",
   order_dispatched_whatsapp:
-    "Vanakkam {customer_name} 🙏\n\nGood news! Your {store_name} order *#{order_no}* has been dispatched via {courier}.\nTracking ID: {tracking_id}\nTrack here: {tracking_link}\n\nThank you for shopping with us 💐",
+    "Vanakkam {customer_name},\n\nGood news! Your {store_name} order *#{order_no}* has been dispatched via {courier}.\nTracking ID: {tracking_id}\nTrack here: {tracking_link}\n\nThank you for shopping with us!",
 };
 
 export const TEMPLATE_PLACEHOLDERS = [
