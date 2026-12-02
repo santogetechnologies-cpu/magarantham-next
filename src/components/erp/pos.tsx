@@ -158,7 +158,7 @@ export function POS({ profile }: { profile: Profile }) {
         return `• ${i.name}${colours ? ` (${colours})` : ''} × ${i.quantity} — ${money(Number(i.line_paise || 0))}`;
       })
       .join('\n');
-    return renderTemplate(waTemplate.current, {
+    const base = renderTemplate(waTemplate.current, {
       customer_name: String(sale.customer_name || '').trim() || 'Customer',
       store_name: String(settings.business_english || settings.business_name || 'Magarantham Silks'),
       invoice_no: String(sale.invoice_no || ''),
@@ -167,6 +167,11 @@ export function POS({ profile }: { profile: Profile }) {
       date: new Date(String(sale.created_at || Date.now())).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
       store_phone: String(settings.phone || ''),
     });
+    const pdfUrl =
+      sale.id && sale.pdf_token && typeof window !== 'undefined'
+        ? `${window.location.origin}/api/pos/invoice?id=${encodeURIComponent(String(sale.id))}&token=${encodeURIComponent(String(sale.pdf_token))}`
+        : '';
+    return pdfUrl ? `${base}\n\nBill PDF: ${pdfUrl}` : base;
   }
   // Automatic festival offer the server applied to the last quote.
   const [offerInfo, setOfferInfo] = useState<{ paise: number; title: string }>({ paise: 0, title: '' });
@@ -1552,6 +1557,16 @@ export function POS({ profile }: { profile: Profile }) {
     !(cashDuePaise === 0 && cashReceived !== 0);
 
   function downloadReceiptPdf(s: Row) {
+    if (s.id && s.pdf_token && typeof document !== 'undefined') {
+      const url = `/api/pos/invoice?id=${encodeURIComponent(String(s.id))}&token=${encodeURIComponent(String(s.pdf_token))}&download=1`;
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Magarantham-Silks-${String(s.invoice_no || s.id).replace(/[^A-Za-z0-9_-]/g, '-')}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      return;
+    }
     const taxPaise = Number(s.tax_paise || 0);
     const taxBps = Number(s.business?.tax_bps || 0);
     const gstPct =
@@ -3588,6 +3603,7 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                 autoFocus={Boolean(waPrompt.phone)}
                 disabled={!whatsappLink(waPrompt.phone, waPrompt.text)}
                 onClick={() => {
+                  if (receipt) downloadReceiptPdf(receipt);
                   const link = whatsappLink(waPrompt.phone, waPrompt.text);
                   if (link) window.open(link, '_blank', 'noopener,noreferrer');
                   setWaPrompt(null);
