@@ -1,5 +1,6 @@
 'use client';
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { api } from '../api';
 import { Row, useERP } from './shared';
 
@@ -180,13 +181,15 @@ export function SalaryPoliciesManager({
         })}
       </div>
 
-      {modal && (
-        <div
-          className="luxury-modal-overlay"
-          onClick={() => !busy && setModal(null)}
-          role="dialog"
-          aria-modal="true"
-        >
+      {modal &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="luxury-modal-overlay luxury-admin-shell"
+            onClick={() => !busy && setModal(null)}
+            role="dialog"
+            aria-modal="true"
+          >
           <div
             className="luxury-modal-card"
             style={{ maxWidth: 540 }}
@@ -326,7 +329,8 @@ export function SalaryPoliciesManager({
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );
