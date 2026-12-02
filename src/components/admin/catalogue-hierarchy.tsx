@@ -937,96 +937,99 @@ export function CatalogueHierarchyManager({
       {/* ------------------------------------------------------------- */}
       {/* CATEGORY ADD / EDIT MODAL                                     */}
       {/* ------------------------------------------------------------- */}
-      {categoryModal && (
-        <div className="cat-modal-backdrop" onClick={() => setCategoryModal(null)}>
-          <div className="cat-modal-card" onClick={(e) => e.stopPropagation()}>
-            <form onSubmit={handleSaveCategory}>
-              <div className="cat-modal-header">
-                <h2>{categoryModal.id ? "Edit Category" : categoryModal.isSub ? "Add Sub Category" : "Add Main Category"}</h2>
-                <button type="button" className="cat-close-btn" onClick={() => setCategoryModal(null)}>✕</button>
-              </div>
-
-              <div className="cat-modal-body">
-                <label className="ap-field">
-                  <span className="ap-label">Name <em className="ap-req">*</em></span>
-                  <input
-                    type="text"
-                    required
-                    value={categoryModal.name}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setCategoryModal((prev) => prev ? { ...prev, name: val, slug: makeSlug(val) } : prev);
-                    }}
-                    className="ap-input"
-                    placeholder="e.g. Kanchipuram or Pure Zari"
-                  />
-                </label>
-
-                <label className="ap-field">
-                  <span className="ap-label">URL Slug</span>
-                  <input
-                    type="text"
-                    required
-                    value={categoryModal.slug}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setCategoryModal((prev) => prev ? { ...prev, slug: makeSlug(val) } : prev);
-                    }}
-                    className="ap-input"
-                  />
-                </label>
-
-                <label className="ap-field">
-                  <span className="ap-label">Description</span>
-                  <textarea
-                    rows={3}
-                    value={categoryModal.description}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setCategoryModal((prev) => prev ? { ...prev, description: val } : prev);
-                    }}
-                    className="ap-textarea"
-                    placeholder="Short description of this saree collection..."
-                  />
-                </label>
-
-                <div className="ap-field">
-                  <span className="ap-label">Category Image</span>
-                  <ImageUploader
-                    kind="media"
-                    currentImageUrl={categoryModal.image_path}
-                    onUploadComplete={(img: string) =>
-                      setCategoryModal((prev) => (prev ? { ...prev, image_path: img } : prev))
-                    }
-                    label="Upload Category Cover Image"
-                  />
+      {categoryModal &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div className="cat-modal-backdrop luxury-admin-shell" onClick={() => setCategoryModal(null)}>
+            <div className="cat-modal-card" onClick={(e) => e.stopPropagation()}>
+              <form onSubmit={handleSaveCategory}>
+                <div className="cat-modal-header">
+                  <h2>{categoryModal.id ? "Edit Category" : categoryModal.isSub ? "Add Sub Category" : "Add Main Category"}</h2>
+                  <button type="button" className="cat-close-btn" onClick={() => setCategoryModal(null)}>✕</button>
                 </div>
 
-                <label className="checkbox-item" style={{ marginTop: 10 }}>
-                  <input
-                    type="checkbox"
-                    checked={categoryModal.active}
-                    onChange={(e) => {
-                      const checked = e.target.checked;
-                      setCategoryModal((prev) => prev ? { ...prev, active: checked } : prev);
-                    }}
-                  />
-                  <span>Active &amp; Visible in Store</span>
-                </label>
-              </div>
+                <div className="cat-modal-body">
+                  <label className="ap-field">
+                    <span className="ap-label">Name <em className="ap-req">*</em></span>
+                    <input
+                      type="text"
+                      required
+                      value={categoryModal.name}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setCategoryModal((prev) => prev ? { ...prev, name: val, slug: makeSlug(val) } : prev);
+                      }}
+                      className="ap-input"
+                      placeholder="e.g. Kanchipuram or Pure Zari"
+                    />
+                  </label>
 
-              <div className="cat-modal-footer">
-                <button type="button" className="button outline-btn" onClick={() => setCategoryModal(null)}>
-                  Cancel
-                </button>
-                <button type="submit" className="button gold-btn" disabled={savingCategory}>
-                  {savingCategory ? "Saving..." : "Save Category"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+                  <label className="ap-field">
+                    <span className="ap-label">URL Slug</span>
+                    <input
+                      type="text"
+                      required
+                      value={categoryModal.slug}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setCategoryModal((prev) => prev ? { ...prev, slug: makeSlug(val) } : prev);
+                      }}
+                      className="ap-input"
+                    />
+                  </label>
+
+                  <label className="ap-field">
+                    <span className="ap-label">Description</span>
+                    <textarea
+                      rows={3}
+                      value={categoryModal.description}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setCategoryModal((prev) => prev ? { ...prev, description: val } : prev);
+                      }}
+                      className="ap-textarea"
+                      placeholder="Short description of this saree collection..."
+                    />
+                  </label>
+
+                  <div className="ap-field">
+                    <span className="ap-label">Category Image</span>
+                    <ImageUploader
+                      kind="media"
+                      currentImageUrl={categoryModal.image_path}
+                      onUploadComplete={(img: string) =>
+                        setCategoryModal((prev) => (prev ? { ...prev, image_path: img } : prev))
+                      }
+                      label="Upload Category Cover Image"
+                    />
+                  </div>
+
+                  <label className="checkbox-item" style={{ marginTop: 10 }}>
+                    <input
+                      type="checkbox"
+                      checked={categoryModal.active}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setCategoryModal((prev) => prev ? { ...prev, active: checked } : prev);
+                      }}
+                    />
+                    <span>Active &amp; Visible in Store</span>
+                  </label>
+                </div>
+
+                <div className="cat-modal-footer">
+                  <button type="button" className="button outline-btn" onClick={() => setCategoryModal(null)}>
+                    Cancel
+                  </button>
+                  <button type="submit" className="button gold-btn" disabled={savingCategory}>
+                    {savingCategory ? "Saving..." : "Save Category"}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>,
+          document.body,
+        )}
 
 
       {/* ------------------------------------------------------------- */}
