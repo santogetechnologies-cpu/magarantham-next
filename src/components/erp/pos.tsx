@@ -742,7 +742,10 @@ export function POS({ profile }: { profile: Profile }) {
       card: payMode === 'card' ? total : 0,
     };
     setTenders(nextTenders);
-    if (payMode === 'cash') {
+    if (total === 0) {
+      setCashReceived(0);
+      setCashReceivedEdited(false);
+    } else if (payMode === 'cash') {
       if (!cashReceivedEdited) {
         setCashReceived(total);
       }
@@ -2914,17 +2917,14 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                       <input
                         id="pos-manual-discount-input"
                         type="number"
+                        inputMode="numeric"
                         min={0}
                         max={discountType === 'percent' ? 100 : undefined}
-                        step="any"
+                        step="1"
                         value={discountInput}
-                        placeholder={
-                          discountType === 'fixed'
-                            ? 'Enter Discount Amount'
-                            : 'Enter Discount %'
-                        }
+                        placeholder="0"
                         onKeyDown={(e) => {
-                          if (e.key === '-' || e.key === 'e' || e.key === 'E' || e.key === '+') {
+                          if (e.key === '-' || e.key === 'e' || e.key === 'E' || e.key === '+' || e.key === '.' || e.key === ',') {
                             e.preventDefault();
                           }
                         }}
@@ -3069,14 +3069,20 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                             <span>{method.toUpperCase()} (₹)</span>
                             <input
                               type="number"
+                              inputMode="numeric"
                               min={0}
-                              step="0.01"
-                              value={tenders[method] ? tenders[method] / 100 : ''}
+                              step="1"
+                              value={tenders[method] ? Math.round(tenders[method] / 100) : ''}
                               placeholder="0"
+                              onKeyDown={(e) => {
+                                if (e.key === '-' || e.key === 'e' || e.key === 'E' || e.key === '+' || e.key === '.' || e.key === ',') {
+                                  e.preventDefault();
+                                }
+                              }}
                               onChange={(e) => {
                                 const val = Math.max(
                                   0,
-                                  Math.round(Number(e.target.value || 0) * 100),
+                                  Math.round((Number(e.target.value || 0)) * 100),
                                 );
                                 setTenders((old) => ({ ...old, [method]: val }));
                                 if (method === 'cash' && !cashReceivedEdited) {
@@ -3162,20 +3168,13 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                       <span>Cash Received from Customer (₹)</span>
                       <input
                         type="number"
+                        inputMode="numeric"
                         min={0}
-                        step="0.01"
-                        value={
-                          cashReceived === 0 && !cashReceivedEdited
-                            ? ''
-                            : cashReceived === 0
-                              ? ''
-                              : cashReceived / 100
-                        }
-                        placeholder={
-                          cashDuePaise > 0 ? String(cashDuePaise / 100) : 'Enter Amount'
-                        }
+                        step="1"
+                        value={cashReceived ? Math.round(cashReceived / 100) : ''}
+                        placeholder="0"
                         onKeyDown={(e) => {
-                          if (e.key === '-' || e.key === 'e' || e.key === 'E' || e.key === '+') {
+                          if (e.key === '-' || e.key === 'e' || e.key === 'E' || e.key === '+' || e.key === '.' || e.key === ',') {
                             e.preventDefault();
                           }
                         }}
@@ -3185,7 +3184,7 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                           setCashReceived(
                             raw === ''
                               ? 0
-                              : Math.max(0, Math.round(Number(raw) * 100)),
+                              : Math.max(0, Math.round(Number(raw) || 0) * 100),
                           );
                         }}
                       />
