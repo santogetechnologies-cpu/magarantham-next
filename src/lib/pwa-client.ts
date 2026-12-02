@@ -43,20 +43,22 @@ export function isStandalonePwa(): boolean {
   );
 }
 
+const SERVER_SNAPSHOT: PwaDeviceSnapshot = {
+  ready: false,
+  isMobile: false,
+  isIos: false,
+  isAndroid: false,
+  browserLabel: "Browser",
+  isStandalone: false,
+  isSecure: true,
+  installedOnThisDevice: false,
+  canPrompt: false,
+  originUrl: "",
+};
+
 export function detectPwaDeviceSnapshot(): PwaDeviceSnapshot {
   if (typeof window === "undefined") {
-    return {
-      ready: false,
-      isMobile: false,
-      isIos: false,
-      isAndroid: false,
-      browserLabel: "Browser",
-      isStandalone: false,
-      isSecure: true,
-      installedOnThisDevice: false,
-      canPrompt: false,
-      originUrl: "",
-    };
+    return SERVER_SNAPSHOT;
   }
 
   const ua = navigator.userAgent || "";
@@ -100,7 +102,7 @@ export function detectPwaDeviceSnapshot(): PwaDeviceSnapshot {
 }
 
 export function usePwaInstallState() {
-  const [snap, setSnap] = useState<PwaDeviceSnapshot>(() => detectPwaDeviceSnapshot());
+  const [snap, setSnap] = useState<PwaDeviceSnapshot>(SERVER_SNAPSHOT);
   const [installing, setInstalling] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [copied, setCopied] = useState(false);
