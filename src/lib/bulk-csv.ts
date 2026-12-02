@@ -23,7 +23,7 @@ export const BULK_SAREE_CSV_HEADERS = [
 
 export const SAMPLE_SAREE_CSV = [
   BULK_SAREE_CSV_HEADERS.join(","),
-  'Kanchipuram,Bridal Zari,MS-KAN-MAR-8801,Kanchipuram Bridal Korvai Silk Saree,Pure Mulberry Silk,Maroon,Bridal Kanchipuram,Traditional Temple Zari Border,"Handwoven pure mulberry Kanchipuram silk saree with rich gold zari korvai border and contrast pallu.",9800,8500,5200,5,2,/assets/product-01.jpg,published',
+  'Kanchipuram,Bridal Zari,MS-KAN-MAR-8801,Kanchipuram Bridal Korvai Silk Saree,Pure Mulberry Silk,Maroon,Bridal Kanchipuram,Traditional Temple Zari Border,"Handwoven pure mulberry Kanchipuram silk saree with rich gold zari korvai border and contrast pallu.",9800,8500,5200,5,2,/assets/placeholder.svg,published',
   'Soft Silk,Festive Silk,MS-SOF-PUR-8802,Soft Silk Festive Butta Saree,Pure Soft Silk,Purple,Festive Soft Silk,Gold Zari Floral Butta,"Lightweight pure soft silk saree with delicate gold zari buttas for festive and wedding occasions.",4800,4200,2600,8,2,/assets/product-02.jpg,published',
 ].join("\n");
 
@@ -83,7 +83,7 @@ function slugify(value: string): string {
 
 export function normalizeSampleImagePath(raw: string): string {
   const val = (raw || "").trim();
-  if (!val) return "/assets/product-01.jpg";
+  if (!val) return "/assets/placeholder.svg";
   if (val.startsWith("/assets/")) return val;
   if (/^product-\d+\.(jpg|jpeg|png|webp)$/i.test(val)) return `/assets/${val}`;
   return val;
@@ -131,7 +131,7 @@ export function parseBulkSareeCsv(csvText: string): ParsedBulkSareeRow[] {
     const purchase_cost_rs = Math.max(0, Number(get("purchase_cost_rs", "0")) || 0);
     const stock = Math.max(1, parseInt(get("stock", "1"), 10) || 1);
     const min_stock = Math.max(0, parseInt(get("min_stock", "0"), 10) || 0);
-    const image_path = normalizeSampleImagePath(get("image_path", "/assets/product-01.jpg"));
+    const image_path = normalizeSampleImagePath(get("image_path", "/assets/placeholder.svg"));
     const rawStatus = get("status", "published").toLowerCase();
     const status: "published" | "draft" | "archived" =
       rawStatus === "archived"

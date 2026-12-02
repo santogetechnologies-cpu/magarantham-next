@@ -202,9 +202,9 @@ export function AuthForm({ mode }: { mode: string }) {
   return (
     <section className="section auth-layout">
       <div className="auth-photo">
-        <img src="/assets/product-02.jpg" alt="Gold soft silk saree" />
+        <img src="/assets/placeholder.svg" alt="" />
         <div>
-          <span className="eyebrow">மகரந்தம் சில்க்ஸ்</span>
+          <span className="eyebrow">Magarantham Silks</span>
           <h2>
             A little silk.
             <br />A lot of joy.

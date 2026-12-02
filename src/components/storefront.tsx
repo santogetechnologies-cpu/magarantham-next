@@ -7,7 +7,8 @@ import { Catalogue, ProductCard } from "./catalogue";
 import { useShop, checkoutLines } from "./shop-context";
 import { api } from "./api";
 import { BannerSlot } from "./banner-slot";
-import { LuxHero, LuxFilmstrip, LuxQuote, LuxMosaic, LuxStoryPhoto } from "./luxe/luxe-home";
+import { LuxHero, LuxFilmstrip, LuxQuote, LuxMarquee, LuxStoryPhoto } from "./luxe/luxe-home";
+import { isTestName } from "@/lib/core";
 export type Banner = {
   id: string;
   title: string;
@@ -150,6 +151,7 @@ export function Home({
         title={s.hero_title}
         text={s.hero_text}
       />
+      <LuxFilmstrip />
       <div className="ticker" aria-label="Available saree styles">
         <div>
           {[0, 1].map((k) => (
@@ -172,11 +174,11 @@ export function Home({
         </div>
         <div className="collection-grid">
           {(categories && categories.length > 0
-            ? categories.filter((c) => !c.parent_id && c.active !== false)
+            ? categories.filter((c) => !c.parent_id && c.active !== false && !isTestName(c.name))
             : []
           ).length > 0
             ? categories
-                .filter((c) => !c.parent_id && c.active !== false)
+                .filter((c) => !c.parent_id && c.active !== false && !isTestName(c.name))
                 .map((cat, i) => {
                   const fallbackThumb =
                     cat.image_path ||
@@ -232,8 +234,8 @@ export function Home({
                 ))}
         </div>
       </section>
-      <LuxFilmstrip />
       <LuxQuote />
+      <LuxMarquee />
       <section className="section featured-section">
         <div className="section-heading" data-reveal>
           <div>
@@ -304,12 +306,11 @@ export function Home({
         </div>
       </section>
       <BannerSlot banners={banners} position="home" />
-      <LuxMosaic />
       <section className="section types-section">
         <p className="eyebrow">Browse by style</p>
         <h2>Your style is here.</h2>
         <div className="type-cloud">
-          {[...new Set(products.map((p) => p.category))].map((c, i) => (
+          {[...new Set(products.map((p) => p.category))].filter((c) => !isTestName(c)).map((c, i) => (
             <Link
               key={c}
               href={`/shop?category=${encodeURIComponent(c)}`}

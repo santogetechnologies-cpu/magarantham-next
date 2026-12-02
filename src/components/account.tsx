@@ -395,10 +395,10 @@ export function Account({
                 style={{ display: "flex", alignItems: "center", gap: 14 }}
               >
                 <img
-                  src={item.image_path || "/assets/product-01.jpg"}
+                  src={item.image_path || "/assets/placeholder.svg"}
                   alt={item.name}
                   onError={(e) => {
-                    (e.currentTarget as HTMLImageElement).src = "/assets/product-01.jpg";
+                    (e.currentTarget as HTMLImageElement).src = "/assets/placeholder.svg";
                   }}
                   style={{
                     width: 54,
@@ -901,10 +901,10 @@ export function Account({
                   >
                     <Link href={`/products/${p.slug}`} style={{ display: "block", aspectRatio: "4/5", overflow: "hidden" }}>
                       <img
-                        src={p.image_path || "/assets/product-01.jpg"}
+                        src={p.image_path || "/assets/placeholder.svg"}
                         alt={p.name}
                         onError={(e) => {
-                          (e.currentTarget as HTMLImageElement).src = "/assets/product-01.jpg";
+                          (e.currentTarget as HTMLImageElement).src = "/assets/placeholder.svg";
                         }}
                         style={{ width: "100%", height: "100%", objectFit: "cover" }}
                       />

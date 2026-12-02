@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { Settings, Profile } from "@/lib/core";
+import { Settings, Profile, isTestName } from "@/lib/core";
 import { api } from "./api";
 import { useShop } from "./shop-context";
 import { CustomerAuthModal } from "./customer-auth-modal";
@@ -133,7 +133,7 @@ export function Nav({
         }}
       >
         <div className="mega-top">
-          <span className="eyebrow">மகரந்தம் சில்க்ஸ்</span>
+          <span />
           <button onClick={toggle} aria-label="Close menu">
             Close ×
           </button>
@@ -179,21 +179,13 @@ export function Nav({
             </div>
           </div>
           <div className="menu-categories">
-            {categories.map((c) => (
+            {categories.filter((c) => !isTestName(c)).map((c) => (
               <Link key={c} href={`/shop?category=${encodeURIComponent(c)}`}>
                 {c}
                 <span>↗</span>
               </Link>
             ))}
           </div>
-          <Link href="/shop?category=Bridal" className="menu-photo">
-            <img src="/assets/product-04.jpg" alt="Rose gold bridal saree" />
-            <span>
-              Your special day.
-              <br />
-              <b>Your perfect saree.</b>
-            </span>
-          </Link>
         </div>
         <p className="mega-bottom">
           Silk. Cotton. Bridal. Every style, in one place.

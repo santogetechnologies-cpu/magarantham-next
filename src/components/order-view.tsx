@@ -535,10 +535,10 @@ export function OrderView({
             {o.order_items.map((i: Row) => (
               <div className="cart-line" key={i.id}>
                 <img
-                  src={i.image_path || "/assets/product-01.jpg"}
+                  src={i.image_path || "/assets/placeholder.svg"}
                   alt={i.name}
                   onError={(e) => {
-                    (e.currentTarget as HTMLImageElement).src = "/assets/product-01.jpg";
+                    (e.currentTarget as HTMLImageElement).src = "/assets/placeholder.svg";
                   }}
                 />
                 <div>

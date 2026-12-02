@@ -17,55 +17,60 @@ function Words({ text, delay = 0, className = "" }: { text: string; delay?: numb
   );
 }
 
-/* ------------------------------------------------------------------ HERO */
+/* ------------------------------------------------------------------ HERO
+   Pinned, image-free opening. As you scroll, the headline splits apart, the gold arch opens like a doorway
+   and the screen fills with deep maroon, which is exactly where the look book begins. */
 export function LuxHero({ title, text, custom }: { title: string; text: string; custom: boolean }) {
   const root = useRef<HTMLElement>(null);
   useEffect(() => {
     const el = root.current;
-    if (!el || reduced()) return;
-    let raf = 0, mx = 0, my = 0, tx = 0, ty = 0;
-    const onScroll = () => {
+    if (!el) return;
+    if (reduced()) { el.style.setProperty("--p", "0"); return; }
+    let raf = 0, mx = 0, my = 0, tx = 0, ty = 0, pending = 0;
+    const update = () => {
+      pending = 0;
       const r = el.getBoundingClientRect();
-      if (r.bottom < -50) return;
-      el.style.setProperty("--sy", String(Math.max(0, -r.top)));
+      const p = Math.min(1, Math.max(0, -r.top / Math.max(1, el.offsetHeight - innerHeight)));
+      el.style.setProperty("--p", p.toFixed(4));
     };
+    const onScroll = () => { if (!pending) pending = requestAnimationFrame(update); };
     const onMove = (e: PointerEvent) => { tx = e.clientX / innerWidth - 0.5; ty = e.clientY / innerHeight - 0.5; };
     const tick = () => {
       mx += (tx - mx) * 0.06; my += (ty - my) * 0.06;
       el.style.setProperty("--mx", mx.toFixed(3)); el.style.setProperty("--my", my.toFixed(3));
       raf = requestAnimationFrame(tick);
     };
-    onScroll(); raf = requestAnimationFrame(tick);
-    addEventListener("scroll", onScroll, { passive: true });
+    update(); raf = requestAnimationFrame(tick);
+    addEventListener("scroll", onScroll, { passive: true }); addEventListener("resize", onScroll);
     el.addEventListener("pointermove", onMove);
-    return () => { cancelAnimationFrame(raf); removeEventListener("scroll", onScroll); el.removeEventListener("pointermove", onMove); };
+    return () => { cancelAnimationFrame(raf); cancelAnimationFrame(pending); removeEventListener("scroll", onScroll); removeEventListener("resize", onScroll); el.removeEventListener("pointermove", onMove); };
   }, []);
   return (
-    <section className="lx-hero" ref={root}>
-      <div className="lx-hero-glow" aria-hidden="true" />
-      <div className="lx-ghost" aria-hidden="true">ம</div>
-      <div className="lx-hero-copy">
-        <span className="lx-eyebrow lx-fade" style={{ animationDelay: ".1s" }}>மகரந்தம் சில்க்ஸ் <i /> Nagercoil</span>
-        <h1>
-          {custom ? <Words text={title} delay={0.2} /> : (<><span className="lx-line"><Words text="Wear the" delay={0.2} /></span><span className="lx-line em"><Words text="warmth of silk." delay={0.4} /></span></>)}
-        </h1>
-        <p className="lx-fade" style={{ animationDelay: ".95s" }}>{custom ? text : "Kanchipuram, soft silk and cotton — chosen for every celebration."}</p>
-        <div className="lx-cta lx-fade" style={{ animationDelay: "1.1s" }}>
-          <Link href="/shop" className="lx-btn solid">Shop sarees <span>↗</span></Link>
-          <a href="#collections" className="lx-btn ghost">Collections</a>
-        </div>
-        <div className="lx-scroll lx-fade" style={{ animationDelay: "1.5s" }} aria-hidden="true"><i /> Scroll</div>
-      </div>
-
-      <div className="lx-stage" aria-hidden="true">
-        <svg className="lx-ring" viewBox="0 0 200 200">
-          <defs><path id="lxcircle" d="M100,100 m-82,0 a82,82 0 1,1 164,0 a82,82 0 1,1 -164,0" /></defs>
-          <text><textPath href="#lxcircle" startOffset="0">SILK ✦ HERITAGE ✦ GRACE ✦ CELEBRATION ✦ SILK ✦ HERITAGE ✦ GRACE ✦</textPath></text>
+    <section className="lx-hero" ref={root} aria-label="Welcome">
+      <div className="lx-hero-pin">
+        <div className="lx-hero-bg" aria-hidden="true" />
+        <div className="lx-hero-glow" aria-hidden="true" />
+        <svg className="lx-threads" viewBox="0 0 1200 800" preserveAspectRatio="none" aria-hidden="true">
+          {[0, 1, 2, 3, 4].map((i) => <path key={i} d={`M-50 ${180 + i * 120} C 250 ${60 + i * 130}, 520 ${420 + i * 60}, 800 ${260 + i * 100} S 1150 ${120 + i * 140}, 1260 ${300 + i * 90}`} style={{ animationDelay: `${i * 0.35}s` }} />)}
         </svg>
-        <figure className="lx-arch"><img src={G(2)} alt="" fetchPriority="high" /></figure>
-        <figure className="lx-float f1"><img src={G(1)} alt="" /></figure>
-        <figure className="lx-float f2"><img src={G(6)} alt="" /></figure>
-        <span className="lx-spark s1">✦</span><span className="lx-spark s2">✦</span><span className="lx-spark s3">✦</span>
+        <div className="lx-ghost" aria-hidden="true">SILK</div>
+
+        <div className="lx-portal" aria-hidden="true"><i /><i /><i /></div>
+
+        <div className="lx-hero-copy">
+          <span className="lx-eyebrow lx-fade" style={{ animationDelay: ".1s" }}>Nagercoil <i /> Silk &amp; heritage</span>
+          <h1>
+            {custom ? <Words text={title} delay={0.2} /> : (<><span className="lx-line l1"><Words text="Wear the" delay={0.2} /></span><span className="lx-line l2 em"><Words text="warmth of silk." delay={0.45} /></span></>)}
+          </h1>
+          <p className="lx-fade" style={{ animationDelay: "1s" }}>{custom ? text : "Kanchipuram, soft silk and cotton — chosen for every celebration."}</p>
+          <div className="lx-cta lx-fade" style={{ animationDelay: "1.15s" }}>
+            <Link href="/shop" className="lx-btn solid">Shop sarees <span>↗</span></Link>
+            <a href="#moments" className="lx-btn ghost">See the moments</a>
+          </div>
+        </div>
+
+        <span className="lx-spark s1">✦</span><span className="lx-spark s2">✦</span><span className="lx-spark s3">✦</span><span className="lx-spark s4">✦</span>
+        <div className="lx-scroll lx-fade" style={{ animationDelay: "1.6s" }} aria-hidden="true"><i /> Scroll</div>
       </div>
     </section>
   );
@@ -105,7 +110,7 @@ export function LuxFilmstrip() {
     return () => { cancelAnimationFrame(raf); removeEventListener("scroll", on); removeEventListener("resize", on); };
   }, []);
   return (
-    <section className="lx-film" ref={wrap} aria-label="Photo gallery">
+    <section className="lx-film" id="moments" ref={wrap} aria-label="Photo gallery">
       <div className="lx-film-pin">
         <div className="lx-film-head" data-reveal>
           <span className="lx-eyebrow">The look book</span>
@@ -154,59 +159,31 @@ export function LuxQuote() {
   );
 }
 
-/* ------------------------------------------------------------------ MOSAIC (columns drift at different speeds) */
-const MOODS: { n: number; word: string; col: number; ratio: string }[] = [
-  { n: 4, word: "Grace", col: 0, ratio: "3/4" },
-  { n: 5, word: "Ritual", col: 0, ratio: "4/5" },
-  { n: 3, word: "Story", col: 1, ratio: "3/4.4" },
-  { n: 1, word: "Glow", col: 1, ratio: "4/3" },
-  { n: 7, word: "Evening", col: 2, ratio: "3/4" },
-  { n: 6, word: "Heritage", col: 2, ratio: "4/5" },
-];
-export function LuxMosaic() {
-  const root = useRef<HTMLElement>(null);
+/* ------------------------------------------------------------------ MARQUEE (a band of words that slides with your scroll) */
+export function LuxMarquee() {
+  const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const el = root.current; if (!el) return;
-    const cols = [...el.querySelectorAll<HTMLElement>(".lx-mcol")];
-    const io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && (e.target.classList.add("in"), io.unobserve(e.target))), { threshold: 0.18 });
-    el.querySelectorAll(".lx-tile").forEach((t) => io.observe(t));
-    if (reduced()) return () => io.disconnect();
+    const el = ref.current; if (!el || reduced()) return;
     let raf = 0;
-    const speeds = [-40, 70, -20];
     const update = () => {
       raf = 0;
       const r = el.getBoundingClientRect();
       if (r.bottom < 0 || r.top > innerHeight) return;
-      const p = (innerHeight / 2 - (r.top + r.height / 2)) / innerHeight;
-      cols.forEach((c, i) => (c.style.transform = innerWidth > 760 ? `translate3d(0,${p * speeds[i]}px,0)` : ""));
+      el.style.setProperty("--mq", String(Math.round((r.top - innerHeight / 2) * 0.35)));
     };
     const on = () => { if (!raf) raf = requestAnimationFrame(update); };
     update(); addEventListener("scroll", on, { passive: true });
-    return () => { io.disconnect(); cancelAnimationFrame(raf); removeEventListener("scroll", on); };
+    return () => { cancelAnimationFrame(raf); removeEventListener("scroll", on); };
   }, []);
+  const words = ["Kanchipuram", "Soft Silk", "Tussar", "Handloom", "Bridal", "Cotton"];
   return (
-    <section className="lx-mosaic" ref={root} aria-label="Moods">
-      <div className="lx-mosaic-title" data-reveal>
-        <span className="lx-eyebrow">Moods of silk</span>
-        <h2>Every drape, <em>a feeling.</em></h2>
-      </div>
-      <div className="lx-mgrid">
-        {[0, 1, 2].map((c) => (
-          <div key={c} className="lx-mcol">
-            {MOODS.filter((m) => m.col === c).map((m, i) => (
-              <figure key={m.n} className="lx-tile" style={{ aspectRatio: m.ratio, transitionDelay: `${(c * 2 + i) * 0.08}s` }}>
-                <img src={G(m.n)} alt={`${m.word} mood`} loading="lazy" />
-                <figcaption>{m.word}</figcaption>
-              </figure>
-            ))}
-          </div>
-        ))}
-      </div>
-    </section>
+    <div className="lx-marquee" ref={ref} aria-hidden="true">
+      <div>{[0, 1].map((k) => <span key={k}>{words.map((w) => <b key={w}>{w}<i>✦</i></b>)}</span>)}</div>
+    </div>
   );
 }
 
-/* ------------------------------------------------------------------ BRIDAL FEATURE PHOTO (slow zoom on scroll) */
+/* ------------------------------------------------------------------ BRIDAL ART (no photo: gold arches that open as you scroll) */
 export function LuxStoryPhoto() {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -215,12 +192,16 @@ export function LuxStoryPhoto() {
     const update = () => {
       raf = 0;
       const r = el.getBoundingClientRect();
-      const p = Math.min(1, Math.max(0, (innerHeight - r.top) / (innerHeight + r.height)));
-      el.style.setProperty("--zp", p.toFixed(3));
+      el.style.setProperty("--zp", Math.min(1, Math.max(0, (innerHeight - r.top) / (innerHeight + r.height))).toFixed(3));
     };
     const on = () => { if (!raf) raf = requestAnimationFrame(update); };
     update(); addEventListener("scroll", on, { passive: true });
     return () => { cancelAnimationFrame(raf); removeEventListener("scroll", on); };
   }, []);
-  return <div className="lx-story-photo" ref={ref}><img src={G(3)} alt="A woman reading in a red silk saree with gold zari" loading="lazy" /></div>;
+  return (
+    <div className="lx-story-photo" ref={ref} aria-hidden="true">
+      {[0, 1, 2, 3].map((i) => <i key={i} className="lx-arc" style={{ ["--i" as string]: i }} />)}
+      <span className="lx-story-mark">✦</span>
+    </div>
+  );
 }

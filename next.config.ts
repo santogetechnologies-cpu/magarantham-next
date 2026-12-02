@@ -3,6 +3,13 @@ const config: NextConfig = {
   poweredByHeader: false,
   turbopack: { root: process.cwd() },
   images: { unoptimized: true },
+  // Old stock photos were retired: anything still pointing at them shows the brand placeholder.
+  async rewrites() {
+    return [
+      { source: "/assets/product-:n.jpg", destination: "/assets/placeholder.svg" },
+      { source: "/assets/hero.jpg", destination: "/assets/placeholder.svg" },
+    ];
+  },
   async headers() {
     return [
       {

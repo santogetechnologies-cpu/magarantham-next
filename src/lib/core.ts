@@ -232,3 +232,6 @@ export const unitSuffix = (unit?: string) =>
 export const statusLabel = (status: string) =>
   ({ packing: "packed", shipped: "dispatched", awaiting_payment: "awaiting payment" } as Record<string, string>)[status] ||
   status.replaceAll("_", " ");
+
+/** Hides leftover test entries (e.g. "Pure Silk Saree Testing", "testing") from the public site. */
+export const isTestName = (name: string) => name.toLowerCase().split(/[^a-z]+/).some((w) => w === "test" || w === "testing");
