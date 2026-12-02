@@ -151,6 +151,7 @@ export function CustomerAuthModal({
 
   return (
     <div
+      className="ca-overlay"
       style={{
         position: 'fixed',
         inset: 0,
@@ -170,6 +171,7 @@ export function CustomerAuthModal({
       aria-labelledby="auth-modal-title"
     >
       <div
+        className="ca-card"
         style={{
           background: '#FFFFFF',
           width: '100%',
@@ -181,6 +183,7 @@ export function CustomerAuthModal({
         }}
       >
         <div
+          className="ca-head"
           style={{
             background: 'linear-gradient(135deg, #6B1724 0%, #4A0E17 100%)',
             padding: '22px 26px',
@@ -190,6 +193,7 @@ export function CustomerAuthModal({
           }}
         >
           <button
+            className="ca-close"
             type="button"
             onClick={handleClose}
             disabled={busy}
@@ -216,6 +220,7 @@ export function CustomerAuthModal({
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, paddingRight: 42 }}>
             <img
+              className="ca-logo"
               src="/assets/brand-logo.png"
               alt="Magarantham Silks"
               style={{
@@ -229,6 +234,7 @@ export function CustomerAuthModal({
             />
             <div>
               <div
+                className="ca-eyebrow"
                 style={{
                   fontSize: 11,
                   letterSpacing: '0.12em',
@@ -237,9 +243,10 @@ export function CustomerAuthModal({
                   fontWeight: 600,
                 }}
               >
-                Magarantham Silks · Customer & Admin Sign In
+                Sign in · Customers & Staff
               </div>
               <h2
+                className="ca-title"
                 id="auth-modal-title"
                 style={{
                   margin: '2px 0 0 0',
@@ -258,7 +265,7 @@ export function CustomerAuthModal({
           </div>
         </div>
 
-        <div style={{ padding: '24px 26px' }}>
+        <div className="ca-body" style={{ padding: '24px 26px' }}>
           {errorMsg && (
             <div
               style={{
@@ -455,6 +462,7 @@ export function CustomerAuthModal({
           )}
 
           <div
+            className="ca-foot"
             style={{
               display: 'flex',
               justifyContent: 'space-between',

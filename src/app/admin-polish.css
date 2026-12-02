@@ -225,3 +225,56 @@
 .luxury-admin-shell .ms-welcome-banner .ms-welcome-greet,
 .luxury-admin-shell .ms-welcome-banner .ms-welcome-brand,
 .luxury-admin-shell .ms-welcome-banner .ms-welcome-greet * { color: #f6e2b4 !important; }
+
+/* ==========================================================================
+   Sign-in dialog v2 — calm cream card, centred logo, roomy fields
+   (inline styles upstream, so !important is used deliberately)
+   ========================================================================== */
+.ca-overlay {
+  background: radial-gradient(900px 600px at 50% 0%, rgba(122, 18, 48, .55), rgba(30, 6, 14, .88)) !important;
+  backdrop-filter: blur(10px) saturate(1.2) !important;
+  animation: caFade .25s ease both;
+}
+.ca-card {
+  max-width: 440px !important;
+  border: 0 !important;
+  border-radius: 30px !important;
+  background: linear-gradient(180deg, #fffaf3 0%, #fff 38%) !important;
+  box-shadow: 0 50px 100px -30px rgba(0, 0, 0, .75), 0 0 0 1px rgba(226, 196, 136, .35) !important;
+  animation: caRise .38s cubic-bezier(.2, .8, .2, 1) both;
+}
+.ca-head {
+  background: transparent !important;
+  border-bottom: 0 !important;
+  color: #4f0a20 !important;
+  padding: 34px 32px 6px !important;
+  text-align: center;
+}
+.ca-head > div { flex-direction: column !important; gap: 14px !important; padding-right: 0 !important; text-align: center; }
+.ca-logo {
+  width: 78px !important; height: 78px !important; border-radius: 22px !important; padding: 8px !important;
+  background: #fff !important; box-shadow: 0 14px 30px -14px rgba(122, 18, 48, .55), 0 0 0 1px #f0e3d4;
+}
+.ca-eyebrow { color: #b8862f !important; font-size: 11.5px !important; letter-spacing: .2em !important; font-weight: 700 !important; }
+.ca-title { color: #5e0c24 !important; font-family: var(--font-display), Georgia, serif !important; font-size: 26px !important; font-weight: 600 !important; line-height: 1.15; margin-top: 6px !important; text-wrap: balance; }
+.ca-close { background: #f6ecde !important; border: 0 !important; color: #5e0c24 !important; width: 36px !important; height: 36px !important; top: 16px !important; right: 16px !important; transition: background .2s, transform .2s; }
+.ca-close:hover { background: #ecd9c0 !important; transform: rotate(90deg); }
+.ca-body { padding: 18px 32px 28px !important; }
+.ca-body label > span:first-child { font-size: 13px !important; color: #5e0c24 !important; font-weight: 700 !important; margin-bottom: 7px !important; }
+.ca-body .auth-input {
+  min-height: 54px; border-radius: 16px; border: 1.5px solid #ecdfd2; background: #fff; font-size: 16px; padding-inline: 16px;
+}
+.ca-body .auth-input:hover { border-color: #d9c2a8; }
+.ca-body .auth-input:focus { border-color: #7a1230; box-shadow: 0 0 0 4px rgba(122, 18, 48, .1); }
+.ca-body form button[type="submit"] { height: 56px !important; margin-top: 10px !important; font-size: 16.5px; letter-spacing: .01em; }
+.ca-foot { border-top: 0 !important; padding-top: 6px !important; margin-top: 14px !important; font-size: 14px !important; }
+.ca-foot button { text-decoration: none !important; padding: 8px 6px; border-radius: 10px; transition: background .2s; }
+.ca-foot button:hover { background: #f8eee3 !important; }
+.ca-foot button:first-child { color: #7a1230 !important; font-weight: 700 !important; }
+@keyframes caFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes caRise { from { opacity: 0; transform: translateY(18px) scale(.97); } to { opacity: 1; transform: none; } }
+@media (max-width: 480px) {
+  .ca-head { padding: 28px 22px 4px !important; }
+  .ca-body { padding: 14px 22px 24px !important; }
+  .ca-card { border-radius: 26px !important; }
+}
