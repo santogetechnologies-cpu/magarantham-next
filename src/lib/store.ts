@@ -124,8 +124,8 @@ async function fetchStoreFresh(): Promise<StorePayload> {
     (!x.ends_at || Date.parse(x.ends_at) > now);
   const settings = s.data
     ? (Object.fromEntries(
-        Object.keys(defaultSettings).map((k) => [k, s.data[k]]),
-      ) as Settings)
+      Object.keys(defaultSettings).map((k) => [k, s.data[k]]),
+    ) as Settings)
     : defaultSettings;
   return {
     settings,

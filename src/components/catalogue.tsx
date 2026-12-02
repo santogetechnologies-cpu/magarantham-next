@@ -481,74 +481,74 @@ export function Catalogue({
         filtered.length > 0 &&
         availableSubcategories.length > 0 &&
         availableSubcategories.some((s) => s.count > 0) && (
-        <div className="shop-subcategory-section" aria-label={`${category} subcategories`}>
-          <div className="shop-subcategory-header">
-            <span className="eyebrow">Explore {category} Subcategories</span>
-            {subcategory !== "All" && (
+          <div className="shop-subcategory-section" aria-label={`${category} subcategories`}>
+            <div className="shop-subcategory-header">
+              <span className="eyebrow">Explore {category} Subcategories</span>
+              {subcategory !== "All" && (
+                <button
+                  type="button"
+                  className="text-link"
+                  onClick={() => selectSubcategory("All")}
+                >
+                  Show all {category}
+                </button>
+              )}
+            </div>
+            <div className="shop-subcategory-grid">
               <button
                 type="button"
-                className="text-link"
+                className={`shop-sub-card ${subcategory === "All" ? "active" : ""}`}
                 onClick={() => selectSubcategory("All")}
               >
-                Show all {category}
-              </button>
-            )}
-          </div>
-          <div className="shop-subcategory-grid">
-            <button
-              type="button"
-              className={`shop-sub-card ${subcategory === "All" ? "active" : ""}`}
-              onClick={() => selectSubcategory("All")}
-            >
-              <div className="shop-sub-thumb-wrap">
-                {activeMainObj?.image_path ||
-                  products.find((p) => isSareeInCat(p, category))?.image_path ? (
-                  <img
-                    src={
-                      activeMainObj?.image_path ||
-                      products.find((p) => isSareeInCat(p, category))?.image_path
-                    }
-                    alt={`All ${category}`}
-                    loading="lazy"
-                  />
-                ) : (
-                  <span className="shop-sub-placeholder">✦</span>
-                )}
-              </div>
-              <div className="shop-sub-copy">
-                <strong>All {category}</strong>
-                <span>
-                  {categoryCounts[category] ?? 0} styles
-                </span>
-              </div>
-            </button>
-
-            {availableSubcategories.map((sub) => (
-              <button
-                key={sub.id}
-                type="button"
-                className={`shop-sub-card ${subcategory === sub.name ? "active" : ""
-                  }`}
-                onClick={() => selectSubcategory(sub.name)}
-              >
                 <div className="shop-sub-thumb-wrap">
-                  {sub.image_path ? (
-                    <img src={sub.image_path} alt={sub.name} loading="lazy" />
+                  {activeMainObj?.image_path ||
+                    products.find((p) => isSareeInCat(p, category))?.image_path ? (
+                    <img
+                      src={
+                        activeMainObj?.image_path ||
+                        products.find((p) => isSareeInCat(p, category))?.image_path
+                      }
+                      alt={`All ${category}`}
+                      loading="lazy"
+                    />
                   ) : (
                     <span className="shop-sub-placeholder">✦</span>
                   )}
                 </div>
                 <div className="shop-sub-copy">
-                  <strong>{sub.name}</strong>
+                  <strong>All {category}</strong>
                   <span>
-                    {sub.count} {sub.count === 1 ? "style" : "styles"}
+                    {categoryCounts[category] ?? 0} styles
                   </span>
                 </div>
               </button>
-            ))}
+
+              {availableSubcategories.map((sub) => (
+                <button
+                  key={sub.id}
+                  type="button"
+                  className={`shop-sub-card ${subcategory === sub.name ? "active" : ""
+                    }`}
+                  onClick={() => selectSubcategory(sub.name)}
+                >
+                  <div className="shop-sub-thumb-wrap">
+                    {sub.image_path ? (
+                      <img src={sub.image_path} alt={sub.name} loading="lazy" />
+                    ) : (
+                      <span className="shop-sub-placeholder">✦</span>
+                    )}
+                  </div>
+                  <div className="shop-sub-copy">
+                    <strong>{sub.name}</strong>
+                    <span>
+                      {sub.count} {sub.count === 1 ? "style" : "styles"}
+                    </span>
+                  </div>
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
       <p className="subtle">
         {filtered.length} {filtered.length === 1 ? "saree" : "sarees"} ·{" "}

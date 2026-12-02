@@ -14,7 +14,7 @@ export function PwaRegister() {
       window.__msPwaAppInstalled = true;
       try {
         localStorage.setItem(DEVICE_INSTALLED_STORAGE_KEY, "1");
-      } catch {}
+      } catch { }
     }
 
     function onBeforeInstallPrompt(e: Event) {
@@ -24,7 +24,7 @@ export function PwaRegister() {
       try {
         // Browser only fires beforeinstallprompt when not installed on this device.
         localStorage.removeItem(DEVICE_INSTALLED_STORAGE_KEY);
-      } catch {}
+      } catch { }
       window.dispatchEvent(new Event("ms-pwa-state"));
     }
 
@@ -33,7 +33,7 @@ export function PwaRegister() {
       window.__msPwaAppInstalled = true;
       try {
         localStorage.setItem(DEVICE_INSTALLED_STORAGE_KEY, "1");
-      } catch {}
+      } catch { }
       window.dispatchEvent(new Event("ms-pwa-state"));
     }
 
@@ -48,7 +48,7 @@ export function PwaRegister() {
       if (isSecureOrigin) {
         navigator.serviceWorker
           .register("/sw.js", { scope: "/", updateViaCache: "none" })
-          .catch(() => {});
+          .catch(() => { });
       }
     }
 
