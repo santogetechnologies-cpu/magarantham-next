@@ -297,7 +297,7 @@ export function BannersManager() {
         <div className="ms-card-head">
           <div>
             <h2>Banners by placement</h2>
-            <p>Banners in the same place show in order. Use the arrows to reorder.</p>
+            <p>Banners in the same place show in order.</p>
           </div>
           {!draft && (
             <button type="button" className="ms-btn ms-btn-primary" onClick={() => setDraft(empty())}>+ New banner</button>
@@ -319,7 +319,7 @@ export function BannersManager() {
               <div key={g.key} className="ms-banner-group">
                 <h3>{g.label} <small>{g.items.length}</small></h3>
                 <div className="ms-banner-grid">
-                  {g.items.map((b, i) => {
+                  {g.items.map((b) => {
                     const st = status(b, now);
                     return (
                       <article key={b.id} className="ms-banner-item">
@@ -338,8 +338,6 @@ export function BannersManager() {
                           </small>
                         </div>
                         <div className="ms-rule-actions">
-                          <button type="button" className="ms-btn ms-btn-ghost ms-btn-sm" disabled={i === 0 || busy} onClick={() => void move(b, -1)} aria-label="Move up">↑</button>
-                          <button type="button" className="ms-btn ms-btn-ghost ms-btn-sm" disabled={i === g.items.length - 1 || busy} onClick={() => void move(b, 1)} aria-label="Move down">↓</button>
                           <label className="ms-switch" title={b.published ? "Hide" : "Publish"}>
                             <input type="checkbox" checked={Boolean(b.published)} disabled={busy} onChange={(e) => void save({ ...b, published: e.target.checked })} />
                             <span className="ms-switch-track" aria-hidden="true" />
