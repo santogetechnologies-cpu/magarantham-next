@@ -1,4 +1,4 @@
-const CACHE_NAME = "magarantham-pwa-v1";
+const CACHE_NAME = "magarantham-pwa-v3";
 const PRECACHE_URLS = [
   "/offline.html",
   "/icons/icon-192.png",
@@ -6,7 +6,7 @@ const PRECACHE_URLS = [
   "/assets/brand-logo.png",
 ];
 
-const BYPASS_PREFIXES = [
+const NO_CACHE_PREFIXES = [
   "/api/",
   "/admin",
   "/account",
@@ -50,15 +50,33 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Never intercept authenticated portals, checkout, or live API endpoints.
-  if (BYPASS_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))) {
+  // Never intercept or cache API calls, auth endpoints, or HMR.
+  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/_next/webpack-hmr")) {
     return;
   }
 
-  // Static PWA assets & immutable hashed Next bundles
+  // Page navigations (including /admin): always network-only, never cached;
+  // only show branded offline fallback if the device is completely offline.
+  if (request.mode === "navigate") {
+    event.respondWith(
+      fetch(request).catch(async () => {
+        const offline = await caches.match("/offline.html");
+        return offline || Response.error();
+      }),
+    );
+    return;
+  }
+
+  // Never cache sensitive portals or dynamic resources.
+  if (NO_CACHE_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))) {
+    return;
+  }
+
+  // Static PWA icons & immutable hashed Next bundles (skip caching bundles on localhost dev)
+  const isLocalDev = url.hostname === "localhost" || url.hostname === "127.0.0.1";
   if (
     url.pathname.startsWith("/icons/") ||
-    (url.pathname.startsWith("/_next/static/") && !url.pathname.includes("webpack"))
+    (!isLocalDev && url.pathname.startsWith("/_next/static/"))
   ) {
     event.respondWith(
       caches.match(request).then((cached) => {
@@ -70,17 +88,6 @@ self.addEventListener("fetch", (event) => {
           }
           return res;
         });
-      }),
-    );
-    return;
-  }
-
-  // Storefront page navigations: always try live network first, offline shell on network loss.
-  if (request.mode === "navigate") {
-    event.respondWith(
-      fetch(request).catch(async () => {
-        const offline = await caches.match("/offline.html");
-        return offline || Response.error();
       }),
     );
   }

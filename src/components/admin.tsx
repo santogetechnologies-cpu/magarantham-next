@@ -19,6 +19,7 @@ import { FestivalOffersManager } from "./admin/festival-offers";
 import { PageHeader } from "./admin/page-header";
 import { BannersManager } from "./admin/banners";
 import { OrdersDashboard } from "./admin/orders-dashboard";
+import { PwaInstallPage } from "./pwa-install-page";
 
 type Row = Record<string, any>;
 
@@ -218,6 +219,11 @@ export function Admin({
     "overview";
 
   async function load(page = 0) {
+    if (section === "install-app") {
+      setLoadError("");
+      setBusy(false);
+      return;
+    }
     const version = ++requestVersion.current;
     setBusy(true);
     try {
@@ -1544,6 +1550,8 @@ export function Admin({
               )}
 
               {section === "banners" && <BannersManager />}
+
+              {section === "install-app" && <PwaInstallPage inAdmin />}
 
               {section === "settings" && profile.role === "superadmin" && <MessageTemplatesEditor notice={notice} />}
 

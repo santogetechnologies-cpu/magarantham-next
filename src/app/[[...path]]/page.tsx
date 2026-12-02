@@ -18,6 +18,7 @@ import { CustomerAuthModal } from "@/components/customer-auth-modal";
 import { Account } from "@/components/account";
 import { OrderView } from "@/components/order-view";
 import { CategoryCollectionPage } from "@/components/category-collection";
+import { PwaInstallPage } from "@/components/pwa-install-page";
 export default async function Page({
   params,
   searchParams,
@@ -42,6 +43,7 @@ export default async function Page({
   }
   if (route === "mfa") return <Mfa />;
   if (route === "reset-password") return <AuthForm mode={route} />;
+  if (route === "install") return <PwaInstallPage />;
 
   const store = await getStore();
   if (route === "") return <Home {...store} />;

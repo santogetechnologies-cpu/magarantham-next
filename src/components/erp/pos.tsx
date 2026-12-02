@@ -163,6 +163,7 @@ export function POS({ profile }: { profile: Profile }) {
   const [offerInfo, setOfferInfo] = useState<{ paise: number; title: string }>({ paise: 0, title: '' });
   const [bills, setBills] = useState<Row[]>([]);
   const [next, setNext] = useState<number | null>(null);
+  const [historyModalOpen, setHistoryModalOpen] = useState(false);
   const [receipt, setReceipt] = useState<Row | null>(null);
   const [returning, setReturning] = useState(false);
   const [payMode, setPayMode] = useState<PayMode>('cash');
@@ -1674,6 +1675,240 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
     }, 180);
   }
 
+  function openHistoryModal() {
+    setHistoryModalOpen(true);
+    void loadBills();
+  }
+
+  function renderBillsTable(onBillOpened?: () => void) {
+    return (
+      <>
+        <div className="pos-bills-table-wrap" style={{ width: '100%', overflowX: 'visible' }}>
+          <table className="luxury-table pos-bills-table" style={{ width: '100%', tableLayout: 'auto' }}>
+            <thead>
+              <tr>
+                <th style={{ whiteSpace: 'nowrap' }}>Invoice</th>
+                <th style={{ whiteSpace: 'nowrap' }}>Customer</th>
+                <th>Sarees Bought</th>
+                <th style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>Total</th>
+                <th style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>Paid</th>
+                <th style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>Change Returned</th>
+                <th style={{ whiteSpace: 'nowrap', textAlign: 'center' }}>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {bills.length > 0 ? (
+                bills.map((b) => {
+                  const billItems = Array.isArray(b.items) ? b.items : [];
+                  const billTenders = Array.isArray(b.tenders) ? b.tenders : [];
+                  const digitalPaise = billTenders
+                    .filter((t: Row) => t.method !== 'cash')
+                    .reduce((sum: number, t: Row) => sum + Number(t.amount_paise || 0), 0);
+                  const cashRecvPaise = Number(b.cash_received_paise || 0);
+                  const totalPaidPaise =
+                    cashRecvPaise > 0 ? cashRecvPaise + digitalPaise : Number(b.total_paise || 0);
+                  const changeReturnedPaise = Number(b.change_paise || 0);
+                  const payMethodsLabel = billTenders.length
+                    ? billTenders
+                      .map((t: Row) => String(t.method || '').toUpperCase())
+                      .join(' + ')
+                    : 'CASH';
+
+                  return (
+                    <tr key={b.id}>
+                      <td style={{ whiteSpace: 'nowrap' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <strong style={{ color: 'var(--erp-maroon)' }}>
+                            {b.invoice_no}
+                          </strong>
+                          <span
+                            className={`pill-status ${b.status === 'completed' ? 'status-paid' : 'status-pending'}`}
+                            style={{ fontSize: 10, padding: '1px 7px', whiteSpace: 'nowrap' }}
+                          >
+                            {b.status}
+                          </span>
+                        </div>
+                        <small style={{ display: 'block', color: 'var(--erp-text-muted)', marginTop: 2, whiteSpace: 'nowrap' }}>
+                          {new Date(b.created_at).toLocaleString('en-IN', {
+                            timeZone: 'Asia/Kolkata',
+                            dateStyle: 'medium',
+                            timeStyle: 'short',
+                          })}
+                        </small>
+                      </td>
+                      <td style={{ minWidth: 145 }}>
+                        <strong>{b.customer_name || 'Walk-in Customer'}</strong>
+                        {b.customer_phone && (
+                          <small style={{ display: 'block', color: 'var(--erp-text-muted)', whiteSpace: 'nowrap' }}>
+                            {b.customer_phone}
+                          </small>
+                        )}
+                      </td>
+                      <td style={{ minWidth: 190, maxWidth: 300 }}>
+                        {billItems.length > 0 ? (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                            {billItems.map((it: Row, idx: number) => (
+                              <span key={`${it.product_id || idx}-${idx}`} style={{ fontSize: 13, lineHeight: 1.3 }}>
+                                <strong style={{ color: 'var(--erp-maroon)' }}>{it.name}</strong>
+                                <span style={{ color: 'var(--erp-text-muted)' }}>
+                                  {' '}× {it.quantity}
+                                </span>
+                              </span>
+                            ))}
+                          </div>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                      <td className="money-cell" style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
+                        {money(b.total_paise)}
+                        {Number(b.discount_paise || 0) > 0 && (
+                          <small
+                            style={{
+                              display: 'block',
+                              fontWeight: 600,
+                              color: '#15803D',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            Disc: −{money(Number(b.discount_paise))}
+                          </small>
+                        )}
+                      </td>
+                      <td className="money-cell" style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
+                        <strong>{money(totalPaidPaise)}</strong>
+                        {billTenders.length > 0 ? (
+                          <div
+                            style={{
+                              display: 'flex',
+                              flexDirection: 'column',
+                              alignItems: 'flex-end',
+                              gap: 3,
+                              marginTop: 4,
+                            }}
+                          >
+                            {billTenders.map((t: Row, tidx: number) => {
+                              const method = String(t.method || 'cash').toUpperCase();
+                              const amt =
+                                method === 'CASH' && cashRecvPaise > Number(t.amount_paise || 0)
+                                  ? cashRecvPaise
+                                  : Number(t.amount_paise || 0);
+                              const badgeColors: Record<string, { bg: string; color: string }> = {
+                                UPI: { bg: '#EFF6FF', color: '#1D4ED8' },
+                                CASH: { bg: '#ECFDF5', color: '#047857' },
+                                CARD: { bg: '#FEF3C7', color: '#B45309' },
+                              };
+                              const c = badgeColors[method] || { bg: '#F3F4F6', color: '#374151' };
+                              return (
+                                <div
+                                  key={`${t.id || tidx}`}
+                                  style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: 5,
+                                    fontSize: 11,
+                                    fontWeight: 600,
+                                  }}
+                                >
+                                  <span
+                                    style={{
+                                      padding: '1px 6px',
+                                      borderRadius: 4,
+                                      background: c.bg,
+                                      color: c.color,
+                                      fontSize: 10,
+                                      fontWeight: 700,
+                                    }}
+                                  >
+                                    {method}
+                                  </span>
+                                  <span style={{ color: 'var(--erp-text)' }}>
+                                    {money(amt)}
+                                  </span>
+                                  {t.reference && (
+                                    <span style={{ color: 'var(--erp-text-muted)', fontSize: 10 }}>
+                                      ({t.reference})
+                                    </span>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <small
+                            style={{
+                              display: 'block',
+                              fontWeight: 600,
+                              color: 'var(--erp-text-muted)',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            {payMethodsLabel}
+                          </small>
+                        )}
+                      </td>
+                      <td className="money-cell" style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
+                        {changeReturnedPaise > 0 ? (
+                          <strong style={{ color: '#15803D' }}>
+                            {money(changeReturnedPaise)}
+                          </strong>
+                        ) : (
+                          <span style={{ color: 'var(--erp-text-muted)' }}>0 Rs</span>
+                        )}
+                      </td>
+                      <td style={{ whiteSpace: 'nowrap', textAlign: 'center' }}>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}>
+                          <button
+                            type="button"
+                            className="button outline-btn mini-btn"
+                            onClick={() => {
+                              onBillOpened?.();
+                              void openBill(b.id, false);
+                            }}
+                          >
+                            View
+                          </button>
+                          <button
+                            type="button"
+                            className="button mini-btn"
+                            onClick={() => {
+                              onBillOpened?.();
+                              void openBill(b.id, true);
+                            }}
+                          >
+                            🖨 Print
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              ) : (
+                <tr>
+                  <td colSpan={7} className="table-empty-cell">
+                    No POS bills recorded yet.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {next !== null && (
+          <div style={{ padding: 14, textAlign: 'center' }}>
+            <button
+              type="button"
+              className="button outline-btn"
+              onClick={() => void loadBills(next)}
+            >
+              Load More Bills
+            </button>
+          </div>
+        )}
+      </>
+    );
+  }
+
   return (
     <div className="erp-print-host pos-redesign-root">
       {/* Status & Disabled Warning Strip */}
@@ -1728,6 +1963,35 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                 }}
               >
                 {heldBills.length}
+              </span>
+            )}
+          </button>
+          {/* Quick POS History Button */}
+          <button
+            type="button"
+            className="button outline-btn mini-btn"
+            onClick={openHistoryModal}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+            }}
+            title="View recent POS bills and reprint receipts"
+          >
+            <span>🧾 POS History</span>
+            {bills.length > 0 && (
+              <span
+                style={{
+                  background: '#850F32',
+                  color: '#FFF',
+                  borderRadius: '999px',
+                  padding: '1px 7px',
+                  fontSize: '11px',
+                  fontWeight: 800,
+                  lineHeight: 1.3,
+                }}
+              >
+                {bills.length}
               </span>
             )}
           </button>
@@ -2304,6 +2568,33 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                   }}
                 >
                   {heldBills.length}
+                </span>
+              </button>
+
+              {/* Quick POS History button beside Held Bills */}
+              <button
+                type="button"
+                className="pos-held-btn"
+                onClick={openHistoryModal}
+                style={{
+                  background: '#FFF8F2',
+                  borderColor: '#E2CBB5',
+                  color: '#650B27',
+                }}
+                title="View recent POS bills and reprint receipts"
+              >
+                <span>🧾 POS History</span>
+                <span
+                  style={{
+                    background: '#850F32',
+                    color: '#FFF',
+                    borderRadius: '999px',
+                    padding: '1px 6px',
+                    fontSize: '10.5px',
+                    fontWeight: 800,
+                  }}
+                >
+                  {bills.length}
                 </span>
               </button>
 
@@ -3259,246 +3550,67 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
         </section>
       )}
 
-      {/* Recent Bills Table */}
-      <section className="table-widget-panel pos-recent-bills">
-        <div className="widget-header">
-          <div className="widget-title-group">
-            <span className="widget-badge-gold">POS History</span>
-            <h3>Recent POS Bills</h3>
+      {/* POS History Modal */}
+      {mounted && typeof document !== 'undefined' && historyModalOpen && createPortal(
+        <div
+          className="cat-modal-backdrop luxury-admin-shell"
+          onClick={() => setHistoryModalOpen(false)}
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            width: '100vw',
+            height: '100vh',
+            display: 'flex',
+            alignItems: 'flex-start',
+            justifyContent: 'center',
+            overflowY: 'auto',
+            padding: '28px 16px',
+            zIndex: 99999,
+          }}
+        >
+          <div
+            className="cat-modal-card"
+            style={{ maxWidth: 1200, width: '96%', maxHeight: 'none', overflow: 'visible', margin: '0 auto' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="cat-modal-header">
+              <div>
+                <h2 style={{ display: 'flex', alignItems: 'center', gap: 8, margin: 0 }}>
+                  <span>🧾</span>
+                  <span>POS History (Recent Bills)</span>
+                </h2>
+                <span style={{ fontSize: 12, color: '#777', marginTop: 2, display: 'block' }}>
+                  {profile.role === 'billing' ? 'Showing your bills' : 'Showing all register bills'}
+                </span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <button
+                  type="button"
+                  className="button outline-btn mini-btn"
+                  onClick={() => void loadBills()}
+                >
+                  ↻ Refresh
+                </button>
+                <button
+                  type="button"
+                  className="cat-close-btn"
+                  onClick={() => setHistoryModalOpen(false)}
+                  aria-label="Close"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+            <div style={{ padding: '8px 0' }}>
+              {renderBillsTable(() => setHistoryModalOpen(false))}
+            </div>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <span style={{ fontSize: 12, color: 'var(--erp-text-muted)' }}>
-              {profile.role === 'billing'
-                ? 'Showing your bills'
-                : 'Showing all register bills'}
-            </span>
-            <button
-              type="button"
-              className="button outline-btn mini-btn"
-              onClick={() => void loadBills()}
-            >
-              ↻ Refresh
-            </button>
-          </div>
-        </div>
-
-        <div className="table-responsive-wrapper pos-bills-table-wrap">
-          <table className="luxury-table pos-bills-table" style={{ minWidth: 960 }}>
-            <thead>
-              <tr>
-                <th style={{ minWidth: 155, whiteSpace: 'nowrap' }}>Invoice</th>
-                <th style={{ minWidth: 145, whiteSpace: 'nowrap' }}>Customer</th>
-                <th style={{ minWidth: 190, whiteSpace: 'nowrap' }}>Sarees Bought</th>
-                <th style={{ minWidth: 105, whiteSpace: 'nowrap', textAlign: 'right' }}>Total</th>
-                <th style={{ minWidth: 115, whiteSpace: 'nowrap', textAlign: 'right' }}>Paid</th>
-                <th style={{ minWidth: 125, whiteSpace: 'nowrap', textAlign: 'right' }}>Change Returned</th>
-                <th style={{ minWidth: 135, whiteSpace: 'nowrap', textAlign: 'center' }}>Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {bills.length > 0 ? (
-                bills.map((b) => {
-                  const billItems = Array.isArray(b.items) ? b.items : [];
-                  const billTenders = Array.isArray(b.tenders) ? b.tenders : [];
-                  const digitalPaise = billTenders
-                    .filter((t: Row) => t.method !== 'cash')
-                    .reduce((sum: number, t: Row) => sum + Number(t.amount_paise || 0), 0);
-                  const cashRecvPaise = Number(b.cash_received_paise || 0);
-                  const totalPaidPaise =
-                    cashRecvPaise > 0 ? cashRecvPaise + digitalPaise : Number(b.total_paise || 0);
-                  const changeReturnedPaise = Number(b.change_paise || 0);
-                  const payMethodsLabel = billTenders.length
-                    ? billTenders
-                      .map((t: Row) => String(t.method || '').toUpperCase())
-                      .join(' + ')
-                    : 'CASH';
-
-                  return (
-                    <tr key={b.id}>
-                      <td style={{ whiteSpace: 'nowrap' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <strong style={{ color: 'var(--erp-maroon)' }}>
-                            {b.invoice_no}
-                          </strong>
-                          <span
-                            className={`pill-status ${b.status === 'completed' ? 'status-paid' : 'status-pending'}`}
-                            style={{ fontSize: 10, padding: '1px 7px', whiteSpace: 'nowrap' }}
-                          >
-                            {b.status}
-                          </span>
-                        </div>
-                        <small style={{ display: 'block', color: 'var(--erp-text-muted)', marginTop: 2, whiteSpace: 'nowrap' }}>
-                          {new Date(b.created_at).toLocaleString('en-IN', {
-                            timeZone: 'Asia/Kolkata',
-                            dateStyle: 'medium',
-                            timeStyle: 'short',
-                          })}
-                        </small>
-                      </td>
-                      <td style={{ minWidth: 145 }}>
-                        <strong>{b.customer_name || 'Walk-in Customer'}</strong>
-                        {b.customer_phone && (
-                          <small style={{ display: 'block', color: 'var(--erp-text-muted)', whiteSpace: 'nowrap' }}>
-                            {b.customer_phone}
-                          </small>
-                        )}
-                      </td>
-                      <td style={{ minWidth: 190, maxWidth: 300 }}>
-                        {billItems.length > 0 ? (
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                            {billItems.map((it: Row, idx: number) => (
-                              <span key={`${it.product_id || idx}-${idx}`} style={{ fontSize: 13, lineHeight: 1.3 }}>
-                                <strong style={{ color: 'var(--erp-maroon)' }}>{it.name}</strong>
-                                <span style={{ color: 'var(--erp-text-muted)' }}>
-                                  {' '}× {it.quantity}
-                                </span>
-                              </span>
-                            ))}
-                          </div>
-                        ) : (
-                          '—'
-                        )}
-                      </td>
-                      <td className="money-cell" style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
-                        {money(b.total_paise)}
-                        {Number(b.discount_paise || 0) > 0 && (
-                          <small
-                            style={{
-                              display: 'block',
-                              fontWeight: 600,
-                              color: '#15803D',
-                              whiteSpace: 'nowrap',
-                            }}
-                          >
-                            Disc: −{money(Number(b.discount_paise))}
-                          </small>
-                        )}
-                      </td>
-                      <td className="money-cell" style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
-                        <strong>{money(totalPaidPaise)}</strong>
-                        {billTenders.length > 0 ? (
-                          <div
-                            style={{
-                              display: 'flex',
-                              flexDirection: 'column',
-                              alignItems: 'flex-end',
-                              gap: 3,
-                              marginTop: 4,
-                            }}
-                          >
-                            {billTenders.map((t: Row, tidx: number) => {
-                              const method = String(t.method || 'cash').toUpperCase();
-                              const amt =
-                                method === 'CASH' && cashRecvPaise > Number(t.amount_paise || 0)
-                                  ? cashRecvPaise
-                                  : Number(t.amount_paise || 0);
-                              const badgeColors: Record<string, { bg: string; color: string }> = {
-                                UPI: { bg: '#EFF6FF', color: '#1D4ED8' },
-                                CASH: { bg: '#ECFDF5', color: '#047857' },
-                                CARD: { bg: '#FEF3C7', color: '#B45309' },
-                              };
-                              const c = badgeColors[method] || { bg: '#F3F4F6', color: '#374151' };
-                              return (
-                                <div
-                                  key={`${t.id || tidx}`}
-                                  style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: 5,
-                                    fontSize: 11,
-                                    fontWeight: 600,
-                                  }}
-                                >
-                                  <span
-                                    style={{
-                                      padding: '1px 6px',
-                                      borderRadius: 4,
-                                      background: c.bg,
-                                      color: c.color,
-                                      fontSize: 10,
-                                      fontWeight: 700,
-                                    }}
-                                  >
-                                    {method}
-                                  </span>
-                                  <span style={{ color: 'var(--erp-text)' }}>
-                                    {money(amt)}
-                                  </span>
-                                  {t.reference && (
-                                    <span style={{ color: 'var(--erp-text-muted)', fontSize: 10 }}>
-                                      ({t.reference})
-                                    </span>
-                                  )}
-                                </div>
-                              );
-                            })}
-                          </div>
-                        ) : (
-                          <small
-                            style={{
-                              display: 'block',
-                              fontWeight: 600,
-                              color: 'var(--erp-text-muted)',
-                              whiteSpace: 'nowrap',
-                            }}
-                          >
-                            {payMethodsLabel}
-                          </small>
-                        )}
-                      </td>
-                      <td className="money-cell" style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
-                        {changeReturnedPaise > 0 ? (
-                          <strong style={{ color: '#15803D' }}>
-                            {money(changeReturnedPaise)}
-                          </strong>
-                        ) : (
-                          <span style={{ color: 'var(--erp-text-muted)' }}>0 Rs</span>
-                        )}
-                      </td>
-                      <td style={{ whiteSpace: 'nowrap', textAlign: 'center' }}>
-                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}>
-                          <button
-                            type="button"
-                            className="button outline-btn mini-btn"
-                            onClick={() => void openBill(b.id, false)}
-                          >
-                            View
-                          </button>
-                          <button
-                            type="button"
-                            className="button mini-btn"
-                            onClick={() => void openBill(b.id, true)}
-                          >
-                            🖨 Print
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              ) : (
-                <tr>
-                  <td colSpan={7} className="table-empty-cell">
-                    No POS bills recorded yet.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {next !== null && (
-          <div style={{ padding: 14, textAlign: 'center' }}>
-            <button
-              type="button"
-              className="button outline-btn"
-              onClick={() => void loadBills(next)}
-            >
-              Load More Bills
-            </button>
-          </div>
-        )}
-      </section>
+        </div>,
+        document.body
+      )}
 
       {/* ------------------------------------------------------------- */}
       {/* 1. HOLD BILL PROMPT MODAL                                     */}

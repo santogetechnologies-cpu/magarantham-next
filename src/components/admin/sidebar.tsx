@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Profile } from "@/lib/core";
 import { api } from "../api";
+import { clearAdminSessionActive } from "@/lib/pwa-client";
 
 const SCROLL_STORAGE_KEY = "ms_admin_sidebar_scroll";
 const COLLAPSED_STORAGE_KEY = "ms_admin_sidebar_collapsed";
@@ -203,6 +204,7 @@ export const adminNavGroups: NavGroup[] = [
     title: "Administration",
     items: [
       { key: "staff", label: "Staff Access", href: "/admin/staff", cap: "superadmin", icon: "shield" },
+      { key: "install-app", label: "Install App (PWA)", href: "/admin/install-app", icon: "pos", badge: "App" },
       { key: "app-workflows", label: "App Workflows", href: "/admin/app-workflows", icon: "workflow", badge: "Guide" },
       { key: "settings", label: "Store Settings", href: "/admin/settings", cap: "superadmin", icon: "settings" },
       { key: "pos-settings", label: "POS Settings", href: "/admin/pos-settings", cap: "superadmin", icon: "sliders" },
@@ -556,6 +558,7 @@ export function AdminSidebar({
   }
 
   async function handleSignOut() {
+    clearAdminSessionActive();
     try {
       await api("/api/auth/logout", {});
     } catch { }

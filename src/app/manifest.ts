@@ -2,11 +2,12 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "மகரந்தம் சில்க்ஸ் | Magarantham Silks",
+    id: "/",
+    name: "மகரந்தம் சில்க்ஸ் | Magarantham ERP",
     short_name: "Magarantham",
     description:
-      "Shop silk, bridal, cotton sarees and manage Magarantham ERP Solutions.",
-    start_url: "/",
+      "Magarantham Silks ERP Solutions, POS Billing, and Online Storefront.",
+    start_url: "/admin",
     scope: "/",
     display: "standalone",
     orientation: "any",
@@ -30,6 +31,26 @@ export default function manifest(): MetadataRoute.Manifest {
         sizes: "512x512",
         type: "image/png",
         purpose: "maskable",
+      },
+    ],
+    shortcuts: [
+      {
+        name: "ERP Dashboard",
+        short_name: "Dashboard",
+        url: "/admin",
+        icons: [{ src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
+      },
+      {
+        name: "POS Billing",
+        short_name: "POS",
+        url: "/admin/pos",
+        icons: [{ src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
+      },
+      {
+        name: "Customer Storefront",
+        short_name: "Storefront",
+        url: "/",
+        icons: [{ src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
       },
     ],
   };

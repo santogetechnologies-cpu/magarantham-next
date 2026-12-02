@@ -70,7 +70,7 @@ export default async function AdminPage({
   } catch (e) {
     if (e instanceof Fault) {
       if (e.code === "MFA_REQUIRED") redirect("/mfa");
-      if (e.status === 401) redirect("/login");
+      if (e.status === 401) redirect("/login?returnTo=/admin");
       return (
         <section className="section narrow">
           <h1>Staff access.</h1>

@@ -3,6 +3,7 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Script from "next/script";
 import { api } from "./api";
+import { markAdminSessionActive, triggerCustomerLoginPwaPopup } from "@/lib/pwa-client";
 import { createSupabaseBrowserClient } from "@/lib/supabase-browser";
 declare global {
   interface Window {
@@ -152,9 +153,9 @@ export function AuthForm({ mode }: { mode: string }) {
       }>(`/api/auth/${action}`, payload);
       if (r.redirect) {
         if (r.redirect === "/admin") {
-          try {
-            sessionStorage.setItem("ms_admin_tab_session", "1");
-          } catch {}
+          markAdminSessionActive();
+        } else {
+          triggerCustomerLoginPwaPopup();
         }
         const target = r.redirect === "/admin" ? "/admin" : getReturnTo() || r.redirect;
         window.location.replace(target);
@@ -498,9 +499,7 @@ export function Mfa() {
                 factor_id: factor?.id || enrollment?.id,
                 code: new FormData(e.currentTarget).get("code"),
               });
-              try {
-                sessionStorage.setItem("ms_admin_tab_session", "1");
-              } catch {}
+              markAdminSessionActive();
               window.location.replace(r.redirect);
             } catch (e) {
               setMessage((e as Error).message);

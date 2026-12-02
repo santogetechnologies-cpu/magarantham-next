@@ -7,6 +7,7 @@ import { identity } from "@/lib/server";
 import { Profile } from "@/lib/core";
 import { StoreSync } from "@/components/store-sync";
 import { PwaRegister } from "@/components/pwa-register";
+import { CustomerPwaLoginPopup } from "@/components/customer-pwa-login-popup";
 import { Nav } from "@/components/nav";
 import { Footer } from "@/components/footer";
 import { ShopProvider } from "@/components/shop-context";
@@ -29,6 +30,9 @@ export const metadata: Metadata = {
     capable: true,
     statusBarStyle: "default",
     title: "Magarantham",
+  },
+  other: {
+    "apple-mobile-web-app-capable": "yes",
   },
   icons: {
     icon: [
@@ -80,7 +84,7 @@ export default async function RootLayout({
         <a className="skip-link" href="#main">
           Skip to content
         </a>
-        <ShopProvider><PwaRegister /><StoreSync/>
+        <ShopProvider><PwaRegister /><CustomerPwaLoginPopup /><StoreSync/>
           <Nav
             settings={settings}
             categories={mainCategoryNames}

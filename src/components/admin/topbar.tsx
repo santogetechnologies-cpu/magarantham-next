@@ -7,6 +7,7 @@ import { pageMeta } from "@/lib/admin-pages";
 import { api } from "../api";
 import { adminNavGroups } from "./sidebar";
 import { OrderNotificationsManager } from "./order-notifications";
+import { clearAdminSessionActive, hasAdminSessionFlag } from "@/lib/pwa-client";
 
 function can(profile: Profile, cap?: string) {
   if (!cap) return true;
@@ -123,7 +124,8 @@ export function AdminTopbar({
 
   useEffect(() => {
     try {
-      if (sessionStorage.getItem("ms_admin_tab_session") !== "1") {
+      if (!hasAdminSessionFlag()) {
+        clearAdminSessionActive();
         void api("/api/auth/logout", {})
           .catch(() => {})
           .finally(() => {

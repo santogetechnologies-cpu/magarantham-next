@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { api } from './api';
 import { createSupabaseBrowserClient } from '@/lib/supabase-browser';
+import { markAdminSessionActive, triggerCustomerLoginPwaPopup } from '@/lib/pwa-client';
 
 interface CustomerAuthModalProps {
   isOpen: boolean;
@@ -85,9 +86,9 @@ export function CustomerAuthModal({
           password,
         });
         if (res.redirect === '/admin') {
-          try {
-            sessionStorage.setItem('ms_admin_tab_session', '1');
-          } catch {}
+          markAdminSessionActive();
+        } else {
+          triggerCustomerLoginPwaPopup();
         }
         if (onClose) onClose();
         if (onSuccess) onSuccess();
@@ -101,6 +102,7 @@ export function CustomerAuthModal({
           captcha_token: '',
         });
         if (res.redirect === '/') {
+          triggerCustomerLoginPwaPopup();
           if (onClose) onClose();
           if (onSuccess) onSuccess();
           else window.location.replace(getSafeReturnTo() || '/');

@@ -34,9 +34,11 @@ export async function GET(req: Request) {
     else error = true;
     if (error)
       return NextResponse.redirect(new URL("/login?error=confirmation", base));
-    return NextResponse.redirect(
-      new URL(safeReturn(u.searchParams.get("next")), base),
-    );
+    const dest = new URL(safeReturn(u.searchParams.get("next")), base);
+    if (code && !dest.pathname.startsWith("/admin")) {
+      dest.searchParams.set("pwa_login", "1");
+    }
+    return NextResponse.redirect(dest);
   } catch {
     return NextResponse.redirect(new URL("/login?error=setup", base));
   }
