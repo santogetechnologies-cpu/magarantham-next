@@ -1,5 +1,6 @@
 "use client";
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Profile } from "@/lib/core";
@@ -34,6 +35,10 @@ function CommandPalette({ profile, open, onClose }: { profile: Profile; open: bo
       : all;
     if (term && can(profile, "catalogue"))
       list.push({ key: "products", label: `Search sarees for “${q.trim()}”`, href: `/admin/products?search=${encodeURIComponent(q.trim())}`, icon: "layers", group: "Catalogue" });
+    if (term && can(profile, "orders"))
+      list.push({ key: "orders", label: `Search customers / orders for “${q.trim()}”`, href: `/admin/orders?search=${encodeURIComponent(q.trim())}`, icon: "bag", group: "Orders" });
+    if (term && can(profile, "pos"))
+      list.push({ key: "pos", label: `Search saree in POS Billing for “${q.trim()}”`, href: `/admin/pos?search=${encodeURIComponent(q.trim())}`, icon: "pos", group: "POS Billing" });
     return list.slice(0, 12);
   }, [q, profile]);
 
@@ -45,15 +50,15 @@ function CommandPalette({ profile, open, onClose }: { profile: Profile; open: bo
     }
   }, [open]);
 
-  if (!open) return null;
+  if (!open || typeof document === "undefined") return null;
 
   function go(href: string) {
     onClose();
     router.push(href);
   }
 
-  return (
-    <div className="ms-cmd-overlay" onMouseDown={onClose} role="dialog" aria-modal="true" aria-label="Quick navigation">
+  return createPortal(
+    <div className="ms-cmd-overlay" style={{ zIndex: 99999 }} onMouseDown={onClose} role="dialog" aria-modal="true" aria-label="Quick navigation">
       <div className="ms-cmd" onMouseDown={(e) => e.stopPropagation()}>
         <div className="ms-cmd-input">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
@@ -106,7 +111,8 @@ function CommandPalette({ profile, open, onClose }: { profile: Profile; open: bo
           ))}
         </ul>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
