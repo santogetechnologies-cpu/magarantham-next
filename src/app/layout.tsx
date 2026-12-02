@@ -15,6 +15,7 @@ import { SiteLoader } from "@/components/luxe/site-loader";
 import { Inter, Fraunces } from "next/font/google";
 import "./globals.css";
 import "./erp-ui.css";
+import "./admin-polish.css";
 import "./banners.css";
 const uiFont = Inter({ subsets: ["latin"], variable: "--font-ui", display: "swap" });
 const displayFont = Fraunces({ subsets: ["latin"], variable: "--font-display", display: "swap", weight: ["500", "600", "700"] });

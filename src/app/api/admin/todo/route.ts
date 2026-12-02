@@ -29,6 +29,10 @@ export async function GET() {
       add("returns", "Return requests", "Check the saree when it arrives", "/admin/orders?status=return_requested",
         await count(db.from("orders").select("id", { count: "exact", head: true }).eq("status", "return_requested")));
     }
+    if (can(p, "bulk")) {
+      add("bulk", "Bulk inquiries to answer", "Customers asking for large orders", "/admin/bulk",
+        await count(db.from("bulk_inquiries").select("id", { count: "exact", head: true }).eq("status", "new")));
+    }
     if (can(p, "purchases")) {
       add("receive", "Purchases to receive", "Record what arrived from suppliers", "/admin/purchases",
         await count(db.from("purchases").select("id", { count: "exact", head: true }).in("status", ["ordered", "partial"])));

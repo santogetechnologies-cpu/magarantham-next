@@ -1,0 +1,227 @@
+/* ==========================================================================
+   ADMIN / BILLING / STAFF LOGIN — visual polish layer
+   Look-and-feel only. No markup, behaviour or feature is changed here.
+   Scoped to .luxury-admin-shell (and the sign-in dialog). Loaded last.
+   ========================================================================== */
+
+.luxury-admin-shell {
+  --ms-bg: #f7f3ef;
+  --ms-line: #eee6df;
+  --ms-r: 14px;
+  --ms-r-lg: 20px;
+  --ms-shadow-1: 0 1px 2px rgba(60, 20, 30, .05);
+  --ms-shadow-2: 0 10px 30px -14px rgba(94, 12, 36, .22), 0 2px 6px rgba(60, 20, 30, .04);
+  background:
+    radial-gradient(1100px 520px at 90% -10%, rgba(184, 134, 47, .10), transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, rgba(122, 18, 48, .07), transparent 60%),
+    var(--ms-bg);
+  font-size: 15px;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- Sidebar: deep maroon, gold accents, big easy targets ---------- */
+.luxury-admin-shell .luxury-admin-sidebar.ms-side {
+  background: linear-gradient(180deg, #6b0f2b 0%, #4f0a20 100%) !important;
+  border-right: 0;
+  box-shadow: 8px 0 40px -18px rgba(60, 5, 20, .55);
+  color: #f6e9d7;
+}
+.luxury-admin-shell .ms-side * { scrollbar-color: rgba(255, 255, 255, .25) transparent; }
+.luxury-admin-shell .ms-side-brand { border-bottom: 1px solid rgba(255, 255, 255, .1); }
+.luxury-admin-shell .ms-brand-serif,
+.luxury-admin-shell .ms-side-brand strong,
+.luxury-admin-shell .ms-side-brand span { color: #fbeed8; }
+.luxury-admin-shell .ms-brand-sub-line { color: #e2c488; letter-spacing: .14em; }
+.luxury-admin-shell .ms-side-search {
+  background: rgba(255, 255, 255, .09);
+  border: 1px solid rgba(255, 255, 255, .14);
+  border-radius: 14px;
+}
+.luxury-admin-shell .ms-side-search:focus-within { background: rgba(255, 255, 255, .15); border-color: #e2c488; box-shadow: 0 0 0 3px rgba(226, 196, 136, .2); }
+.luxury-admin-shell .ms-side-search input { color: #fff; }
+.luxury-admin-shell .ms-side-search input::placeholder { color: rgba(251, 238, 216, .6); }
+.luxury-admin-shell .ms-side-search svg { color: #e2c488; }
+.luxury-admin-shell .ms-nav-group-head,
+.luxury-admin-shell .ms-nav-label { color: #e2c488; font-weight: 700; letter-spacing: .12em; }
+.luxury-admin-shell .ms-nav-group-head:hover,
+.luxury-admin-shell .ms-nav-group.has-active .ms-nav-group-head { background: rgba(255, 255, 255, .07); color: #fff; }
+.luxury-admin-shell .ms-nav-link {
+  color: #f1e2cc;
+  border-radius: 12px;
+  padding-block: 10px;
+  font-weight: 500;
+  transition: background .18s, transform .18s, color .18s;
+}
+.luxury-admin-shell .ms-nav-link .nav-item-icon { color: #e2c488; opacity: .9; }
+.luxury-admin-shell .ms-nav-link:hover { background: rgba(255, 255, 255, .1); color: #fff; transform: translateX(2px); }
+.luxury-admin-shell .ms-nav-link.active,
+.luxury-admin-shell .ms-nav-link[aria-current="page"] {
+  background: linear-gradient(90deg, #f3dcab, #e2c488);
+  color: #4f0a20;
+  font-weight: 700;
+  box-shadow: 0 8px 20px -10px rgba(0, 0, 0, .55);
+}
+.luxury-admin-shell .ms-nav-link.active .nav-item-icon,
+.luxury-admin-shell .ms-nav-link[aria-current="page"] .nav-item-icon { color: #6b0f2b; opacity: 1; }
+.luxury-admin-shell .ms-nav-badge { background: #e2c488; color: #4f0a20; font-weight: 800; }
+.luxury-admin-shell .ms-side-foot { border-top: 1px solid rgba(255, 255, 255, .1); background: rgba(0, 0, 0, .12); }
+.luxury-admin-shell .ms-user-text, .luxury-admin-shell .ms-user-text * { color: #fbeed8; }
+.luxury-admin-shell .ms-foot-link, .luxury-admin-shell .ms-foot-btn { color: #f1e2cc; border-radius: 10px; }
+.luxury-admin-shell .ms-foot-link:hover, .luxury-admin-shell .ms-foot-btn:hover { background: rgba(255, 255, 255, .1); color: #fff; }
+.luxury-admin-shell .ms-logout-btn { border-radius: 12px; }
+
+/* ---------- Top bar: airy glass ---------- */
+.luxury-admin-shell .ms-top {
+  background: rgba(255, 252, 249, .82);
+  backdrop-filter: blur(14px) saturate(1.4);
+  border-bottom: 1px solid var(--ms-line);
+  box-shadow: 0 6px 24px -20px rgba(94, 12, 36, .5);
+}
+.luxury-admin-shell .ms-top-search, .luxury-admin-shell .ms-cmd-search {
+  border-radius: 999px; background: #fff; border: 1px solid var(--ms-line);
+  transition: box-shadow .2s, border-color .2s;
+}
+.luxury-admin-shell .ms-top-search:hover { border-color: var(--ms-gold); box-shadow: 0 0 0 4px rgba(184, 134, 47, .12); }
+.luxury-admin-shell .ms-top-add-btn { border-radius: 999px; }
+.luxury-admin-shell .ms-icon-btn { border-radius: 12px; }
+
+/* ---------- Page title ---------- */
+.luxury-admin-shell .ms-page-head h1,
+.luxury-admin-shell .ms-page-head h2 {
+  font-family: var(--ms-display);
+  font-size: clamp(26px, 3vw, 34px);
+  letter-spacing: -.01em;
+  color: var(--ms-brand-700);
+}
+.luxury-admin-shell .ms-page-head p { color: var(--ms-muted); font-size: 15px; }
+
+/* ---------- Cards, tiles ---------- */
+.luxury-admin-shell .ms-card,
+.luxury-admin-shell .ms-quick-card,
+.luxury-admin-shell .ms-stat-card,
+.luxury-admin-shell .ms-kpi {
+  border: 1px solid var(--ms-line);
+  border-radius: var(--ms-r-lg);
+  background: #fff;
+  box-shadow: var(--ms-shadow-1);
+  transition: transform .22s var(--ms-ease), box-shadow .22s var(--ms-ease), border-color .22s;
+}
+.luxury-admin-shell .ms-stat-card:hover,
+.luxury-admin-shell .ms-kpi:hover,
+.luxury-admin-shell .ms-quick-card:hover { transform: translateY(-3px); box-shadow: var(--ms-shadow-2); border-color: #e4d3c6; }
+.luxury-admin-shell .ms-card-title { font-family: var(--ms-display); font-size: 19px; color: var(--ms-brand-700); }
+.luxury-admin-shell .ms-stat-val, .luxury-admin-shell .ms-kpi strong { font-family: var(--ms-display); letter-spacing: -.01em; }
+.luxury-admin-shell .ms-stat-icon, .luxury-admin-shell .ms-quick-icon, .luxury-admin-shell .ms-today-icon {
+  border-radius: 14px;
+  background: linear-gradient(135deg, #fbf1f3, #f6e3c3);
+}
+.luxury-admin-shell .ms-welcome-banner {
+  border-radius: 24px;
+  background: linear-gradient(120deg, #6b0f2b 0%, #8f1a3b 55%, #b8862f 140%);
+  color: #fff;
+  box-shadow: 0 24px 50px -28px rgba(94, 12, 36, .7);
+}
+.luxury-admin-shell .ms-welcome-banner * { color: inherit; }
+
+/* ---------- Buttons: soft, round, obvious ---------- */
+.luxury-admin-shell .ms-btn,
+.luxury-admin-shell button.button,
+.luxury-admin-shell .button {
+  border-radius: 999px;
+  font-weight: 650;
+  transition: transform .15s var(--ms-ease), box-shadow .2s, background .2s;
+}
+.luxury-admin-shell .ms-btn-primary,
+.luxury-admin-shell button.button:not(.secondary):not(.ghost) {
+  background: linear-gradient(180deg, #8f1a3b, #6b0f2b);
+  box-shadow: 0 8px 20px -10px rgba(122, 18, 48, .75), inset 0 1px 0 rgba(255, 255, 255, .18);
+}
+.luxury-admin-shell .ms-btn-primary:hover { transform: translateY(-1px); box-shadow: 0 12px 24px -10px rgba(122, 18, 48, .8); }
+.luxury-admin-shell .ms-btn:active { transform: scale(.98); }
+.luxury-admin-shell :focus-visible { outline: 3px solid rgba(184, 134, 47, .55); outline-offset: 2px; border-radius: 8px; }
+
+/* ---------- Forms: roomy fields ---------- */
+.luxury-admin-shell input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+.luxury-admin-shell select,
+.luxury-admin-shell textarea {
+  border-radius: 12px;
+  border: 1px solid var(--ms-line-2);
+  background: #fff;
+  min-height: 44px;
+  transition: border-color .18s, box-shadow .18s;
+}
+.luxury-admin-shell input:focus, .luxury-admin-shell select:focus, .luxury-admin-shell textarea:focus {
+  border-color: var(--ms-brand);
+  box-shadow: 0 0 0 4px rgba(122, 18, 48, .12);
+  outline: none;
+}
+.luxury-admin-shell label { font-weight: 600; color: var(--ms-ink-2); }
+
+/* ---------- Tables: calm, readable ---------- */
+.luxury-admin-shell table { border-collapse: separate; border-spacing: 0; }
+.luxury-admin-shell th {
+  background: #faf5ef; color: var(--ms-ink-2);
+  font-size: 11.5px; letter-spacing: .09em; text-transform: uppercase; font-weight: 700;
+  border-bottom: 1px solid var(--ms-line-2);
+}
+.luxury-admin-shell td { border-bottom: 1px solid var(--ms-line); }
+.luxury-admin-shell tbody tr { transition: background .15s; }
+.luxury-admin-shell tbody tr:hover { background: #fcf7f2; }
+.luxury-admin-shell .ms-badge, .luxury-admin-shell .ms-chip { border-radius: 999px; font-weight: 700; }
+
+/* ---------- Modals ---------- */
+.luxury-admin-shell .modal, .luxury-admin-shell [role="dialog"] { border-radius: 22px; box-shadow: var(--ms-shadow-3); }
+
+/* ---------- Smooth entrance ---------- */
+@keyframes msPolishIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.luxury-admin-shell .ms-main > * { animation: msPolishIn .45s var(--ms-ease) both; }
+@media (prefers-reduced-motion: reduce) {
+  .luxury-admin-shell .ms-main > * { animation: none; }
+  .luxury-admin-shell * { transition-duration: .01ms !important; }
+}
+
+/* ---------- Phones / tablets: bigger touch targets ---------- */
+@media (max-width: 820px) {
+  .luxury-admin-shell { font-size: 16px; }
+  .luxury-admin-shell .ms-btn, .luxury-admin-shell .ms-icon-btn { min-height: 44px; }
+  .luxury-admin-shell .ms-nav-link { padding-block: 13px; }
+}
+
+/* ==========================================================================
+   Sign-in dialog (customer + staff + admin)
+   ========================================================================== */
+#auth-modal-title { font-family: var(--font-display), Georgia, serif; letter-spacing: -.01em; }
+[aria-labelledby="auth-modal-title"] {
+  border-radius: 28px !important;
+  overflow: hidden;
+  box-shadow: 0 40px 90px -30px rgba(60, 5, 20, .6) !important;
+}
+[aria-labelledby="auth-modal-title"] input {
+  min-height: 50px; border-radius: 14px; border: 1px solid #e4d8cf; font-size: 16px;
+  transition: border-color .18s, box-shadow .18s;
+}
+[aria-labelledby="auth-modal-title"] input:focus {
+  border-color: #7a1230; box-shadow: 0 0 0 4px rgba(122, 18, 48, .12); outline: none;
+}
+[aria-labelledby="auth-modal-title"] button[type="submit"],
+[aria-labelledby="auth-modal-title"] .button {
+  min-height: 52px; border-radius: 999px; font-size: 16px; font-weight: 700;
+  background: linear-gradient(180deg, #8f1a3b, #6b0f2b);
+  box-shadow: 0 14px 28px -14px rgba(122, 18, 48, .8);
+  transition: transform .15s, box-shadow .2s;
+}
+[aria-labelledby="auth-modal-title"] button[type="submit"]:hover { transform: translateY(-1px); }
+.auth-layout .form-panel input, .auth-layout .auth-input { min-height: 50px; border-radius: 14px; }
+.auth-layout .form-panel { border-radius: 24px; box-shadow: 0 30px 70px -36px rgba(94, 12, 36, .5); }
+
+/* Overrides for rules that use !important upstream */
+.luxury-admin-shell .ms-nav-link.active {
+  background: linear-gradient(90deg, #f6e2b4, #e2c488) !important;
+  color: #4f0a20 !important;
+  font-weight: 700;
+  box-shadow: 0 8px 20px -10px rgba(0, 0, 0, .55);
+}
+.luxury-admin-shell .ms-nav-link.active .nav-item-icon { color: #6b0f2b !important; }
+.luxury-admin-shell .ms-welcome-banner .ms-welcome-greet,
+.luxury-admin-shell .ms-welcome-banner .ms-welcome-brand,
+.luxury-admin-shell .ms-welcome-banner .ms-welcome-greet * { color: #f6e2b4 !important; }
