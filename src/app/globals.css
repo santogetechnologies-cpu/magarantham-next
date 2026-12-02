@@ -7997,40 +7997,62 @@ body:has(.luxury-admin-shell) #main {
   body:has(.erp-print) .pos-disabled-alert,
   body:has(.erp-print) .pos-scanner-banner,
   body:has(.erp-print) .pos-scan-toast,
+  body:has(.pos-receipt-modal-backdrop) {
+    background: #FFFFFF !important;
+    min-height: 0 !important;
+    height: auto !important;
+  }
+
+  body:has(.pos-receipt-modal-backdrop) > :not(.pos-receipt-modal-backdrop) {
+    display: none !important;
+  }
+
   body:has(.erp-print) .pos-workspace-grid,
   body:has(.erp-print) .pos-receipt-controls,
   body:has(.erp-print) .pos-receipt-bottom-actions,
   body:has(.erp-print) .pos-return-form,
-  body:has(.erp-print) .pos-recent-bills {
+  body:has(.erp-print) .pos-recent-bills,
+  body:has(.pos-receipt-modal-backdrop) .pos-receipt-controls,
+  body:has(.pos-receipt-modal-backdrop) .pos-receipt-bottom-actions,
+  body:has(.pos-receipt-modal-backdrop) .pos-return-form {
     display: none !important;
   }
 
-  body:has(.erp-print) .pos-receipt-modal-backdrop {
+  body:has(.erp-print) .pos-receipt-modal-backdrop,
+  body:has(.pos-receipt-modal-backdrop) .pos-receipt-modal-backdrop {
     position: static !important;
+    display: block !important;
     width: auto !important;
     height: auto !important;
+    min-height: 0 !important;
     padding: 0 !important;
+    margin: 0 !important;
     background: #FFFFFF !important;
     backdrop-filter: none !important;
     overflow: visible !important;
   }
 
-  body:has(.erp-print) .pos-receipt-modal-backdrop .cat-modal-card {
+  body:has(.erp-print) .pos-receipt-modal-backdrop .cat-modal-card,
+  body:has(.pos-receipt-modal-backdrop) .pos-receipt-modal-backdrop .cat-modal-card {
     max-width: none !important;
     max-height: none !important;
     width: 100% !important;
+    margin: 0 !important;
     border: 0 !important;
     box-shadow: none !important;
     overflow: visible !important;
     background: #FFFFFF !important;
+    animation: none !important;
   }
 
   body:has(.erp-print) .erp-print-host>.pos-receipt-section,
-  body:has(.erp-print) .pos-receipt-modal-backdrop .pos-receipt-section {
+  body:has(.erp-print) .pos-receipt-modal-backdrop .pos-receipt-section,
+  body:has(.pos-receipt-modal-backdrop) .pos-receipt-modal-backdrop .pos-receipt-section {
     display: block !important;
     border: 0 !important;
     box-shadow: none !important;
     padding: 0 !important;
+    margin: 0 !important;
     background: #FFFFFF !important;
   }
 
