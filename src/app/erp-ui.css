@@ -1736,6 +1736,10 @@ body:has(.luxury-admin-shell) {
   animation: ms-fade 0.18s ease both;
 }
 
+.pos-wa-modal-backdrop {
+  z-index: 100050 !important;
+}
+
 .luxury-admin-shell .luxury-modal-card {
   border-radius: 18px !important;
   border: 1px solid var(--ms-line) !important;
