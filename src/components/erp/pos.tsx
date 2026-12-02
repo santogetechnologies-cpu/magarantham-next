@@ -178,6 +178,9 @@ export function POS({ profile }: { profile: Profile }) {
   const [bills, setBills] = useState<Row[]>(() => posBootstrapCache?.bills || []);
   const [next, setNext] = useState<number | null>(() => posBootstrapCache?.next ?? null);
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
+  const [billSearch, setBillSearch] = useState('');
+  const [billDateFilter, setBillDateFilter] = useState('');
+  const [billMonthFilter, setBillMonthFilter] = useState('');
   const [receipt, setReceipt] = useState<Row | null>(null);
   const [returning, setReturning] = useState(false);
   const [payMode, setPayMode] = useState<PayMode>('cash');
@@ -1726,8 +1729,85 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
   }
 
   function renderBillsTable(onBillOpened?: () => void) {
+    const q = billSearch.trim().toLowerCase();
+    const filteredBills = bills.filter((b) => {
+      if (billDateFilter || billMonthFilter) {
+        const istDate = b.created_at
+          ? new Date(b.created_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+          : '';
+        if (billDateFilter && istDate !== billDateFilter) return false;
+        if (billMonthFilter && !istDate.startsWith(billMonthFilter)) return false;
+      }
+      if (!q) return true;
+      const itemsText = Array.isArray(b.items)
+        ? b.items.map((it: Row) => `${it.name || ''} ${it.sku || ''}`).join(' ')
+        : '';
+      const hay = `${b.invoice_no || ''} ${b.customer_name || ''} ${b.customer_phone || ''} ${itemsText}`.toLowerCase();
+      return hay.includes(q);
+    });
+    const hasFilter = Boolean(q || billDateFilter || billMonthFilter);
+
     return (
       <>
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: 10,
+            padding: '10px 16px 14px',
+            borderBottom: '1px solid var(--erp-border, #EAD5C0)',
+            background: '#FFFDF9',
+          }}
+        >
+          <input
+            type="search"
+            value={billSearch}
+            onChange={(e) => setBillSearch(e.target.value)}
+            placeholder="Search invoice, customer, mobile, saree…"
+            aria-label="Search POS bills"
+            style={{ flex: '1 1 220px', minWidth: 180, height: 38, padding: '0 12px', fontSize: 13 }}
+          />
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, margin: 0, fontSize: 12, fontWeight: 600, color: '#6B4F47' }}>
+            <span>Date</span>
+            <input
+              type="date"
+              value={billDateFilter}
+              onChange={(e) => {
+                setBillDateFilter(e.target.value);
+                if (e.target.value) setBillMonthFilter('');
+              }}
+              aria-label="Filter bills by date"
+              style={{ width: 'auto', height: 38, padding: '0 10px', fontSize: 13 }}
+            />
+          </label>
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, margin: 0, fontSize: 12, fontWeight: 600, color: '#6B4F47' }}>
+            <span>Month</span>
+            <input
+              type="month"
+              value={billMonthFilter}
+              onChange={(e) => {
+                setBillMonthFilter(e.target.value);
+                if (e.target.value) setBillDateFilter('');
+              }}
+              aria-label="Filter bills by month"
+              style={{ width: 'auto', height: 38, padding: '0 10px', fontSize: 13 }}
+            />
+          </label>
+          {hasFilter && (
+            <button
+              type="button"
+              className="button outline-btn mini-btn"
+              onClick={() => {
+                setBillSearch('');
+                setBillDateFilter('');
+                setBillMonthFilter('');
+              }}
+            >
+              Clear ({filteredBills.length}/{bills.length})
+            </button>
+          )}
+        </div>
         <div className="pos-bills-table-wrap" style={{ width: '100%', overflowX: 'visible' }}>
           <table className="luxury-table pos-bills-table" style={{ width: '100%', tableLayout: 'auto' }}>
             <thead>
@@ -1742,8 +1822,8 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
               </tr>
             </thead>
             <tbody>
-              {bills.length > 0 ? (
-                bills.map((b) => {
+              {filteredBills.length > 0 ? (
+                filteredBills.map((b) => {
                   const billItems = Array.isArray(b.items) ? b.items : [];
                   const billTenders = Array.isArray(b.tenders) ? b.tenders : [];
                   const digitalPaise = billTenders
@@ -1931,7 +2011,7 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
               ) : (
                 <tr>
                   <td colSpan={7} className="table-empty-cell">
-                    No POS bills recorded yet.
+                    {hasFilter ? 'No bills match your selected search / date / month.' : 'No POS bills recorded yet.'}
                   </td>
                 </tr>
               )}
