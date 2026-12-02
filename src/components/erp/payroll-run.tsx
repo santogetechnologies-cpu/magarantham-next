@@ -59,8 +59,13 @@ function LinesEditor({ title, lines, onChange, onCancel, tone }: { title: string
               type="number"
               min={0}
               step="1"
+              inputMode="numeric"
+              placeholder="0"
               value={l.amount_paise ? l.amount_paise / 100 : ''}
-              onChange={(e) => onChange(lines.map((x, j) => (j === i ? { ...x, amount_paise: Math.round(Number(e.target.value) * 100) } : x)))}
+              onKeyDown={(e) => {
+                if (e.key === '.' || e.key === ',') e.preventDefault();
+              }}
+              onChange={(e) => onChange(lines.map((x, j) => (j === i ? { ...x, amount_paise: Math.max(0, Math.round((Number(e.target.value) || 0) * 100)) } : x)))}
             />
           </div>
           <button type="button" className="ms-btn ms-btn-danger-ghost ms-btn-sm" onClick={() => onChange(lines.filter((_, j) => j !== i))} aria-label="Remove">✕</button>
@@ -101,21 +106,28 @@ export function PayrollRun({
 
   // Seed each person's adjustments from an existing draft for this month.
   useEffect(() => {
-    const next: Record<string, StaffState> = {};
-    for (const e of active) {
-      const run = runFor(e.id);
-      next[e.id] = {
-        bonus: Number(run?.bonus_paise || 0),
-        allowances: (run?.monthly_allowances || []) as Line[],
-        deductions: (run?.monthly_deductions || []) as Line[],
-      };
-    }
-    setState(next);
+    setState((prev) => {
+      const next: Record<string, StaffState> = {};
+      for (const e of active) {
+        const run = runFor(e.id);
+        const old = prev[e.id];
+        next[e.id] = {
+          ...(old?.calc ? { calc: old.calc } : {}),
+          bonus: Number(run?.bonus_paise || 0),
+          allowances: (run?.monthly_allowances || []) as Line[],
+          deductions: (run?.monthly_deductions || []) as Line[],
+        };
+      }
+      return next;
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [month, active.length, runs.length]);
 
   function patch(id: string, p: Partial<StaffState>) {
+    const cur = state[id];
+    const shouldPreview = Boolean((p.dirty || p.open) && !cur?.calc && !cur?.loading && !cur?.error);
     setState((o) => ({ ...o, [id]: { ...(o[id] || { bonus: 0, allowances: [], deductions: [] }), ...p } }));
+    if (shouldPreview) void previewOne(id);
   }
 
   async function previewOne(id: string) {
@@ -320,10 +332,14 @@ export function PayrollRun({
                           type="number"
                           min={0}
                           step="1"
+                          inputMode="numeric"
                           disabled={!!locked}
                           value={st.bonus ? st.bonus / 100 : ''}
                           placeholder="0"
-                          onChange={(ev) => patch(e.id, { bonus: Math.max(0, Math.round(Number(ev.target.value) * 100)), dirty: true })}
+                          onKeyDown={(ev) => {
+                            if (ev.key === '.' || ev.key === ',') ev.preventDefault();
+                          }}
+                          onChange={(ev) => patch(e.id, { bonus: Math.max(0, Math.round((Number(ev.target.value) || 0) * 100)), dirty: true })}
                         />
                       </div>
                     </td>
@@ -332,7 +348,16 @@ export function PayrollRun({
                         {extrasCount ? `+${money(sum(st.allowances))} / −${money(sum(st.deductions))}` : 'Add allowance / deduction'}
                       </button>
                     </td>
-                    <td className="money-cell pr-net">{n ? money(n.net) : run ? money(run.net_paise) : '—'}{st.dirty && <small className="pr-unsaved">unsaved</small>}</td>
+                    <td className="money-cell pr-net">
+                      {n
+                        ? money(n.net)
+                        : run
+                          ? money(run.net_paise)
+                          : st.bonus || extrasCount
+                            ? money(st.bonus + sum(st.allowances) - sum(st.deductions))
+                            : '—'}
+                      {st.dirty && <small className="pr-unsaved">unsaved</small>}
+                    </td>
                     <td>
                       {run ? (
                         <span className={`pill-status ${run.status === 'paid' ? 'status-paid' : run.status === 'approved' ? 'status-processing' : 'status-pending'}`}>
@@ -348,7 +373,7 @@ export function PayrollRun({
                       ) : run?.status === 'paid' ? (
                         <span className="ms-muted">Locked</span>
                       ) : (
-                        <button type="button" className="ms-btn ms-btn-ghost ms-btn-sm" disabled={!!working || !st.calc} onClick={() => void saveDraft(e)}>
+                        <button type="button" className="ms-btn ms-btn-ghost ms-btn-sm" disabled={!!working || (!st.calc && !st.dirty && !run)} onClick={() => void saveDraft(e)}>
                           {run ? 'Update draft' : 'Save draft'}
                         </button>
                       )}
