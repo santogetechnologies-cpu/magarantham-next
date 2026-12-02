@@ -181,7 +181,7 @@ function start(cv: HTMLCanvasElement, still: boolean, onDone: () => void, freeze
     addEventListener("resize", onResize);
     const tStart = performance.now();
     if (freezeAt != null) { render(freezeAt); return; }   // QA: /?loader=3 freezes the loader at animation second 3
-    if (still) { render(END); setTimeout(onDone, 500); return; }
+    if (still) { render(END); setTimeout(onDone, 1400); return; }
     const loop = () => {
       if (dead) return;
       const t = ((performance.now() - tStart) / 1000) * SPEED;
@@ -198,16 +198,13 @@ export function SiteLoader() {
   const [phase, setPhase] = useState<"show" | "hide" | "gone">("show");
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    let seen = false;
+    // Plays on every full page load (moving between pages inside the site does not reload it).
     const q = new URLSearchParams(location.search).get("loader");
     const freeze = q !== null && q !== "" && !Number.isNaN(Number(q)) ? Number(q) : null;
-    try { seen = sessionStorage.getItem("ms-loader") === "1" && q === null; } catch {}
-    if (seen) { setPhase("gone"); return; }
-    try { sessionStorage.setItem("ms-loader", "1"); } catch {}
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     document.documentElement.classList.add("ms-loading");
     const stop = start(ref.current!, still, () => setPhase("hide"), freeze);
-    const safety = freeze == null ? setTimeout(() => setPhase("hide"), 6000) : 0;   // never trap the visitor
+    const safety = freeze == null ? setTimeout(() => setPhase("hide"), 9000) : 0;   // never trap the visitor
     return () => { stop(); if (safety) clearTimeout(safety); document.documentElement.classList.remove("ms-loading"); };
   }, []);
   useEffect(() => {
@@ -220,6 +217,7 @@ export function SiteLoader() {
   if (phase === "gone") return null;
   return (
     <div className={`site-loader ${phase === "hide" ? "out" : ""}`} role="status" aria-live="polite" aria-label="Loading Magarantham Silks">
+      {["arc", "lamp", "letter", "saree", "silks", "tamil"].map((k) => <link key={k} rel="preload" as="image" href={`/assets/loader/${k}.webp`} />)}
       <canvas ref={ref} />
     </div>
   );
