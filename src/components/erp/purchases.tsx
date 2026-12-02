@@ -356,7 +356,24 @@ export function Purchases({ refs }: { refs: References }) {
                       </td>
                       <td><input className="pu-num" type="number" min={1} max={10000} value={l.quantity} onChange={(e) => setLine(i, { quantity: Math.max(1, Math.round(Number(e.target.value) || 1)) })} /></td>
                       <td><input className="pu-num" type="number" min={0} step=".01" value={l.unit_cost_paise / 100} onChange={(e) => setLine(i, { unit_cost_paise: Math.max(0, Math.round(Number(e.target.value) * 100)) })} /></td>
-                      <td><input className="pu-num pu-tax" type="number" min={0} max={100} step=".01" value={l.tax_bps / 100} onChange={(e) => setLine(i, { tax_bps: Math.max(0, Math.min(10000, Math.round(Number(e.target.value) * 100))) })} /></td>
+                      <td>
+                        <input
+                          className="pu-num pu-tax"
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          max={100}
+                          step={1}
+                          value={Math.round(l.tax_bps / 100)}
+                          onKeyDown={(e) => {
+                            if (e.key === '.' || e.key === ',') e.preventDefault();
+                          }}
+                          onChange={(e) => {
+                            const pct = Math.max(0, Math.min(100, Math.round(Number(e.target.value) || 0)));
+                            setLine(i, { tax_bps: pct * 100 });
+                          }}
+                        />
+                      </td>
                       <td>{margin === null ? <span className="ms-muted">—</span> : <span className={`ms-badge ${margin < 15 ? 'ms-badge-warn' : 'ms-badge-live'}`} title={`Sells at ${money(sell)}`}>{margin}%</span>}</td>
                       <td className="money-cell">{money(lineTotal(l))}</td>
                       <td><button type="button" className="ms-btn ms-btn-danger-ghost ms-btn-sm" disabled={draft.lines.length === 1} onClick={() => setDraft({ ...draft, lines: draft.lines.filter((_: Line, j: number) => j !== i) })} aria-label="Remove line">✕</button></td>
