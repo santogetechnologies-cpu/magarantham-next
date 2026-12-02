@@ -4,6 +4,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
+import { createPortal } from "react-dom";
 import { api } from "../api";
 import { money } from "@/lib/core";
 import { EnhancedOffer, OfferTargetRecord, OfferTargetType } from "@/lib/offers";
@@ -1138,8 +1139,10 @@ export function FestivalOffersManager({
       {/* ------------------------------------------------------------- */}
       {/* CREATE / EDIT OFFER MODAL                                     */}
       {/* ------------------------------------------------------------- */}
-      {modalOpen && (
-        <div className="cat-modal-backdrop" onClick={() => !saving && setModalOpen(false)}>
+      {modalOpen &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div className="cat-modal-backdrop luxury-admin-shell" onClick={() => !saving && setModalOpen(false)}>
           <div
             className="cat-modal-card"
             style={{ maxWidth: 860, width: "95%" }}
@@ -1529,11 +1532,11 @@ export function FestivalOffersManager({
                     </label>
                   </div>
 
-                  <div style={{ display: "flex", gap: 14, flexWrap: "wrap", marginTop: 10 }}>
+                  <div style={{ display: "flex", gap: 14, flexWrap: "wrap", alignItems: "flex-end", marginTop: 10 }}>
                     {/* Priority */}
-                    <label className="ap-field" style={{ flex: "1 1 160px" }}>
+                    <label className="ap-field" style={{ flex: "1 1 160px", margin: 0 }}>
                       <span className="ap-label">
-                        Priority Level <small>(Higher = Takes precedence)</small>
+                        Priority Level <small>(Higher = First)</small>
                       </span>
                       <input
                         type="number"
@@ -1547,7 +1550,7 @@ export function FestivalOffersManager({
                     </label>
 
                     {/* Max Usage Limit */}
-                    <label className="ap-field" style={{ flex: "1 1 160px" }}>
+                    <label className="ap-field" style={{ flex: "1 1 160px", margin: 0 }}>
                       <span className="ap-label">Total Max Uses</span>
                       <input
                         type="number"
@@ -1560,7 +1563,7 @@ export function FestivalOffersManager({
                     </label>
 
                     {/* Per Customer Limit */}
-                    <label className="ap-field" style={{ flex: "1 1 160px" }}>
+                    <label className="ap-field" style={{ flex: "1 1 160px", margin: 0 }}>
                       <span className="ap-label">Uses Per Customer</span>
                       <input
                         type="number"
@@ -1572,22 +1575,24 @@ export function FestivalOffersManager({
                     </label>
 
                     {/* Active On/Off Switch */}
-                    <div style={{ flex: "1 1 200px", marginTop: 4 }}>
-                      <span className="ap-label" style={{ marginBottom: 6, display: "block" }}>
+                    <div className="ap-field" style={{ flex: "1 1 190px", margin: 0 }}>
+                      <span className="ap-label">
                         Campaign On/Off Switch
                       </span>
                       <label
                         style={{
-                          display: "inline-flex",
+                          position: "relative",
+                          display: "flex",
                           alignItems: "center",
                           gap: 10,
+                          margin: 0,
                           cursor: "pointer",
                           userSelect: "none",
-                          padding: "6px 12px",
+                          padding: "0 12px",
                           background: "#FFFDF9",
                           border: "1px solid #EAD5C0",
                           borderRadius: 8,
-                          height: 38,
+                          height: 44,
                           boxSizing: "border-box",
                         }}
                       >
@@ -1771,14 +1776,17 @@ export function FestivalOffersManager({
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
 
       {/* ------------------------------------------------------------- */}
       {/* DELETE CONFIRMATION MODAL                                     */}
       {/* ------------------------------------------------------------- */}
-      {deletingOffer && (
-        <div className="luxury-modal-overlay" onClick={() => !deleting && setDeletingOffer(null)}>
+      {deletingOffer &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div className="luxury-modal-overlay luxury-admin-shell" onClick={() => !deleting && setDeletingOffer(null)}>
           <div className="luxury-modal-card" style={{ maxWidth: 440 }} onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h3 style={{ color: "#800020", margin: 0 }}>Delete Festival Offer?</h3>
@@ -1814,7 +1822,8 @@ export function FestivalOffersManager({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );
