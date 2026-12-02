@@ -1,18 +1,21 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   CUSTOMER_LOGIN_PWA_POPUP_KEY,
+  clearCustomerLoginPwaPopup,
   usePwaInstallState,
 } from "@/lib/pwa-client";
 
 const BLOCKED_PREFIXES = ["/admin", "/login", "/mfa", "/reset-password", "/install"];
+const POPUP_DELAY_MS = 10_000;
 
 export function CustomerPwaLoginPopup() {
   const pathname = usePathname() || "";
   const [open, setOpen] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const {
     snap,
     installing,
@@ -26,42 +29,75 @@ export function CustomerPwaLoginPopup() {
     pathname.startsWith(prefix),
   );
 
+  function clearScheduledTimer() {
+    if (timerRef.current !== null) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  }
+
+  function skipForNow() {
+    clearScheduledTimer();
+    clearCustomerLoginPwaPopup();
+    setOpen(false);
+  }
+
   useEffect(() => {
     if (typeof window === "undefined" || isRestrictedRoute) {
+      clearScheduledTimer();
       setOpen(false);
       return;
     }
 
-    function checkAndConsumeTrigger() {
-      let shouldOpen = false;
-      try {
-        if (sessionStorage.getItem(CUSTOMER_LOGIN_PWA_POPUP_KEY) === "1") {
-          sessionStorage.removeItem(CUSTOMER_LOGIN_PWA_POPUP_KEY);
-          shouldOpen = true;
-        }
-      } catch {}
-
+    function scheduleFromPendingLogin() {
       const params = new URLSearchParams(window.location.search);
       if (params.get("pwa_login") === "1") {
-        shouldOpen = true;
+        try {
+          sessionStorage.setItem(CUSTOMER_LOGIN_PWA_POPUP_KEY, String(Date.now()));
+        } catch {}
         params.delete("pwa_login");
         const nextQs = params.toString();
         const nextUrl = `${window.location.pathname}${nextQs ? `?${nextQs}` : ""}${window.location.hash}`;
         window.history.replaceState({}, "", nextUrl);
       }
 
-      if (shouldOpen) {
+      let rawTs: string | null = null;
+      try {
+        rawTs = sessionStorage.getItem(CUSTOMER_LOGIN_PWA_POPUP_KEY);
+      } catch {}
+
+      if (!rawTs) return;
+      const loginAt = Number(rawTs);
+      const elapsed = Number.isFinite(loginAt) && loginAt > 0 ? Math.max(0, Date.now() - loginAt) : 0;
+      const remaining = Math.max(0, POPUP_DELAY_MS - elapsed);
+
+      // Prevent duplicate timers across route navigations within the 10s window
+      clearScheduledTimer();
+      timerRef.current = setTimeout(() => {
+        timerRef.current = null;
+        try {
+          if (!sessionStorage.getItem(CUSTOMER_LOGIN_PWA_POPUP_KEY)) return;
+          sessionStorage.removeItem(CUSTOMER_LOGIN_PWA_POPUP_KEY);
+        } catch {}
         setOpen(true);
-      }
+      }, remaining);
     }
 
-    checkAndConsumeTrigger();
-    window.addEventListener("ms-customer-login-success", checkAndConsumeTrigger);
+    function handleLogout() {
+      clearScheduledTimer();
+      setOpen(false);
+    }
+
+    scheduleFromPendingLogin();
+    window.addEventListener("ms-customer-login-success", scheduleFromPendingLogin);
+    window.addEventListener("ms-customer-logout", handleLogout);
     return () => {
+      clearScheduledTimer();
       window.removeEventListener(
         "ms-customer-login-success",
-        checkAndConsumeTrigger,
+        scheduleFromPendingLogin,
       );
+      window.removeEventListener("ms-customer-logout", handleLogout);
     };
   }, [isRestrictedRoute, pathname]);
 
@@ -76,14 +112,15 @@ export function CustomerPwaLoginPopup() {
       role="dialog"
       aria-modal="true"
       aria-labelledby="ms-pwa-popup-title"
-      onClick={() => setOpen(false)}
+      onClick={skipForNow}
     >
       <div className="ms-pwa-popup-card" onClick={(e) => e.stopPropagation()}>
         <button
           type="button"
           className="ms-pwa-popup-close"
-          onClick={() => setOpen(false)}
-          aria-label="Close install popup"
+          onClick={skipForNow}
+          aria-label="Skip for Now"
+          title="Skip for Now"
         >
           ✕
         </button>
@@ -93,8 +130,8 @@ export function CustomerPwaLoginPopup() {
           <span className="ms-pwa-eyebrow">✦ MAGARANTHAM SILKS · APP</span>
           <h2 id="ms-pwa-popup-title">Install Magarantham App</h2>
           <p>
-            Save Magarantham on your Laptop or Mobile for faster saree browsing,
-            instant order tracking, and a full-screen app experience.
+            Save Magarantham on your device for faster saree browsing and instant
+            order tracking.
           </p>
         </header>
 
@@ -105,11 +142,11 @@ export function CustomerPwaLoginPopup() {
         )}
 
         <div className="ms-pwa-grid">
-          {/* LEFT: LAPTOP / DESKTOP */}
+          {/* CARD 1: LAPTOP / DESKTOP */}
           <article className={`ms-pwa-card ${desktopCurrent ? "is-current-device" : ""}`}>
             <div className="ms-pwa-card-top">
               <div className="ms-pwa-device-icon" aria-hidden="true">
-                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                   <rect x="3" y="4" width="18" height="12" rx="2" />
                   <path d="M2 20h20" />
                 </svg>
@@ -143,16 +180,11 @@ export function CustomerPwaLoginPopup() {
               snap.installedOnThisDevice ? (
                 <div className="ms-pwa-state-box is-success">
                   <strong>✓ Already Installed</strong>
-                  <p>
-                    {snap.isStandalone
-                      ? "You are using the installed Magarantham app."
-                      : "Magarantham is installed on this laptop/desktop."}
-                  </p>
                   <div className="ms-pwa-actions">
                     <Link
                       href="/"
                       className="ms-pwa-btn-primary"
-                      onClick={() => setOpen(false)}
+                      onClick={skipForNow}
                     >
                       Open App →
                     </Link>
@@ -160,8 +192,7 @@ export function CustomerPwaLoginPopup() {
                 </div>
               ) : snap.canPrompt ? (
                 <div className="ms-pwa-state-box">
-                  <strong>Install on this {snap.browserLabel}</strong>
-                  <p>Launch Magarantham right from your desktop or taskbar.</p>
+                  <p>Install via {snap.browserLabel} for desktop access.</p>
                   <div className="ms-pwa-actions">
                     <button
                       type="button"
@@ -175,26 +206,23 @@ export function CustomerPwaLoginPopup() {
                 </div>
               ) : (
                 <div className="ms-pwa-state-box">
-                  <strong>Install via {snap.browserLabel}</strong>
                   <ol className="ms-pwa-steps">
-                    <li>Click the <b>Install</b> icon in the address bar.</li>
-                    <li>Or open <b>⋮ Menu → Install page as app</b>.</li>
+                    <li>Click the <b>Install</b> icon in the address bar, or open <b>⋮ Menu → Install page as app</b>.</li>
                   </ol>
                 </div>
               )
             ) : (
               <div className="ms-pwa-state-box is-muted">
-                <strong>For Laptop / Desktop</strong>
-                <p>Open on Windows Chrome or Edge to install on your computer.</p>
+                <p>Open on Windows Chrome or Edge to install on your laptop.</p>
               </div>
             )}
           </article>
 
-          {/* RIGHT: MOBILE */}
+          {/* CARD 2: MOBILE */}
           <article className={`ms-pwa-card ${mobileCurrent ? "is-current-device" : ""}`}>
             <div className="ms-pwa-card-top">
               <div className="ms-pwa-device-icon" aria-hidden="true">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                   <rect x="6" y="2" width="12" height="20" rx="2.5" />
                   <path d="M11 18h2" />
                 </svg>
@@ -232,16 +260,11 @@ export function CustomerPwaLoginPopup() {
               snap.installedOnThisDevice ? (
                 <div className="ms-pwa-state-box is-success">
                   <strong>✓ Already Installed</strong>
-                  <p>
-                    {snap.isStandalone
-                      ? "Running in standalone mobile app mode."
-                      : "Magarantham is installed on this mobile device."}
-                  </p>
                   <div className="ms-pwa-actions">
                     <Link
                       href="/"
                       className="ms-pwa-btn-primary"
-                      onClick={() => setOpen(false)}
+                      onClick={skipForNow}
                     >
                       Open App →
                     </Link>
@@ -249,15 +272,12 @@ export function CustomerPwaLoginPopup() {
                 </div>
               ) : snap.isIos ? (
                 <div className="ms-pwa-state-box">
-                  <strong>iPhone / iPad Safari</strong>
                   <ol className="ms-pwa-steps">
-                    <li>Tap the <b>Share</b> button in Safari.</li>
-                    <li>Tap <b>Add to Home Screen</b> → <b>Add</b>.</li>
+                    <li>Tap <b>Share</b> in Safari → <b>Add to Home Screen</b> → <b>Add</b>.</li>
                   </ol>
                 </div>
               ) : snap.canPrompt ? (
                 <div className="ms-pwa-state-box">
-                  <strong>Install on Android</strong>
                   <p>Add Magarantham to your mobile home screen.</p>
                   <div className="ms-pwa-actions">
                     <button
@@ -272,17 +292,14 @@ export function CustomerPwaLoginPopup() {
                 </div>
               ) : (
                 <div className="ms-pwa-state-box">
-                  <strong>Android Chrome</strong>
                   <ol className="ms-pwa-steps">
-                    <li>Tap the <b>⋮ Menu</b> in Chrome.</li>
-                    <li>Tap <b>Add to Home screen</b> / <b>Install app</b>.</li>
+                    <li>Tap <b>⋮ Menu</b> in Chrome → <b>Add to Home screen</b> / <b>Install app</b>.</li>
                   </ol>
                 </div>
               )
             ) : (
               <div className="ms-pwa-state-box is-muted">
-                <strong>For Android &amp; iPhone</strong>
-                <p>Copy the link below to install independently on your phone.</p>
+                <p>Open on Android Chrome or iPhone Safari to install on mobile.</p>
                 <div className="ms-pwa-actions">
                   <button
                     type="button"
@@ -300,10 +317,10 @@ export function CustomerPwaLoginPopup() {
         <div className="ms-pwa-popup-foot">
           <button
             type="button"
-            className="ms-pwa-popup-skip"
-            onClick={() => setOpen(false)}
+            className="ms-pwa-popup-skip-btn"
+            onClick={skipForNow}
           >
-            Continue browsing website
+            Skip for Now
           </button>
         </div>
       </div>

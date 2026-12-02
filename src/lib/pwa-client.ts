@@ -190,9 +190,17 @@ export function usePwaInstallState() {
 export function triggerCustomerLoginPwaPopup(): void {
   if (typeof window === "undefined") return;
   try {
-    sessionStorage.setItem(CUSTOMER_LOGIN_PWA_POPUP_KEY, "1");
+    sessionStorage.setItem(CUSTOMER_LOGIN_PWA_POPUP_KEY, String(Date.now()));
   } catch {}
   window.dispatchEvent(new Event("ms-customer-login-success"));
+}
+
+export function clearCustomerLoginPwaPopup(): void {
+  if (typeof window === "undefined") return;
+  try {
+    sessionStorage.removeItem(CUSTOMER_LOGIN_PWA_POPUP_KEY);
+  } catch {}
+  window.dispatchEvent(new Event("ms-customer-logout"));
 }
 
 export function markAdminSessionActive(): void {

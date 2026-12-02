@@ -3,6 +3,7 @@ import React, { FormEvent, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Profile, Product, Settings, money, unitPrice, statusLabel } from "@/lib/core";
 import { api } from "./api";
+import { clearCustomerLoginPwaPopup } from "@/lib/pwa-client";
 import { buyableColours, useShop } from "./shop-context";
 import { addressFields } from "./storefront";
 
@@ -560,6 +561,7 @@ export function Account({
               borderColor: DEEP_MAROON,
             }}
             onClick={async () => {
+              clearCustomerLoginPwaPopup();
               await api("/api/auth/logout", {});
               window.location.assign("/");
             }}
