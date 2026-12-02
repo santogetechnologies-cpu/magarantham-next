@@ -297,7 +297,7 @@ export async function erpReferences(profile: Profile, module?: string) {
   const data: Record<string, unknown> = {};
   const isAll = !module || module === 'all';
 
-  const needProducts = isAll || ['pos', 'purchases', 'labels', 'categories'].includes(module);
+  const needProducts = isAll || ['pos', 'purchases', 'labels', 'categories', 'discounts'].includes(module);
   const needCategories = isAll || ['categories', 'discounts', 'purchases'].includes(module);
   const needSuppliers = isAll || ['purchases', 'suppliers'].includes(module);
   const needEmployees = isAll || ['attendance', 'payroll', 'employees', 'expenses'].includes(module);

@@ -51,6 +51,7 @@ export function DiscountsManager({ refs }: { refs: References }) {
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState<Row | null>(null);
   const [targetSearch, setTargetSearch] = useState('');
+  const [whenPreset, setWhenPreset] = useState<'none' | 'today' | 'weekend' | 'week' | null>('none');
   const [filter, setFilter] = useState<'all' | 'live' | 'scheduled' | 'off'>('all');
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const { busy, send, notice } = useERP();
@@ -130,7 +131,7 @@ export function DiscountsManager({ refs }: { refs: References }) {
       scope: rule.scope,
       target_id: rule.target_id ?? null,
       discount_bps: Math.round(Number(rule.discount_bps)),
-      active: rule.active !== false && formattedActive,
+      active: formattedActive,
       starts_at: rule.starts_at || null,
       ends_at: rule.ends_at || null,
     };
@@ -285,22 +286,35 @@ export function DiscountsManager({ refs }: { refs: References }) {
   const filteredChoices = targetChoices.filter((c) =>
     `${c.name} ${c.sku || ''} ${c.parent_id ? catName(c.parent_id) : ''}`.toLowerCase().includes(targetSearch.trim().toLowerCase()),
   );
-  const draftValid = draft && draft.name.trim() && (draft.scope === 'all' || draft.target_id) && pct > 0 && pct <= 90;
+  const invalidDates = Boolean(draft?.starts_at && draft?.ends_at && draft.ends_at <= draft.starts_at);
+  const draftValid = draft && draft.name.trim() && (draft.scope === 'all' || draft.target_id) && pct > 0 && pct <= 90 && !invalidDates;
 
   function setPreset(kind: 'today' | 'weekend' | 'week' | 'none') {
     if (!draft) return;
+    setWhenPreset(kind);
     const start = new Date();
     let end: Date | null = new Date();
-    if (kind === 'today') end.setHours(23, 59, 0, 0);
-    else if (kind === 'week') end.setDate(end.getDate() + 7);
-    else if (kind === 'weekend') {
-      const add = (6 - start.getDay() + 7) % 7;
-      start.setDate(start.getDate() + add);
-      start.setHours(0, 0, 0, 0);
-      end = new Date(start);
-      end.setDate(end.getDate() + 1);
+    if (kind === 'today') {
       end.setHours(23, 59, 0, 0);
-    } else end = null;
+    } else if (kind === 'week') {
+      end.setDate(end.getDate() + 7);
+      end.setHours(23, 59, 0, 0);
+    } else if (kind === 'weekend') {
+      if (start.getDay() === 0) {
+        start.setHours(0, 0, 0, 0);
+        end = new Date(start);
+        end.setHours(23, 59, 0, 0);
+      } else {
+        const add = (6 - start.getDay() + 7) % 7;
+        start.setDate(start.getDate() + add);
+        start.setHours(0, 0, 0, 0);
+        end = new Date(start);
+        end.setDate(end.getDate() + 1);
+        end.setHours(23, 59, 0, 0);
+      }
+    } else {
+      end = null;
+    }
     setDraft({ ...draft, starts_at: kind === 'none' ? null : start.toISOString(), ends_at: end ? end.toISOString() : null });
   }
 
@@ -444,21 +458,40 @@ export function DiscountsManager({ refs }: { refs: References }) {
               <div className="ms-field">
                 <span>When</span>
                 <div className="ms-chips">
-                  <button type="button" className={`ms-chip ${!draft.starts_at && !draft.ends_at ? 'on' : ''}`} onClick={() => setPreset('none')}>Until I turn it off</button>
-                  <button type="button" className="ms-chip" onClick={() => setPreset('today')}>Today only</button>
-                  <button type="button" className="ms-chip" onClick={() => setPreset('weekend')}>This weekend</button>
-                  <button type="button" className="ms-chip" onClick={() => setPreset('week')}>Next 7 days</button>
+                  <button type="button" className={`ms-chip ${whenPreset === 'none' || (!draft.starts_at && !draft.ends_at) ? 'on' : ''}`} onClick={() => setPreset('none')}>Until I turn it off</button>
+                  <button type="button" className={`ms-chip ${whenPreset === 'today' ? 'on' : ''}`} onClick={() => setPreset('today')}>Today only</button>
+                  <button type="button" className={`ms-chip ${whenPreset === 'weekend' ? 'on' : ''}`} onClick={() => setPreset('weekend')}>This weekend</button>
+                  <button type="button" className={`ms-chip ${whenPreset === 'week' ? 'on' : ''}`} onClick={() => setPreset('week')}>Next 7 days</button>
                 </div>
                 <div className="ms-row-2">
                   <label className="ms-field ms-field-inline">
                     <span>Starts</span>
-                    <input type="datetime-local" value={toLocalInput(draft.starts_at)} onChange={(e) => setDraft({ ...draft, starts_at: fromLocalInput(e.target.value) })} />
+                    <input
+                      type="datetime-local"
+                      value={toLocalInput(draft.starts_at)}
+                      onChange={(e) => {
+                        const starts_at = fromLocalInput(e.target.value);
+                        setWhenPreset(!starts_at && !draft.ends_at ? 'none' : null);
+                        setDraft({ ...draft, starts_at });
+                      }}
+                    />
                   </label>
                   <label className="ms-field ms-field-inline">
                     <span>Ends</span>
-                    <input type="datetime-local" value={toLocalInput(draft.ends_at)} onChange={(e) => setDraft({ ...draft, ends_at: fromLocalInput(e.target.value) })} />
+                    <input
+                      type="datetime-local"
+                      value={toLocalInput(draft.ends_at)}
+                      onChange={(e) => {
+                        const ends_at = fromLocalInput(e.target.value);
+                        setWhenPreset(!draft.starts_at && !ends_at ? 'none' : null);
+                        setDraft({ ...draft, ends_at });
+                      }}
+                    />
                   </label>
                 </div>
+                {invalidDates && (
+                  <small style={{ color: '#B91C1C', fontWeight: 600 }}>End time must be after start time.</small>
+                )}
               </div>
 
               <div className="ms-field">
@@ -490,20 +523,14 @@ export function DiscountsManager({ refs }: { refs: References }) {
                         Shop counter cashier register
                       </small>
                     </div>
-                    <span className="ms-switch" style={{ margin: 0, pointerEvents: 'none' }}>
+                    <span className="ms-switch" style={{ margin: 0 }}>
                       <input
                         type="checkbox"
                         checked={Boolean(draft.apply_in_pos)}
-                        onChange={() => {}}
+                        onChange={(e) => setDraft({ ...draft, apply_in_pos: e.target.checked })}
                       />
                       <span className="ms-switch-track" aria-hidden="true" />
                     </span>
-                    <input
-                      type="checkbox"
-                      style={{ display: 'none' }}
-                      checked={Boolean(draft.apply_in_pos)}
-                      onChange={(e) => setDraft({ ...draft, apply_in_pos: e.target.checked })}
-                    />
                   </label>
 
                   {/* Website & Online Shop Channel */}
@@ -529,20 +556,14 @@ export function DiscountsManager({ refs }: { refs: References }) {
                         Storefront catalogue &amp; checkout
                       </small>
                     </div>
-                    <span className="ms-switch" style={{ margin: 0, pointerEvents: 'none' }}>
+                    <span className="ms-switch" style={{ margin: 0 }}>
                       <input
                         type="checkbox"
                         checked={Boolean(draft.apply_online)}
-                        onChange={() => {}}
+                        onChange={(e) => setDraft({ ...draft, apply_online: e.target.checked })}
                       />
                       <span className="ms-switch-track" aria-hidden="true" />
                     </span>
-                    <input
-                      type="checkbox"
-                      style={{ display: 'none' }}
-                      checked={Boolean(draft.apply_online)}
-                      onChange={(e) => setDraft({ ...draft, apply_online: e.target.checked })}
-                    />
                   </label>
                 </div>
               </div>
@@ -610,7 +631,7 @@ export function DiscountsManager({ refs }: { refs: References }) {
               ))}
             </div>
             {!draft && (
-              <button type="button" className="ms-btn ms-btn-primary" onClick={() => setDraft(emptyDraft())}>
+              <button type="button" className="ms-btn ms-btn-primary" onClick={() => { setWhenPreset('none'); setDraft(emptyDraft()); }}>
                 + New discount
               </button>
             )}
@@ -624,7 +645,7 @@ export function DiscountsManager({ refs }: { refs: References }) {
             <span aria-hidden="true">%</span>
             <h3>No discounts here yet</h3>
             <p>Create one to reduce prices in the shop and online at the same time.</p>
-            {!draft && <button type="button" className="ms-btn ms-btn-primary" onClick={() => setDraft(emptyDraft())}>+ New discount</button>}
+            {!draft && <button type="button" className="ms-btn ms-btn-primary" onClick={() => { setWhenPreset('none'); setDraft(emptyDraft()); }}>+ New discount</button>}
           </div>
         ) : (
           <div className="ms-rule-list">
@@ -750,6 +771,7 @@ export function DiscountsManager({ refs }: { refs: References }) {
                       type="button"
                       className="ms-btn ms-btn-ghost ms-btn-sm"
                       onClick={() => {
+                        setWhenPreset(!r.starts_at && !r.ends_at ? 'none' : null);
                         setDraft({
                           id: r.id,
                           name: info.cleanName,
@@ -770,20 +792,22 @@ export function DiscountsManager({ refs }: { refs: References }) {
                     <button
                       type="button"
                       className="ms-btn ms-btn-ghost ms-btn-sm"
-                      onClick={() =>
+                      onClick={() => {
+                        setWhenPreset(!r.starts_at && !r.ends_at ? 'none' : null);
                         setDraft({
                           id: null,
                           name: `${info.cleanName} (copy)`,
                           scope: r.scope,
                           target_id: r.target_id ?? null,
                           discount_bps: r.discount_bps,
-                          active: false,
+                          active: info.applyInPos || info.applyOnline,
                           apply_in_pos: info.applyInPos,
                           apply_online: info.applyOnline,
                           starts_at: r.starts_at,
                           ends_at: r.ends_at,
-                        })
-                      }
+                        });
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
                     >
                       Duplicate
                     </button>
