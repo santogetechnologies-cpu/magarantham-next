@@ -3721,10 +3721,18 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
         >
           <div
             className="cat-modal-card"
-            style={{ maxWidth: 1200, width: '96%', maxHeight: 'none', overflow: 'visible', margin: '0 auto' }}
+            style={{
+              maxWidth: 1200,
+              width: '96%',
+              maxHeight: '90vh',
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden',
+              margin: '0 auto',
+            }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="cat-modal-header">
+            <div className="cat-modal-header" style={{ flexShrink: 0 }}>
               <div>
                 <h2 style={{ display: 'flex', alignItems: 'center', gap: 8, margin: 0 }}>
                   <span>🧾</span>
@@ -3752,7 +3760,7 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                 </button>
               </div>
             </div>
-            <div style={{ padding: '8px 0' }}>
+            <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '8px 0' }}>
               {renderBillsTable(() => setHistoryModalOpen(false))}
             </div>
           </div>
