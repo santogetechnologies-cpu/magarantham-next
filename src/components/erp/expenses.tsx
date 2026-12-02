@@ -363,9 +363,13 @@ export function Expenses({
               <input
                 name="amount"
                 type="number"
-                min="0.01"
-                step="0.01"
-                placeholder="e.g. 150.00"
+                inputMode="numeric"
+                min="1"
+                step="1"
+                placeholder="0"
+                onKeyDown={(e) => {
+                  if (e.key === '.' || e.key === ',') e.preventDefault();
+                }}
                 required
               />
             </label>
