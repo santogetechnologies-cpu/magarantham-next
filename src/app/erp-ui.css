@@ -4112,6 +4112,12 @@ body:has(.luxury-admin-shell) {
   font-size: 13px;
 }
 
+.pr-lines-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 2px;
+}
+
 .pr-line {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 120px auto;

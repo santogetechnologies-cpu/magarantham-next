@@ -31,12 +31,18 @@ function friendly(msg: string) {
   return ERRORS[msg] || msg;
 }
 
-function LinesEditor({ title, lines, onChange, tone }: { title: string; lines: Line[]; onChange: (l: Line[]) => void; tone: 'plus' | 'minus' }) {
+function LinesEditor({ title, lines, onChange, onCancel, tone }: { title: string; lines: Line[]; onChange: (l: Line[]) => void; onCancel: () => void; tone: 'plus' | 'minus' }) {
   return (
     <div className={`pr-lines pr-lines-${tone}`}>
       <div className="pr-lines-head">
         <strong>{title}</strong>
-        <button type="button" className="ms-btn ms-btn-ghost ms-btn-sm" onClick={() => onChange([...lines, { label: '', amount_paise: 0 }])}>+ Add</button>
+        <button
+          type="button"
+          className="ms-btn ms-btn-ghost ms-btn-sm"
+          onClick={() => (lines.length > 0 ? onChange([]) : onCancel())}
+        >
+          Cancel
+        </button>
       </div>
       {lines.length === 0 && <p className="ms-muted">None this month.</p>}
       {lines.map((l, i) => (
@@ -60,6 +66,9 @@ function LinesEditor({ title, lines, onChange, tone }: { title: string; lines: L
           <button type="button" className="ms-btn ms-btn-danger-ghost ms-btn-sm" onClick={() => onChange(lines.filter((_, j) => j !== i))} aria-label="Remove">✕</button>
         </div>
       ))}
+      <div className="pr-lines-foot">
+        <button type="button" className="ms-btn ms-btn-ghost ms-btn-sm" onClick={() => onChange([...lines, { label: '', amount_paise: 0 }])}>+ Add</button>
+      </div>
     </div>
   );
 }
@@ -349,8 +358,8 @@ export function PayrollRun({
                     <tr className="pr-expand">
                       <td colSpan={8}>
                         <div className="pr-expand-grid">
-                          <LinesEditor title="Extra allowances this month" tone="plus" lines={st.allowances} onChange={(l) => patch(e.id, { allowances: l, dirty: true })} />
-                          <LinesEditor title="Deductions / advances this month" tone="minus" lines={st.deductions} onChange={(l) => patch(e.id, { deductions: l, dirty: true })} />
+                          <LinesEditor title="Extra allowances this month" tone="plus" lines={st.allowances} onChange={(l) => patch(e.id, { allowances: l, dirty: true })} onCancel={() => patch(e.id, { open: false })} />
+                          <LinesEditor title="Deductions / advances this month" tone="minus" lines={st.deductions} onChange={(l) => patch(e.id, { deductions: l, dirty: true })} onCancel={() => patch(e.id, { open: false })} />
                           {n && (
                             <div className="pr-breakdown">
                               <div><span>Earned salary</span><b>{money(st.calc!.earned_base_paise)}</b></div>
@@ -361,11 +370,6 @@ export function PayrollRun({
                               <div className="pr-breakdown-net"><span>Net pay</span><b>{money(n.net)}</b></div>
                             </div>
                           )}
-                        </div>
-                        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 10 }}>
-                          <button type="button" className="ms-btn ms-btn-ghost ms-btn-sm" onClick={() => patch(e.id, { open: false })}>
-                            Cancel
-                          </button>
                         </div>
                       </td>
                     </tr>
