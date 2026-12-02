@@ -204,7 +204,7 @@ export const adminNavGroups: NavGroup[] = [
     title: "Administration",
     items: [
       { key: "staff", label: "Staff Access", href: "/admin/staff", cap: "superadmin", icon: "shield" },
-      { key: "install-app", label: "Install App (PWA)", href: "/admin/install-app", icon: "pos", badge: "App" },
+      { key: "install-app", label: "Install App (PWA)", href: "/admin/install-app", cap: "superadmin", icon: "pos", badge: "App" },
       { key: "app-workflows", label: "App Workflows", href: "/admin/app-workflows", icon: "workflow", badge: "Guide" },
       { key: "settings", label: "Store Settings", href: "/admin/settings", cap: "superadmin", icon: "settings" },
       { key: "pos-settings", label: "POS Settings", href: "/admin/pos-settings", cap: "superadmin", icon: "sliders" },
