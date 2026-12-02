@@ -11,6 +11,8 @@ import {
 
 const BLOCKED_PREFIXES = ["/admin", "/login", "/mfa", "/reset-password", "/install"];
 const POPUP_DELAY_MS = 10_000;
+const VISIT_PWA_POPUP_STARTED_KEY = "ms_pwa_visit_started_at";
+const VISIT_PWA_POPUP_DONE_KEY = "ms_pwa_visit_done";
 
 export function CustomerPwaLoginPopup() {
   const pathname = usePathname() || "";
@@ -20,9 +22,7 @@ export function CustomerPwaLoginPopup() {
     snap,
     installing,
     feedback,
-    copied,
     triggerNativeInstall,
-    copyMobileLink,
   } = usePwaInstallState();
 
   const isRestrictedRoute = BLOCKED_PREFIXES.some((prefix) =>
@@ -39,6 +39,10 @@ export function CustomerPwaLoginPopup() {
   function skipForNow() {
     clearScheduledTimer();
     clearCustomerLoginPwaPopup();
+    try {
+      sessionStorage.setItem(VISIT_PWA_POPUP_DONE_KEY, "1");
+      sessionStorage.removeItem(VISIT_PWA_POPUP_STARTED_KEY);
+    } catch {}
     setOpen(false);
   }
 
@@ -49,7 +53,7 @@ export function CustomerPwaLoginPopup() {
       return;
     }
 
-    function scheduleFromPendingLogin() {
+    function schedulePopup() {
       const params = new URLSearchParams(window.location.search);
       if (params.get("pwa_login") === "1") {
         try {
@@ -61,26 +65,56 @@ export function CustomerPwaLoginPopup() {
         window.history.replaceState({}, "", nextUrl);
       }
 
-      let rawTs: string | null = null;
+      let rawLoginTs: string | null = null;
+      let visitDone = false;
+      let rawVisitTs: string | null = null;
       try {
-        rawTs = sessionStorage.getItem(CUSTOMER_LOGIN_PWA_POPUP_KEY);
+        rawLoginTs = sessionStorage.getItem(CUSTOMER_LOGIN_PWA_POPUP_KEY);
+        visitDone = sessionStorage.getItem(VISIT_PWA_POPUP_DONE_KEY) === "1";
+        rawVisitTs = sessionStorage.getItem(VISIT_PWA_POPUP_STARTED_KEY);
       } catch {}
 
-      if (!rawTs) return;
-      const loginAt = Number(rawTs);
-      const elapsed = Number.isFinite(loginAt) && loginAt > 0 ? Math.max(0, Date.now() - loginAt) : 0;
-      const remaining = Math.max(0, POPUP_DELAY_MS - elapsed);
+      if (rawLoginTs) {
+        const loginAt = Number(rawLoginTs);
+        const elapsed = Number.isFinite(loginAt) && loginAt > 0 ? Math.max(0, Date.now() - loginAt) : 0;
+        const remaining = Math.max(0, POPUP_DELAY_MS - elapsed);
 
-      // Prevent duplicate timers across route navigations within the 10s window
-      clearScheduledTimer();
-      timerRef.current = setTimeout(() => {
-        timerRef.current = null;
-        try {
-          if (!sessionStorage.getItem(CUSTOMER_LOGIN_PWA_POPUP_KEY)) return;
-          sessionStorage.removeItem(CUSTOMER_LOGIN_PWA_POPUP_KEY);
-        } catch {}
-        setOpen(true);
-      }, remaining);
+        // Prevent duplicate timers across route navigations within the 10s window
+        clearScheduledTimer();
+        timerRef.current = setTimeout(() => {
+          timerRef.current = null;
+          try {
+            if (!sessionStorage.getItem(CUSTOMER_LOGIN_PWA_POPUP_KEY)) return;
+            sessionStorage.removeItem(CUSTOMER_LOGIN_PWA_POPUP_KEY);
+            sessionStorage.setItem(VISIT_PWA_POPUP_DONE_KEY, "1");
+          } catch {}
+          setOpen(true);
+        }, remaining);
+        return;
+      }
+
+      if (!visitDone) {
+        let visitAt = Number(rawVisitTs);
+        if (!Number.isFinite(visitAt) || visitAt <= 0) {
+          visitAt = Date.now();
+          try {
+            sessionStorage.setItem(VISIT_PWA_POPUP_STARTED_KEY, String(visitAt));
+          } catch {}
+        }
+        const elapsed = Math.max(0, Date.now() - visitAt);
+        const remaining = Math.max(0, POPUP_DELAY_MS - elapsed);
+
+        clearScheduledTimer();
+        timerRef.current = setTimeout(() => {
+          timerRef.current = null;
+          try {
+            if (sessionStorage.getItem(VISIT_PWA_POPUP_DONE_KEY) === "1") return;
+            sessionStorage.setItem(VISIT_PWA_POPUP_DONE_KEY, "1");
+            sessionStorage.removeItem(VISIT_PWA_POPUP_STARTED_KEY);
+          } catch {}
+          setOpen(true);
+        }, remaining);
+      }
     }
 
     function handleLogout() {
@@ -88,14 +122,14 @@ export function CustomerPwaLoginPopup() {
       setOpen(false);
     }
 
-    scheduleFromPendingLogin();
-    window.addEventListener("ms-customer-login-success", scheduleFromPendingLogin);
+    schedulePopup();
+    window.addEventListener("ms-customer-login-success", schedulePopup);
     window.addEventListener("ms-customer-logout", handleLogout);
     return () => {
       clearScheduledTimer();
       window.removeEventListener(
         "ms-customer-login-success",
-        scheduleFromPendingLogin,
+        schedulePopup,
       );
       window.removeEventListener("ms-customer-logout", handleLogout);
     };
@@ -298,16 +332,27 @@ export function CustomerPwaLoginPopup() {
                 </div>
               )
             ) : (
-              <div className="ms-pwa-state-box is-muted">
-                <p>Open on Android Chrome or iPhone Safari to install on mobile.</p>
+              <div className="ms-pwa-state-box">
+                <p>Install on Android Chrome or iPhone Safari for mobile access.</p>
                 <div className="ms-pwa-actions">
-                  <button
-                    type="button"
-                    className="ms-pwa-btn-secondary"
-                    onClick={() => void copyMobileLink()}
-                  >
-                    {copied ? "✓ Link Copied" : "Copy Mobile Link"}
-                  </button>
+                  {snap.canPrompt ? (
+                    <button
+                      type="button"
+                      className="ms-pwa-btn-primary"
+                      disabled={installing}
+                      onClick={() => void triggerNativeInstall()}
+                    >
+                      {installing ? "Opening Installer…" : "Install App"}
+                    </button>
+                  ) : (
+                    <Link
+                      href="/install"
+                      className="ms-pwa-btn-primary"
+                      onClick={skipForNow}
+                    >
+                      Install App
+                    </Link>
+                  )}
                 </div>
               </div>
             )}
