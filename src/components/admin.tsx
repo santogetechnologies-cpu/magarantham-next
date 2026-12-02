@@ -1289,6 +1289,7 @@ export function Admin({
                       searchPlaceholder="Search inventory by product name or SKU..."
                       exportFileName="magarantham_inventory_stock"
                       title="Stock Ledger & Valuation"
+                      pageSize={7}
                       actions={
                         <button
                           type="button"
