@@ -2358,32 +2358,39 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
         <button type="submit" style={{ display: 'none' }} tabIndex={-1} aria-hidden="true" />
       </form>
 
-      {waPrompt && (
-        <div className="cat-modal-backdrop" onClick={() => setWaPrompt(null)} role="presentation">
-          <div className="cat-modal-card" role="dialog" aria-modal="true" aria-label="Send bill on WhatsApp" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 480 }}>
-            <h2 style={{ margin: 0 }}>Send bill on WhatsApp?</h2>
-            <p style={{ margin: '4px 0 12px', fontSize: 13, color: '#6B4F47' }}>WhatsApp opens with this message; tap Send there. The PDF can be attached from “Download PDF”.</p>
-            <label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 10 }}>
-              Customer WhatsApp number
-              <input
-                type="tel"
-                value={waPrompt.phone}
-                autoFocus={!waPrompt.phone}
-                onChange={(e) => setWaPrompt({ ...waPrompt, phone: e.target.value })}
-                placeholder="10-digit mobile"
-                style={{ display: 'block', width: '100%', marginTop: 4 }}
-              />
-            </label>
-            <label style={{ display: 'block', fontSize: 12, fontWeight: 600 }}>
-              Message
-              <textarea
-                rows={9}
-                value={waPrompt.text}
-                onChange={(e) => setWaPrompt({ ...waPrompt, text: e.target.value })}
-                style={{ display: 'block', width: '100%', marginTop: 4, fontSize: 13 }}
-              />
-            </label>
-            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 12 }}>
+      {mounted && typeof document !== 'undefined' && waPrompt && createPortal(
+        <div className="cat-modal-backdrop luxury-admin-shell" onClick={() => setWaPrompt(null)} role="presentation">
+          <div className="cat-modal-card" role="dialog" aria-modal="true" aria-label="Send bill on WhatsApp" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 500 }}>
+            <div className="cat-modal-header">
+              <h2>Send bill on WhatsApp?</h2>
+              <button type="button" className="cat-close-btn" onClick={() => setWaPrompt(null)} aria-label="Close">✕</button>
+            </div>
+            <div className="cat-modal-body" style={{ display: 'grid', gap: 12 }}>
+              <p style={{ margin: 0, fontSize: 13, color: '#6B4F47', lineHeight: 1.45 }}>
+                WhatsApp opens with this message; tap Send there. The PDF can be attached from “Download PDF”.
+              </p>
+              <label style={{ display: 'grid', gap: 6, fontSize: 12.5, fontWeight: 600, margin: 0 }}>
+                Customer WhatsApp number
+                <input
+                  type="tel"
+                  value={waPrompt.phone}
+                  autoFocus={!waPrompt.phone}
+                  onChange={(e) => setWaPrompt({ ...waPrompt, phone: e.target.value })}
+                  placeholder="10-digit mobile"
+                  style={{ width: '100%' }}
+                />
+              </label>
+              <label style={{ display: 'grid', gap: 6, fontSize: 12.5, fontWeight: 600, margin: 0 }}>
+                Message
+                <textarea
+                  rows={8}
+                  value={waPrompt.text}
+                  onChange={(e) => setWaPrompt({ ...waPrompt, text: e.target.value })}
+                  style={{ width: '100%', fontSize: 13 }}
+                />
+              </label>
+            </div>
+            <div className="cat-modal-footer">
               <button type="button" className="button outline-btn" onClick={() => setWaPrompt(null)}>Skip</button>
               <button
                 type="button"
@@ -2394,14 +2401,15 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                   const link = whatsappLink(waPrompt.phone, waPrompt.text);
                   if (link) window.open(link, '_blank', 'noopener,noreferrer');
                   setWaPrompt(null);
-                  setTimeout(() => scannerRef.current?.focus(), 0);
+                  setTimeout(() => scannerRef.current?.focus({ preventScroll: true }), 0);
                 }}
               >
                 Open WhatsApp
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {colourPick && (
