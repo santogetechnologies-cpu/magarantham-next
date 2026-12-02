@@ -1235,6 +1235,17 @@ body:has(.luxury-admin-shell) {
   font-weight: 700;
 }
 
+.luxury-admin-shell .ms-input-affix input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.luxury-admin-shell .ms-input-affix input[type="number"]::-webkit-outer-spin-button,
+.luxury-admin-shell .ms-input-affix input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
 .ms-input-affix em {
   font-style: normal;
   padding: 0 12px;
