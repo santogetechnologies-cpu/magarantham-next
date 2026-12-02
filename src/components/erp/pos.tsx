@@ -4357,34 +4357,43 @@ function PosColourPicker({ product, options, onPick, onClose }: { product: Row; 
     return () => window.removeEventListener('keydown', onKey, true);
   }, [options, onPick, onClose]);
   const coloured = options.filter((o) => o.key !== UNDEF).length;
-  return (
-    <div className="cat-modal-backdrop" onClick={onClose} role="presentation">
-      <div className="cat-modal-card" role="dialog" aria-modal="true" aria-label="Choose colour" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 460 }}>
-        <h2 style={{ margin: 0 }}>Which colour is the customer buying?</h2>
-        <p style={{ margin: '4px 0 0', fontSize: 13, color: '#6B4F47' }}>
-          {product.name} · {money(unitPrice(product as any))} · {coloured} colour{coloured === 1 ? '' : 's'} set · same barcode for all
-        </p>
-        <div className="pos-colour-modal-list">
-          {options.map((o, i) => {
-            const out = o.free < 1;
-            return (
-              <button key={o.key} type="button" autoFocus={i === firstFree} disabled={out} onClick={() => onPick(o.key)} className={o.key === UNDEF ? 'undef' : ''}>
-                {o.image ? <img src={o.image} alt="" /> : o.key !== UNDEF ? <i style={{ background: o.hex || '#C49A52' }} /> : <i style={{ background: 'repeating-linear-gradient(45deg,#eee,#eee 3px,#ccc 3px,#ccc 6px)' }} />}
-                <span>
-                  <strong>{o.label}</strong>
-                  <span className="count">
-                    {' · '}
-                    {out ? (o.held > 0 ? `sold out here · ${o.held} held for online orders` : 'sold out') : `${o.free} in stock${o.held > 0 ? ` · ${o.held} held online` : ''}`}
-                  </span>
-                  {o.key === UNDEF && <small className="count" style={{ display: 'block' }}>Pieces not yet set up in Online Store Setup</small>}
-                </span>
-                <kbd>{i + 1}</kbd>
-              </button>
-            );
-          })}
+  if (typeof document === 'undefined') return null;
+  return createPortal(
+    <div className="cat-modal-backdrop luxury-admin-shell" onClick={onClose} role="presentation">
+      <div className="cat-modal-card" role="dialog" aria-modal="true" aria-label="Choose colour" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 480 }}>
+        <div className="cat-modal-header">
+          <h2>Which colour is the customer buying?</h2>
+          <button type="button" className="cat-close-btn" onClick={onClose} aria-label="Close">✕</button>
         </div>
-        <button type="button" className="button outline-btn" onClick={onClose}>Cancel (Esc)</button>
+        <div className="cat-modal-body">
+          <p style={{ margin: '0 0 12px', fontSize: 13, color: '#6B4F47' }}>
+            {product.name} · {money(unitPrice(product as any))} · {coloured} colour{coloured === 1 ? '' : 's'} set · same barcode for all
+          </p>
+          <div className="pos-colour-modal-list" style={{ margin: 0 }}>
+            {options.map((o, i) => {
+              const out = o.free < 1;
+              return (
+                <button key={o.key} type="button" autoFocus={i === firstFree} disabled={out} onClick={() => onPick(o.key)} className={o.key === UNDEF ? 'undef' : ''}>
+                  {o.image ? <img src={o.image} alt="" /> : o.key !== UNDEF ? <i style={{ background: o.hex || '#C49A52' }} /> : <i style={{ background: 'repeating-linear-gradient(45deg,#eee,#eee 3px,#ccc 3px,#ccc 6px)' }} />}
+                  <span>
+                    <strong>{o.label}</strong>
+                    <span className="count">
+                      {' · '}
+                      {out ? (o.held > 0 ? `sold out here · ${o.held} held for online orders` : 'sold out') : `${o.free} in stock${o.held > 0 ? ` · ${o.held} held online` : ''}`}
+                    </span>
+                    {o.key === UNDEF && <small className="count" style={{ display: 'block' }}>Pieces not yet set up in Online Store Setup</small>}
+                  </span>
+                  <kbd>{i + 1}</kbd>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <div className="cat-modal-footer">
+          <button type="button" className="button outline-btn" onClick={onClose}>Cancel (Esc)</button>
+        </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
