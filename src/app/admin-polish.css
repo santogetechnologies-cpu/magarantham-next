@@ -98,7 +98,6 @@
 /* ---------- Cards, tiles ---------- */
 .luxury-admin-shell .ms-card,
 .luxury-admin-shell .ms-quick-card,
-.luxury-admin-shell .ms-stat-card,
 .luxury-admin-shell .ms-kpi {
   border: 1px solid var(--ms-line);
   border-radius: var(--ms-r-lg);
@@ -294,3 +293,26 @@
 .ms-pwa-mini-hint { font-size: 12.5px; color: #7a6e70; }
 .ms-pwa-mini-x { border: 0; background: #f6ecde; color: #5e0c24; width: 30px; height: 30px; border-radius: 50%; cursor: pointer; }
 @media (max-width: 520px) { .ms-pwa-mini { left: 12px; right: 12px; bottom: 12px; justify-content: space-between; } .ms-pwa-mini strong { flex: 1; } }
+
+/* Sidebar: the whole active row (icon, label, badge) is one dark colour on gold */
+.luxury-admin-shell .ms-nav-link.active,
+.luxury-admin-shell .ms-nav-link.active *,
+.luxury-admin-shell .ms-nav-link.active svg { color: #4f0a20 !important; -webkit-text-fill-color: #4f0a20; }
+.luxury-admin-shell .ms-nav-link.active .ms-nav-badge { background: #4f0a20 !important; color: #f6e2b4 !important; -webkit-text-fill-color: #f6e2b4; }
+
+/* Dashboard stat tiles: each tile has its own clear colour, always readable */
+.luxury-admin-shell .ms-stat-card { border-radius: 20px; min-height: 112px; }
+.luxury-admin-shell .ms-stat-burgundy { background: linear-gradient(135deg, #8f1a3b 0%, #5e0c24 100%); color: #fff; border: 0; box-shadow: 0 16px 30px -18px rgba(94, 12, 36, .8); }
+.luxury-admin-shell .ms-stat-burgundy .ms-stat-label, .luxury-admin-shell .ms-stat-burgundy .ms-stat-val, .luxury-admin-shell .ms-stat-burgundy .ms-stat-meta { color: #fff; }
+.luxury-admin-shell .ms-stat-cream { background: linear-gradient(135deg, #fff8e6 0%, #f6dfa8 100%); border: 0; color: #4a2f06; box-shadow: 0 16px 30px -20px rgba(184, 134, 47, .9); }
+.luxury-admin-shell .ms-stat-cream .ms-stat-icon { background: #b8862f; color: #fff; }
+.luxury-admin-shell .ms-stat-blush { background: linear-gradient(135deg, #fff0f4 0%, #f9c7d6 100%); border: 0; color: #5e0c24; box-shadow: 0 16px 30px -20px rgba(166, 27, 68, .8); }
+.luxury-admin-shell .ms-stat-blush .ms-stat-icon { background: #a61b44; color: #fff; }
+.luxury-admin-shell .ms-stat-card .ms-stat-val { font-family: var(--ms-display); font-weight: 700; }
+/* Cards that fell back to white text on a pale tile */
+.luxury-admin-shell .ms-stat-card:not(.ms-stat-burgundy) .ms-stat-label,
+.luxury-admin-shell .ms-stat-card:not(.ms-stat-burgundy) .ms-stat-val { color: inherit; }
+.luxury-admin-shell .ms-quick-icon, .luxury-admin-shell .ms-today-icon { color: #7a1230; }
+.luxury-admin-shell .ms-today-metric:nth-child(2) .ms-today-icon { background: #e7f5ed; color: #157347; }
+.luxury-admin-shell .ms-today-metric:nth-child(3) .ms-today-icon { background: #e8f0fc; color: #1f5fbf; }
+.luxury-admin-shell .ms-today-metric:nth-child(4) .ms-today-icon { background: #fdf1df; color: #a35c06; }

@@ -4,6 +4,7 @@ import { indiaDate } from '@/lib/barcode';
 import { money } from '@/lib/core';
 import { api } from '../api';
 import { Row, useERP, downloadCSV } from './shared';
+import { FinanceDetail } from './finance-detail';
 
 const label = (key: string) =>
   key
@@ -24,6 +25,8 @@ export function Reports() {
   const [to, setTo] = useState(today);
   const [data, setData] = useState<Row | null>(null);
   const [loading, setLoading] = useState(false);
+  const [rk, setRk] = useState(0);
+  const [range, setRange] = useState<[string, string]>([from, to]);
   const { notice } = useERP();
 
   const presets: [string, string, string][] = (() => {
@@ -45,6 +48,8 @@ export function Reports() {
     setLoading(true);
     try {
       setData(await api<Row>(`/api/erp/reports?from=${f}&to=${t}`));
+      setRange([f, t]);
+      setRk((x) => x + 1);
     } catch (error) {
       notice((error as Error).message);
     } finally {
@@ -166,6 +171,8 @@ export function Reports() {
               </div>
             </section>
           )}
+
+          <FinanceDetail from={range[0]} to={range[1]} refreshKey={rk} />
 
           <p className="ms-muted">
             POS returns are shown on their return date. Online figures are orders created in this period that are now paid. Supplier

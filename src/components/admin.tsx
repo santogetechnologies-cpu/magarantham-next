@@ -12,6 +12,7 @@ import { AdminTopbar } from "./admin/topbar";
 import { DashboardOverview, OverviewData } from "./admin/dashboard-overview";
 import { ProductModal, ProductFormData } from "./admin/product-modal";
 import { MessageTemplatesEditor } from "./admin/message-templates";
+import { WhatsAppAutomation } from "./admin/whatsapp-automation";
 import { BulkInquiries } from "./admin/bulk-inquiries";
 import { StockModal } from "./admin/stock-modal";
 import { DataTable, Column } from "./admin/data-table";
@@ -1563,6 +1564,7 @@ export function Admin({
               {section === "install-app" && <PwaInstallPage inAdmin />}
 
               {section === "settings" && profile.role === "superadmin" && <MessageTemplatesEditor notice={notice} />}
+              {section === "settings" && profile.role === "superadmin" && <WhatsAppAutomation notice={notice} />}
 
               {section === "bulk" && <BulkInquiries notice={notice} />}
 

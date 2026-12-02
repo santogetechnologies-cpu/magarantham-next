@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { service } from '@/lib/server';
+import { pickReply, sendWhatsAppText, verifySignature, type WaSettings } from '@/lib/whatsapp-cloud';
 
 /**
  * Meta WhatsApp Business Webhook:
@@ -23,7 +24,9 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
+    const raw = await req.text();
+    const body = JSON.parse(raw);
+    const signed = verifySignature(raw, req.headers.get('x-hub-signature-256'));
 
     // Meta sends changes array in entry
     const entries = body.entry || [];
@@ -32,6 +35,24 @@ export async function POST(req: Request) {
     for (const entry of entries) {
       const changes = entry.changes || [];
       for (const change of changes) {
+        // Incoming customer messages: automatic replies (only for signed requests, and only when switched on)
+        if (signed) {
+          const { data: ws } = await db.from('whatsapp_settings').select('*').eq('id', true).maybeSingle();
+          const cfg = ws as WaSettings | null;
+          const numberId = cfg?.phone_number_id || process.env.WHATSAPP_PHONE_NUMBER_ID || '';
+          for (const m of change.value?.messages || []) {
+            if (!cfg || m.type !== 'text' || !numberId) continue;
+            const from = String(m.from || '').replace(/\D/g, '').slice(0, 20);
+            const text = String(m.text?.body || '').slice(0, 1000);
+            if (!from) continue;
+            const { count } = await db.from('whatsapp_log').select('id', { count: 'exact', head: true }).eq('phone', from).eq('direction', 'in');
+            await db.from('whatsapp_log').insert({ direction: 'in', phone: from, body: text, kind: 'message' });
+            const reply = cfg.provider === 'meta_cloud' ? pickReply(cfg, text, (count || 0) === 0) : null;
+            if (!reply) continue;
+            const sent = await sendWhatsAppText(numberId, from, reply.body);
+            await db.from('whatsapp_log').insert({ direction: 'out', phone: from, body: reply.body, kind: reply.kind, ok: sent.ok, error: sent.error });
+          }
+        }
         const statuses = change.value?.statuses || [];
         for (const st of statuses) {
           const messageId = st.id;
