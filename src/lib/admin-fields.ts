@@ -12,6 +12,8 @@ export type Field = {
   choices?: { value: string; label: string }[];
   rupees?: boolean;
   nullable?: boolean;
+  integer?: boolean;
+  placeholder?: string;
 };
 const f = (
   key: string,
@@ -212,7 +214,7 @@ export const adminForms: Record<
       code: "",
       description: "",
       discount_type: "percent",
-      discount_value: 10,
+      discount_value: 0,
       min_purchase_paise: 0,
       max_discount_paise: null,
       max_uses: null,
@@ -227,13 +229,21 @@ export const adminForms: Record<
       f("discount_type", "Discount type", "select", {
         options: ["percent", "fixed"],
       }),
-      f("discount_value", "Discount value (% or Rs)", "number", { rupees: true }),
+      f("discount_value", "Discount value (% or Rs)", "number", {
+        rupees: true,
+        integer: true,
+        placeholder: "0",
+      }),
       f("min_purchase_paise", "Minimum purchase (Rs)", "number", {
         rupees: true,
+        integer: true,
+        placeholder: "0",
       }),
       f("max_discount_paise", "Maximum discount (Rs, optional)", "number", {
         rupees: true,
         nullable: true,
+        integer: true,
+        placeholder: "0",
       }),
       f("max_uses", "Total use limit (optional)", "number", { nullable: true }),
       f("per_customer_limit", "Uses per customer", "number"),

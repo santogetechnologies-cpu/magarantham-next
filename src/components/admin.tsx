@@ -34,6 +34,8 @@ function FieldInput({
 }) {
   let show = value ?? "";
   if (f.rupees && typeof show === "number") show = show / 100;
+  if (f.integer && typeof show === "number") show = Math.round(show);
+  if (f.placeholder && (show === 0 || show === "0")) show = "";
   if (f.type === "datetime-local" && show)
     show = new Date(
       new Date(String(show)).getTime() -
@@ -46,7 +48,7 @@ function FieldInput({
       v === "" && f.nullable
         ? null
         : f.type === "number"
-          ? Math.round(Number(v) * (f.rupees ? 100 : 1))
+          ? Math.round((f.integer ? Math.round(Number(v) || 0) : Number(v)) * (f.rupees ? 100 : 1))
           : f.type === "datetime-local"
             ? v
               ? new Date(v).toISOString()
@@ -93,9 +95,14 @@ function FieldInput({
           ) : (
             <input
               type={f.type || "text"}
+              inputMode={f.integer ? "numeric" : undefined}
               value={String(show)}
-              step={f.rupees ? ".01" : "1"}
+              placeholder={f.placeholder}
+              step={f.rupees && !f.integer ? ".01" : "1"}
               maxLength={1000}
+              onKeyDown={(e) => {
+                if (f.integer && (e.key === "." || e.key === ",")) e.preventDefault();
+              }}
               onChange={(e) => change(e.target.value)}
             />
           )}
