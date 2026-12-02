@@ -355,7 +355,7 @@ export function Purchases({ refs }: { refs: References }) {
                         </div>
                       </td>
                       <td><input className="pu-num" type="number" min={1} max={10000} value={l.quantity} onChange={(e) => setLine(i, { quantity: Math.max(1, Math.round(Number(e.target.value) || 1)) })} /></td>
-                      <td><input className="pu-num" type="number" min={0} step=".01" value={l.unit_cost_paise / 100} onChange={(e) => setLine(i, { unit_cost_paise: Math.max(0, Math.round(Number(e.target.value) * 100)) })} /></td>
+                      <td><input className="pu-num" type="number" min={0} step=".01" placeholder="0" value={l.unit_cost_paise ? l.unit_cost_paise / 100 : ''} onChange={(e) => setLine(i, { unit_cost_paise: Math.max(0, Math.round((Number(e.target.value) || 0) * 100)) })} /></td>
                       <td>
                         <input
                           className="pu-num pu-tax"
@@ -364,7 +364,8 @@ export function Purchases({ refs }: { refs: References }) {
                           min={0}
                           max={100}
                           step={1}
-                          value={Math.round(l.tax_bps / 100)}
+                          placeholder="0"
+                          value={l.tax_bps ? Math.round(l.tax_bps / 100) : ''}
                           onKeyDown={(e) => {
                             if (e.key === '.' || e.key === ',') e.preventDefault();
                           }}
