@@ -2296,24 +2296,6 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                 </button>
               )}
             </div>
-            <button
-              type="button"
-              className={`pos-remote-btn ${remoteStatus === 'connected' ? 'connected' : ''}`}
-              onClick={openConnectMobileModal}
-              disabled={busy}
-              title="Pair a mobile phone to scan saree barcodes directly into this bill"
-              aria-label="Connect Mobile Scanner"
-            >
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <rect width="14" height="20" x="5" y="2" rx="2" ry="2" />
-                <path d="M12 18h.01" />
-              </svg>
-              <span>
-                {remoteStatus === 'connected'
-                  ? 'Mobile Connected'
-                  : 'Connect Mobile Scanner'}
-              </span>
-            </button>
           </div>
 
           {remoteStatus === 'connected' && (
