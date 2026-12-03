@@ -322,5 +322,5 @@
 .pos-bills-table .pos-actions-col { position: sticky; right: 0; z-index: 1; text-align: center; background: #fffdf9; box-shadow: -8px 0 12px -12px rgba(60, 5, 20, .5); }
 .pos-bills-table th.pos-actions-col { background: #faf5ef; }
 .pos-bill-actions button[aria-label^="Delete"] { color: #b42318 !important; border-color: #f2a8a0 !important; background: #fff5f4 !important; }
-button[data-danger="all"] { background: #b42318 !important; color: #fff !important; border-color: #b42318 !important; }
+.luxury-admin-shell .cat-modal-card button.button.outline-btn[data-danger="all"] { background: #b42318 !important; color: #fff !important; border-color: #b42318 !important; }
 button[data-danger="all"]:disabled { opacity: .55; }
