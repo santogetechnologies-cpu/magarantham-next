@@ -1728,6 +1728,28 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
     void loadBills();
   }
 
+  // Super admin only: removes the bill and puts its sarees back into stock.
+  const [deletingBill, setDeletingBill] = useState<string | null>(null);
+  async function deleteBill(b: Row) {
+    const stockNote = b.status === 'returned' ? '' : ' Its sarees go back into stock.';
+    if (!window.confirm(`Delete bill ${b.invoice_no} (${money(b.total_paise)}) permanently?${stockNote} This cannot be undone.`)) return;
+    setDeletingBill(b.id);
+    try {
+      await api('/api/erp/pos_delete', { id: b.id });
+      setBills((old) => {
+        const rest = old.filter((x) => x.id !== b.id);
+        if (posBootstrapCache) posBootstrapCache.bills = rest;
+        return rest;
+      });
+      notice(`Bill ${b.invoice_no} deleted.`);
+      void load();
+    } catch (e) {
+      notice((e as Error).message);
+    } finally {
+      setDeletingBill(null);
+    }
+  }
+
   function renderBillsTable(onBillOpened?: () => void) {
     const q = billSearch.trim().toLowerCase();
     const filteredBills = bills.filter((b) => {
@@ -1983,6 +2005,18 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                       </td>
                       <td style={{ whiteSpace: 'nowrap', textAlign: 'center' }}>
                         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}>
+                          {profile.role === 'superadmin' && (
+                            <button
+                              type="button"
+                              className="button outline-btn mini-btn"
+                              style={{ color: '#B42318', borderColor: '#F2C4BF', order: 9 }}
+                              disabled={deletingBill === b.id}
+                              onClick={() => void deleteBill(b)}
+                              aria-label={`Delete bill ${b.invoice_no}`}
+                            >
+                              {deletingBill === b.id ? 'Deleting…' : 'Delete'}
+                            </button>
+                          )}
                           <button
                             type="button"
                             className="button outline-btn mini-btn"

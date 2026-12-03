@@ -431,3 +431,16 @@ test("13 purchase colours: received pieces go into the line's colour; returns co
   assert.deepEqual(await colourQty(p), { Green: "2/0" });
   assert.equal((await stock(p)).stock_on_hand, 2);
 });
+
+test("POS bill delete: super admin only, stock returns, bill is gone but audited", async () => {
+  const p = await saree({ total: 3 });
+  const sale = await posSale(cashier, [{ product_id: p, quantity: 1 }]);
+  assert.equal(Number((await stock(p)).stock_on_hand), 2);
+  await rejects(scalar("select pos_delete($1,$2)", [manager, sale]), "FORBIDDEN");
+  await rejects(scalar("select pos_delete($1,$2)", [cashier, sale]), "FORBIDDEN");
+  await scalar("select pos_delete($1,$2)", [owner, sale]);
+  assert.equal(Number((await stock(p)).stock_on_hand), 3);
+  assert.equal(Number(await scalar("select count(*) from pos_sales where id=$1", [sale])), 0);
+  assert.equal(Number(await scalar("select count(*) from audit_log where action='pos.deleted' and entity_id=$1", [sale])), 1);
+  await invariants("after bill delete");
+});
