@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useRef, type ReactNode } from "react";
 import "./showcase.css";
+import "./cinema.css";
 
 const reduced = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** Retired stock photos count as "no photo" so the card shows drawn silk art instead. */
@@ -10,6 +11,7 @@ const realImage = (path?: string | null) => (path && !/\/assets\/(product-\d+\.j
 /** Adds .in to every .rv element when it scrolls into view (also for ones that appear later). */
 export function Reveal({ children, className = "" }: { children: ReactNode; className?: string }) {
   const root = useRef<HTMLDivElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = root.current;
     if (!el) return;
@@ -18,19 +20,41 @@ export function Reveal({ children, className = "" }: { children: ReactNode; clas
     watch();
     const mo = new MutationObserver(watch);
     mo.observe(el, { childList: true, subtree: true });
-    return () => { io.disconnect(); mo.disconnect(); };
+    // .cn-scrub elements get --s (0 → 1) as they travel up the screen; also drives the top progress thread.
+    let raf = 0;
+    const scrub = () => {
+      raf = 0;
+      el.querySelectorAll<HTMLElement>(".cn-scrub").forEach((x) => {
+        const top = x.getBoundingClientRect().top;
+        x.style.setProperty("--s", reduced() ? "1" : Math.min(1, Math.max(0, (innerHeight - top) / (innerHeight * 0.65))).toFixed(3));
+      });
+      const max = document.documentElement.scrollHeight - innerHeight;
+      if (bar.current) bar.current.style.transform = `scaleX(${max > 0 ? Math.min(1, scrollY / max) : 0})`;
+    };
+    const on = () => { if (!raf) raf = requestAnimationFrame(scrub); };
+    scrub();
+    addEventListener("scroll", on, { passive: true }); addEventListener("resize", on);
+    return () => { io.disconnect(); mo.disconnect(); cancelAnimationFrame(raf); removeEventListener("scroll", on); removeEventListener("resize", on); };
   }, []);
-  return <div className={`sc ${className}`} ref={root}>{children}</div>;
+  return <div className={`sc ${className}`} ref={root}><div className="cn-progress" ref={bar} aria-hidden="true" />{children}</div>;
 }
 
 /** Section heading: small label, then words rising out of a mask. */
-export function Heading({ eyebrow, title, accent, link, linkLabel }: { eyebrow: string; title: string; accent?: string; link?: string; linkLabel?: string }) {
+export function Heading({ eyebrow, title, accent, link, linkLabel, fx = "rise" }: { eyebrow: string; title: string; accent?: string; link?: string; linkLabel?: string; fx?: "rise" | "split" | "flip" | "paint" }) {
   const words = [...title.split(" ").map((w) => ({ w, em: false })), ...(accent ? accent.split(" ").map((w) => ({ w, em: true })) : [])];
   return (
-    <header className="sc-head rv">
+    <header className={`sc-head rv fx-${fx}`}>
       <div>
         <span className="sc-eyebrow"><i />{eyebrow}</span>
-        <h2>{words.map((x, i) => <span key={i} className="sc-mask"><span style={{ transitionDelay: `${i * 0.08}s` }} className={x.em ? "em" : ""}>{x.w}&nbsp;</span></span>)}</h2>
+        <h2 className={fx === "paint" ? "cn-scrub" : undefined} aria-label={words.map((x) => x.w).join(" ")}>
+          {words.map((x, i) => (
+            <span key={i} className="sc-mask" aria-hidden="true">
+              <span style={{ transitionDelay: fx === "flip" || fx === "paint" ? undefined : `${i * 0.08}s` }} className={x.em ? "em" : ""}>
+                {fx === "flip" ? [...x.w].map((c, j) => <span key={j} className="cn-letter" style={{ transitionDelay: `${(i * 5 + j) * 0.035}s` }}>{c}</span>) : x.w}&nbsp;
+              </span>
+            </span>
+          ))}
+        </h2>
       </div>
       {link && <Link href={link} className="sc-link">{linkLabel} <span>↗</span></Link>}
     </header>
@@ -97,9 +121,9 @@ export function CollectionStack({ items }: { items: StackItem[] }) {
 /** Big editorial list of styles; each row sweeps in colour on hover. */
 export function StyleIndex({ items }: { items: string[] }) {
   return (
-    <ul className="sc-index">
+    <ul className="sc-index cn-scrub">
       {items.map((c, i) => (
-        <li key={c} className="rv" style={{ transitionDelay: `${Math.min(i, 6) * 0.06}s` }}>
+        <li key={c}>
           <Link href={`/shop?category=${encodeURIComponent(c)}`}>
             <small>{String(i + 1).padStart(2, "0")}</small>
             <span>{c}</span>

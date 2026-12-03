@@ -25,14 +25,24 @@ export function LuxHero({ title, text, custom }: { title: string; text: string; 
   useEffect(() => {
     const el = root.current;
     if (!el) return;
+    let hdr = 90, vis = innerHeight - 150;
+    const measure = () => {
+      hdr = document.querySelector<HTMLElement>(".site-header")?.offsetHeight ?? 90;
+      const top = el.getBoundingClientRect().top + scrollY;
+      vis = Math.max(420, innerHeight - Math.max(hdr, top));
+      document.documentElement.style.setProperty("--hdr", `${hdr}px`);
+      document.documentElement.style.setProperty("--vis", `${vis}px`);
+    };
+    measure();
     if (reduced()) { el.style.setProperty("--p", "0"); return; }
     let raf = 0, mx = 0, my = 0, tx = 0, ty = 0, pending = 0;
     const update = () => {
       pending = 0;
       const r = el.getBoundingClientRect();
-      const p = Math.min(1, Math.max(0, -r.top / Math.max(1, el.offsetHeight - innerHeight)));
+      const p = Math.min(1, Math.max(0, (hdr - r.top) / Math.max(1, el.offsetHeight - vis)));
       el.style.setProperty("--p", p.toFixed(4));
     };
+    const onResize = () => { measure(); update(); };
     const onScroll = () => { if (!pending) pending = requestAnimationFrame(update); };
     const onMove = (e: PointerEvent) => { tx = e.clientX / innerWidth - 0.5; ty = e.clientY / innerHeight - 0.5; };
     const tick = () => {
@@ -41,9 +51,9 @@ export function LuxHero({ title, text, custom }: { title: string; text: string; 
       raf = requestAnimationFrame(tick);
     };
     update(); raf = requestAnimationFrame(tick);
-    addEventListener("scroll", onScroll, { passive: true }); addEventListener("resize", onScroll);
+    addEventListener("scroll", onScroll, { passive: true }); addEventListener("resize", onResize);
     el.addEventListener("pointermove", onMove);
-    return () => { cancelAnimationFrame(raf); cancelAnimationFrame(pending); removeEventListener("scroll", onScroll); removeEventListener("resize", onScroll); el.removeEventListener("pointermove", onMove); };
+    return () => { cancelAnimationFrame(raf); cancelAnimationFrame(pending); removeEventListener("scroll", onScroll); removeEventListener("resize", onResize); el.removeEventListener("pointermove", onMove); };
   }, []);
   return (
     <section className="lx-hero" ref={root} aria-label="Welcome">
@@ -93,6 +103,14 @@ export function LuxFilmstrip() {
   const wrap = useRef<HTMLElement>(null);
   const track = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
+  const head = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const h = head.current;
+    if (!h) return;
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { h.classList.add("cn-in"); io.disconnect(); } }, { threshold: 0.6 });
+    io.observe(h);
+    return () => io.disconnect();
+  }, []);
   useEffect(() => {
     const w = wrap.current, t = track.current;
     if (!w || !t) return;
@@ -106,6 +124,12 @@ export function LuxFilmstrip() {
       t.style.transform = `translate3d(${-p * Math.max(0, max)}px,0,0)`;
       t.style.setProperty("--p", p.toFixed(4));
       if (bar.current) bar.current.style.transform = `scaleX(${p})`;
+      t.querySelectorAll<HTMLElement>(".lx-frame").forEach((f) => {
+        const b = f.getBoundingClientRect();
+        const d = Math.max(-1, Math.min(1, (b.left + b.width / 2 - innerWidth / 2) / (innerWidth / 2)));
+        f.style.setProperty("--d", d.toFixed(3));
+        f.style.setProperty("--a", Math.abs(d).toFixed(3));
+      });
     };
     const on = () => { if (!raf) raf = requestAnimationFrame(update); };
     update();
@@ -115,9 +139,12 @@ export function LuxFilmstrip() {
   return (
     <section className="lx-film" id="moments" ref={wrap} aria-label="Photo gallery">
       <div className="lx-film-pin">
-        <div className="lx-film-head" data-reveal>
+        <div className="lx-film-head" ref={head}>
           <span className="lx-eyebrow">The look book</span>
-          <h2>Moments, <em>draped.</em></h2>
+          <h2 aria-label="Moments, draped.">
+            {[..."Moments, "].map((c, i) => <span key={i} aria-hidden="true" className="cn-letter" style={{ transitionDelay: `${i * 0.07}s` }}>{c === " " ? "\u00a0" : c}</span>)}
+            <em>{[..."draped."].map((c, i) => <span key={i} aria-hidden="true" className="cn-letter" style={{ transitionDelay: `${(i + 9) * 0.07}s` }}>{c}</span>)}</em>
+          </h2>
         </div>
         <div className="lx-film-track" ref={track}>
           {FRAMES.map((f, i) => (

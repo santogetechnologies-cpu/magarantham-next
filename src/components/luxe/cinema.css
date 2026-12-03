@@ -1,0 +1,103 @@
+/* Cinematic layer: hero fit + a different motion language for every section. Loaded after the other home styles. */
+
+/* ---------- hero: always fully visible on the first screen (design unchanged) ---------- */
+.lx-hero { height: calc(var(--vis, calc(100svh - 150px)) * 2); }
+.lx-hero .lx-hero-pin { top: var(--hdr, 90px); height: var(--vis, calc(100svh - 150px)); padding: 2vh 5% 3vh; }
+.lx-hero + .lx-film { margin-top: calc(var(--vis, calc(100svh - 150px)) * -1); }
+.lx-hero .lx-stage { height: calc(var(--vis, calc(100svh - 150px)) - 7vh); min-height: 0; max-height: 700px; }
+.lx-hero h1 { font-size: clamp(34px, min(6.1vw, 12.5vh), 100px); }
+.lx-hero .lx-hero-copy { gap: clamp(10px, 2.2vh, 20px); padding-bottom: 0; }
+.lx-hero .lx-scroll { margin-top: 0; }
+.lx-hero .lx-scroll i { height: clamp(18px, 4vh, 44px); }
+/* camera: slow push-in on the photos and one pass of light */
+.lx-hero .lx-arch img { animation: cnPush 14s cubic-bezier(.2, .6, .2, 1) both; }
+.lx-hero .lx-float img { animation: cnPush 10s 1s cubic-bezier(.2, .6, .2, 1) both; }
+.lx-hero .lx-arch::after { content: ""; position: absolute; inset: -20% -60%; background: linear-gradient(105deg, transparent 42%, rgba(255, 238, 200, .55) 50%, transparent 58%); transform: translateX(-70%); animation: cnSweep 2.6s 1.5s cubic-bezier(.4, 0, .2, 1) both; pointer-events: none; mix-blend-mode: screen; }
+@keyframes cnPush { from { scale: 1.22; } to { scale: 1; } }
+@keyframes cnSweep { to { transform: translateX(70%); } }
+@media (max-width: 860px) {
+  .lx-hero .lx-hero-pin { padding: 1vh 6% 2vh; grid-template-rows: minmax(0, 1fr) auto; gap: 1.5vh; }
+  .lx-hero .lx-stage { height: 100%; min-height: 0; }
+  .lx-hero h1 { font-size: clamp(30px, min(10vw, 6.4vh), 56px); }
+  .lx-hero .lx-hero-copy { gap: 8px; }
+}
+
+/* ---------- look book: rack-focus title, frames turn like a carousel ---------- */
+.lx-film-head .cn-letter { display: inline-block; opacity: 0; filter: blur(18px); transform: scale(1.5); transition: opacity 1s, filter 1.2s, transform 1.2s cubic-bezier(.2, .8, .2, 1); }
+.lx-film-head.cn-in .cn-letter { opacity: 1; filter: none; transform: none; }
+@media (min-width: 861px) {
+  .lx-film-track { perspective: 1400px; }
+  .lx-frame { --d: 0; --a: 0; transform: translateY(calc(var(--a) * 22px)) rotateY(calc(var(--d) * -22deg)) scale(calc(1.04 - var(--a) * .12)); transition: none; filter: brightness(calc(1.05 - var(--a) * .4)); }
+  .lx-frame-img img { transform: scale(1.18) translateX(calc(var(--d) * -5%)); }
+}
+
+/* ---------- headings: five different entrances ---------- */
+/* split: words arrive from opposite sides */
+.sc-head.fx-split .sc-mask { overflow: visible; }
+.sc-head.fx-split .sc-mask > span { opacity: 0; transform: translateX(-18vw) skewX(18deg); transition: transform 1.3s cubic-bezier(.16, 1, .3, 1), opacity 1s; }
+.sc-head.fx-split .sc-mask:nth-child(even) > span { transform: translateX(18vw) skewX(-18deg); }
+.sc-head.fx-split.in .sc-mask > span { opacity: 1; transform: none; }
+/* flip: letters flip up like a departure board */
+.sc-head.fx-flip h2 { perspective: 900px; }
+.sc-head.fx-flip .cn-letter { display: inline-block; opacity: 0; transform: rotateX(-100deg); transform-origin: 50% 100%; transition: transform .9s cubic-bezier(.3, 1.5, .5, 1), opacity .4s; }
+.sc-head.fx-flip.in .cn-letter { opacity: 1; transform: none; }
+.sc-head.fx-flip .sc-mask { overflow: visible; }
+.sc-head.fx-flip .sc-mask > span { transform: none; transition: none; }
+/* paint: outlined words are filled by a gold-to-wine brush as you scroll */
+.sc-head.fx-paint h2 { --s: 0; }
+.sc-head.fx-paint .sc-mask > span { transform: none; color: transparent; background: linear-gradient(90deg, var(--w) 0 45%, var(--g) 50%, rgba(121, 5, 30, .12) 55%) no-repeat; background-size: 230% 100%; background-position: calc((1 - var(--s)) * 100%) 0; -webkit-background-clip: text; background-clip: text; transition: none; }
+
+/* ---------- collections: the picture opens through an iris, the name tracks in ---------- */
+.sc-card .sc-card-art { clip-path: circle(calc(var(--in) * 105%) at 50% 60%); }
+.sc-card h3 { letter-spacing: calc(-.03em + (1 - var(--in)) * .22em); }
+
+/* ---------- new sarees: curtain lifts off each photo, details slide in ---------- */
+.fx-curtain .product-card[data-reveal], .fx-curtain .product-card[data-reveal]:not(.in-view) { opacity: 1; transform: none; }
+.fx-curtain .product-photo { position: relative; }
+.fx-curtain .product-photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, #9b1431, #4E0718); transform-origin: top; transition: transform 1.2s cubic-bezier(.76, 0, .24, 1); pointer-events: none; z-index: 2; }
+.fx-curtain .product-card.in-view .product-photo::after { transform: scaleY(0); }
+.fx-curtain .product-photo img { scale: 1.45; transition: scale 1.8s cubic-bezier(.16, 1, .3, 1), transform 1.2s; }
+.fx-curtain .product-card.in-view .product-photo img { scale: 1; }
+.fx-curtain .product-copy { transition: clip-path 1s .5s cubic-bezier(.76, 0, .24, 1), translate 1s .5s; clip-path: inset(0 100% 0 0); translate: -24px 0; }
+.fx-curtain .product-card.in-view .product-copy { clip-path: inset(0 0 0 0); translate: none; }
+.fx-curtain .product-card:nth-child(2) * { transition-delay: .15s; } .fx-curtain .product-card:nth-child(3) * { transition-delay: .3s; } .fx-curtain .product-card:nth-child(4) * { transition-delay: .45s; }
+
+/* ---------- offers: the stage opens like shutters, cards swing in on a hinge ---------- */
+.sc-offers.cn-scrub { --s: 0; clip-path: inset(0 calc(50% - var(--s) * 50%) round 36px); }
+.fx-swing { perspective: 1200px; }
+.fx-swing .product-card[data-reveal] { transform-origin: 50% 0; transition: transform 1.4s cubic-bezier(.34, 1.56, .64, 1), opacity .6s; }
+.fx-swing .product-card[data-reveal]:not(.in-view) { transform: rotateX(-80deg); opacity: 0; }
+
+/* ---------- wedding: slow diagonal unveiling, gold light runs over the words ---------- */
+.sc-bridal.cn-scrub { --s: 0; }
+.sc-bridal.cn-scrub > * { clip-path: polygon(0 0, calc(var(--s) * 240%) 0, calc(var(--s) * 240% - 60%) 100%, 0 100%); }
+.sc-bridal h2 { background: linear-gradient(100deg, #FFEBD2 35%, #F3C86F 48%, #fff 52%, #FFEBD2 65%) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: cnShine 5s linear infinite; }
+@keyframes cnShine { from { background-position: 100% 0; } to { background-position: -50% 0; } }
+
+/* ---------- style list: rows glide against each other with the scroll ---------- */
+.sc-index.cn-scrub { --s: 0; }
+.sc-index li { opacity: 1; transform: none; transition: none; }
+.sc-index li span { translate: calc((1 - var(--s)) * 34vw) 0; }
+.sc-index li:nth-child(even) span { translate: calc((1 - var(--s)) * 9vw) 0; }
+.sc-index li { background: linear-gradient(rgba(121, 5, 30, .35), rgba(121, 5, 30, .35)) 0 100% / calc(var(--s) * 100%) 1px no-repeat; border-bottom: 0; }
+
+/* ---------- finale: fly through the words ---------- */
+.sc-finale h2 { transform: scale(calc(3.4 - var(--o) * 2.4)); filter: blur(calc((1 - var(--o)) * 14px)); opacity: var(--o); }
+
+/* gold thread along the top showing how far into the film you are */
+.cn-progress { position: fixed; left: 0; top: 0; z-index: 9000; width: 100%; height: 3px; background: linear-gradient(90deg, #B07A2A, #F3C86F); transform-origin: left; transform: scaleX(0); pointer-events: none; }
+
+@media (max-width: 860px) {
+  .sc-head.fx-split .sc-mask > span { transform: translateX(-40px); } .sc-head.fx-split .sc-mask:nth-child(even) > span { transform: translateX(40px); }
+  .sc-index li span, .sc-index li:nth-child(even) span { translate: calc((1 - var(--s)) * 40px) 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lx-hero { height: auto; }
+  .lx-hero .lx-hero-pin { position: relative; top: 0; }
+  .lx-hero + .lx-film { margin-top: 0; }
+  .cn-letter, .sc-head .sc-mask > span, .sc-index li span, .fx-curtain .product-copy, .fx-swing .product-card[data-reveal] { opacity: 1 !important; transform: none !important; filter: none !important; translate: none !important; clip-path: none !important; scale: 1 !important; }
+  .sc-offers.cn-scrub, .sc-bridal.cn-scrub > *, .sc-card .sc-card-art { clip-path: none !important; }
+  .sc-head.fx-paint .sc-mask > span { color: var(--wd); background: none; }
+  .sc-finale h2 { transform: none; filter: none; opacity: 1; }
+  .fx-curtain .product-photo::after, .cn-progress, .lx-hero .lx-arch::after { display: none; }
+}

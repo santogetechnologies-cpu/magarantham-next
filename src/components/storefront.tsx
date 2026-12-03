@@ -160,13 +160,13 @@ export function Home({
       <LuxFilmstrip />
       <Reveal>
         <section className="sc-section" id="collections">
-          <Heading eyebrow="Collections" title="Find your" accent="favourite." link="/shop" linkLabel="View all sarees" />
+          <Heading fx="split" eyebrow="Collections" title="Find your" accent="favourite." link="/shop" linkLabel="View all sarees" />
           <CollectionStack items={collections} />
         </section>
 
         <section className="sc-section">
-          <Heading eyebrow="Fresh from the loom" title="Sarees you will" accent="love." link="/shop" linkLabel="See all styles" />
-          <div className="product-grid">
+          <Heading eyebrow="Fresh from the loom" title="Sarees you will" accent="love." link="/shop" linkLabel="See all styles" fx="flip" />
+          <div className="product-grid fx-curtain">
             {homeProducts.length > 0 ? (
               homeProducts.map((p) => <ProductCard key={p.id} product={p} ordering={s.ordering_enabled} />)
             ) : (
@@ -179,15 +179,15 @@ export function Home({
         </section>
 
         {discountedProducts.length > 0 && (
-          <section className="sc-offers">
-            <Heading eyebrow="Limited-time discounts" title="Shop by" accent="offers." link="/shop?offers=true" linkLabel={`View all (${discountedProducts.length})`} />
-            <div className="product-grid">
+          <section className="sc-offers cn-scrub">
+            <Heading eyebrow="Limited-time discounts" title="Shop by" accent="offers." link="/shop?offers=true" linkLabel={`View all (${discountedProducts.length})`} fx="split" />
+            <div className="product-grid fx-swing">
               {discountedProducts.slice(0, 8).map((p) => <ProductCard key={p.id} product={p} ordering={s.ordering_enabled} />)}
             </div>
           </section>
         )}
 
-        <section className="sc-bridal">
+        <section className="sc-bridal cn-scrub">
           <LuxStoryPhoto />
           <div>
             <div className="rv">
@@ -202,7 +202,7 @@ export function Home({
 
         {styles.length > 0 && (
           <section className="sc-section">
-            <Heading eyebrow="Browse by style" title="Your style is" accent="here." />
+            <Heading fx="paint" eyebrow="Browse by style" title="Your style is" accent="here." />
             <StyleIndex items={styles} />
           </section>
         )}
