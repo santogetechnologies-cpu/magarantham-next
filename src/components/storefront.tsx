@@ -1,5 +1,5 @@
 "use client";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CategoryItem, Product, Profile, Settings, money, unitPrice, unitSuffix } from "@/lib/core";
@@ -423,7 +423,7 @@ export function ProductDetail({
         >
           {isSoldOut ? "Sold out" : `Add ${selected?.colour || ""} to bag ＋`}
         </button>
-        <Link href="/bulk" className="button button-outline">
+        <Link href={`/bulk?saree=${encodeURIComponent(p.slug)}${selected?.colour ? `&colour=${encodeURIComponent(selected.colour)}` : ""}`} className="button button-outline">
           Ask about bulk orders ↗
         </Link>
         <details>
@@ -902,9 +902,37 @@ export function Checkout({
     </section>
   );
 }
-export function Bulk({ settings: s }: { settings: Settings }) {
-  const { notice } = useShop();
+type BulkPick = { id: string; colour: string; quantity: number };
+
+export function Bulk({ settings: s, products = [] }: { settings: Settings; products?: Product[] }) {
+  const { notice, cart } = useShop();
   const [busy, setBusy] = useState(false);
+  const [picks, setPicks] = useState<BulkPick[]>([]);
+  const [total, setTotal] = useState(String(s.bulk_min_quantity));
+  // Start with the saree the customer came from, or what is already in their bag.
+  const seeded = useRef(false);
+  useEffect(() => {
+    if (seeded.current || !products.length) return;
+    const q = new URLSearchParams(window.location.search);
+    const from = products.find((p) => p.slug === q.get("saree"));
+    const start: BulkPick[] = from
+      ? [{ id: from.id, colour: q.get("colour") || "", quantity: s.bulk_min_quantity }]
+      : cart.filter((l) => products.some((p) => p.id === l.product_id)).map((l) => ({ id: l.product_id, colour: l.colour, quantity: l.quantity }));
+    if (!start.length) return;
+    seeded.current = true;
+    setPicks(start);
+  }, [products, cart, s.bulk_min_quantity]);
+  useEffect(() => {
+    if (picks.length) setTotal(String(picks.reduce((n, x) => n + (x.quantity || 0), 0)));
+  }, [picks]);
+  const lines = picks
+    .map((x) => {
+      const p = products.find((y) => y.id === x.id);
+      return p ? `• ${p.name} (${p.sku})${x.colour ? `, ${x.colour}` : ""} × ${x.quantity}` : "";
+    })
+    .filter(Boolean);
+  const change = (i: number, patch: Partial<BulkPick>) => setPicks((all) => all.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+
   return (
     <section className="section narrow">
       <span className="eyebrow">More sarees. More happy moments.</span>
@@ -922,8 +950,14 @@ export function Bulk({ settings: s }: { settings: Settings }) {
         className="form-panel"
         onSubmit={async (e) => {
           e.preventDefault();
-          setBusy(true);
           const f = new FormData(e.currentTarget);
+          const note = String(f.get("message") || "").trim();
+          const message = [lines.length ? `Sarees asked for:\n${lines.join("\n")}` : "", note].filter(Boolean).join("\n\n");
+          if (!message) {
+            notice("Choose a saree or tell us what you need.");
+            return;
+          }
+          setBusy(true);
           try {
             const r = await api<{
               message: string;
@@ -931,7 +965,7 @@ export function Bulk({ settings: s }: { settings: Settings }) {
               name: f.get("name"),
               phone: f.get("phone"),
               quantity: Number(f.get("quantity")),
-              message: f.get("message"),
+              message: message.slice(0, 2000),
             });
             notice(r.message);
           } catch (error) {
@@ -950,19 +984,40 @@ export function Bulk({ settings: s }: { settings: Settings }) {
           Phone number
           <input name="phone" required maxLength={20} />
         </label>
+        {products.length > 0 && (
+          <fieldset style={{ border: "1px solid #EAD5C0", borderRadius: 14, padding: 14, display: "grid", gap: 10 }}>
+            <legend>Which sarees?</legend>
+            {picks.map((x, i) => (
+              <div key={`${x.id}-${i}`} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                <span style={{ flex: "1 1 180px" }}>
+                  {products.find((p) => p.id === x.id)?.name}
+                  {x.colour ? ` · ${x.colour}` : ""}
+                </span>
+                <input type="number" min={1} max={100000} value={x.quantity || ""} aria-label="Quantity" style={{ width: 96 }} onChange={(e) => change(i, { quantity: Number(e.target.value) })} />
+                <button type="button" className="text-link" onClick={() => setPicks((all) => all.filter((_, j) => j !== i))}>Remove</button>
+              </div>
+            ))}
+            <select
+              value=""
+              aria-label="Add a saree"
+              onChange={(e) => {
+                if (e.target.value && picks.length < 20) setPicks((all) => [...all, { id: e.target.value, colour: "", quantity: 1 }]);
+              }}
+            >
+              <option value="">＋ Add a saree…</option>
+              {products.map((p) => (
+                <option key={p.id} value={p.id}>{p.name} ({p.sku})</option>
+              ))}
+            </select>
+          </fieldset>
+        )}
         <label>
           Number of sarees
-          <input
-            name="quantity"
-            type="number"
-            min={1}
-            max={100000}
-            defaultValue={s.bulk_min_quantity}
-          />
+          <input name="quantity" type="number" required min={1} max={100000} value={total} onChange={(e) => setTotal(e.target.value)} />
         </label>
         <label>
-          What do you need?
-          <textarea name="message" required maxLength={2000} />
+          {picks.length ? "Anything else? (optional)" : "What do you need?"}
+          <textarea name="message" required={!picks.length} maxLength={1200} />
         </label>
         <button disabled={busy} className="button">
           Send inquiry ↗

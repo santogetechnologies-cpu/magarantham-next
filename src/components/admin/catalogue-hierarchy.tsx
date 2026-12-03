@@ -287,7 +287,9 @@ export function CatalogueHierarchyManager({
       setCategoryModal(null);
       await reloadAll();
     } catch (err) {
-      if (onNotice) onNotice((err as Error).message || "Could not save category.");
+      const msg = (err as Error).message || "Could not save category.";
+      if (onNotice) onNotice(msg);
+      alert(msg);
     } finally {
       setSavingCategory(false);
     }
@@ -306,8 +308,32 @@ export function CatalogueHierarchyManager({
       if (selectedMainCategory?.id === cat.id) setSelectedMainCategory(null);
     } catch (err) {
       const msg = (err as Error).message || "Delete failed.";
+      // The category still holds sarees: offer to move them, then delete.
+      if (/saree\(s\)/i.test(msg)) {
+        setMoveDelete({ cat, message: msg, target: "" });
+        return;
+      }
       if (onNotice) onNotice(msg);
       alert(msg);
+    }
+  }
+
+  const [moveDelete, setMoveDelete] = useState<{ cat: CategoryRow; message: string; target: string } | null>(null);
+  const [moving, setMoving] = useState(false);
+  async function confirmMoveDelete() {
+    if (!moveDelete?.target) return;
+    setMoving(true);
+    try {
+      const res = await api<{ message?: string }>(`/api/erp/product_categories?id=${moveDelete.cat.id}&move_to=${moveDelete.target}`, undefined, "DELETE");
+      if (onNotice) onNotice(res.message || `Category "${moveDelete.cat.name}" deleted.`);
+      if (selectedSubCategory?.id === moveDelete.cat.id) setSelectedSubCategory(null);
+      if (selectedMainCategory?.id === moveDelete.cat.id) setSelectedMainCategory(null);
+      setMoveDelete(null);
+      await reloadAll();
+    } catch (err) {
+      alert((err as Error).message || "Delete failed.");
+    } finally {
+      setMoving(false);
     }
   }
 
@@ -937,6 +963,40 @@ export function CatalogueHierarchyManager({
       {/* ------------------------------------------------------------- */}
       {/* CATEGORY ADD / EDIT MODAL                                     */}
       {/* ------------------------------------------------------------- */}
+      {moveDelete &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div className="cat-modal-backdrop luxury-admin-shell" onClick={() => setMoveDelete(null)}>
+            <div className="cat-modal-card" role="dialog" aria-label="Move sarees and delete" onClick={(e) => e.stopPropagation()}>
+              <div className="cat-modal-header">
+                <h2>Delete "{moveDelete.cat.name}"</h2>
+                <button type="button" className="cat-close-btn" onClick={() => setMoveDelete(null)}>✕</button>
+              </div>
+              <div className="cat-modal-body">
+                <p>This category still has sarees. Choose where they should go. No saree or stock is deleted.</p>
+                <label className="ap-field">
+                  <span className="ap-label">Move the sarees to</span>
+                  <select className="ap-input" value={moveDelete.target} onChange={(e) => setMoveDelete({ ...moveDelete, target: e.target.value })}>
+                    <option value="">Choose a subcategory…</option>
+                    {categories
+                      .filter((c) => c.parent_id && c.id !== moveDelete.cat.id && c.parent_id !== moveDelete.cat.id)
+                      .map((c) => ({ id: c.id, label: `${categories.find((m) => m.id === c.parent_id)?.name || ""} › ${c.name}` }))
+                      .sort((a, b) => a.label.localeCompare(b.label))
+                      .map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+                  </select>
+                </label>
+                <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", flexWrap: "wrap" }}>
+                  <button type="button" className="button outline-btn" onClick={() => setMoveDelete(null)}>Cancel</button>
+                  <button type="button" className="button gold-btn" disabled={!moveDelete.target || moving} onClick={() => void confirmMoveDelete()}>
+                    {moving ? "Moving…" : "Move sarees and delete"}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
+
       {categoryModal &&
         typeof document !== "undefined" &&
         createPortal(

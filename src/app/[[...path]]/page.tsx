@@ -142,7 +142,7 @@ export default async function Page({
     );
   }
   if (route === "cart") return <Cart {...store} />;
-  if (route === "bulk") return <Bulk settings={store.settings} />;
+  if (route === "bulk") return <Bulk settings={store.settings} products={store.products} />;
   if (
     ["checkout", "account"].includes(route) ||
     (path[0] === "account" && path[1] === "orders" && path.length === 3)

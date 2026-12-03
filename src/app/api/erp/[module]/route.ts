@@ -70,7 +70,7 @@ export async function GET(req:Request,{params}:{params:Promise<{module:string}>}
 }catch(e){return failure(e);}}
 export async function POST(req:Request,{params}:{params:Promise<{module:string}>}){try{
  origin(req);const {module}=await params;if(!(module in access))throw new Fault(404,'NOT_FOUND');const session=await staff(access[module]);await rate(req,'erp-write',session.user.id,100);const input=await json(req,100000);const actor=session.user.id;let result:unknown;
- if(module in erpSchemas){const p=z.object({id:id.nullable(),data:z.record(z.string(),z.unknown())}).strict().parse(input);const parsed=erpSchemas[module as keyof typeof erpSchemas].parse(p.data) as Record<string,unknown>;if(module==='product_categories'){const imgPath=typeof parsed.image_path==='string'?parsed.image_path:'';const desc=typeof parsed.description==='string'?parsed.description:'';const {image_path:_omit,description:_omitDesc,...coreCat}=parsed;result=await rpc('erp_save',{p_actor:actor,p_entity:module,p_id:p.id,p_data:coreCat});if(result)await saveCategoryImage(String(result),imgPath,desc);}else if(module==='catalog_discounts'){const coreDiscount={name:parsed.name,scope:parsed.scope,target_id:parsed.target_id??null,discount_bps:parsed.discount_bps,active:Boolean(parsed.active),starts_at:parsed.starts_at||null,ends_at:parsed.ends_at||null};result=await rpc('erp_save',{p_actor:actor,p_entity:module,p_id:p.id,p_data:coreDiscount});}else{result=await rpc('erp_save',{p_actor:actor,p_entity:module,p_id:p.id,p_data:parsed});}}
+ if(module in erpSchemas){const p=z.object({id:id.nullable(),data:z.record(z.string(),z.unknown())}).strict().parse(input);const parsed=erpSchemas[module as keyof typeof erpSchemas].parse(p.data) as Record<string,unknown>;if(module==='product_categories'){const imgPath=typeof parsed.image_path==='string'?parsed.image_path:'';const desc=typeof parsed.description==='string'?parsed.description:'';const {image_path:_omit,description:_omitDesc,...coreCat}=parsed;result=await rpc('erp_save',{p_actor:actor,p_entity:module,p_id:p.id,p_data:coreCat});if(result){await saveCategoryImage(String(result),imgPath,desc);const db=service();const {data:kids}=await db.from('product_categories').select('id').eq('parent_id',String(result));for(const subId of kids?.length?kids.map(k=>k.id):[String(result)])await db.from('products').update({subcategory_id:subId}).eq('subcategory_id',subId);}}else if(module==='catalog_discounts'){const coreDiscount={name:parsed.name,scope:parsed.scope,target_id:parsed.target_id??null,discount_bps:parsed.discount_bps,active:Boolean(parsed.active),starts_at:parsed.starts_at||null,ends_at:parsed.ends_at||null};result=await rpc('erp_save',{p_actor:actor,p_entity:module,p_id:p.id,p_data:coreDiscount});}else{result=await rpc('erp_save',{p_actor:actor,p_entity:module,p_id:p.id,p_data:parsed});}}
  else if(module==='employees'){const p=z.object({id:id.nullable(),data:employeeSchema}).strict().parse(input);const{email,photo_url,address,emergency_contact,designation,department,bank_details,...coreEmployee}=p.data;result=await rpc('save_employee',{p_actor:actor,p_id:p.id,p_data:coreEmployee});const savedId=p.id||String(result);const db=service();await db.from('employees').update({email:email||'',photo_url:photo_url||'',address:address||'',emergency_contact:emergency_contact||'',designation:designation||'Sales Executive',department:department||'Retail Sales',bank_details:bank_details||{}}).eq('id',savedId);}
  else if(module==='attendance'){const p=attendanceSchema.parse(input);await rpc('attendance_save',{p_actor:actor,p_employee:p.employee_id,p_on:p.work_on,p_data:p.data});}
  else if(module==='employee_login'){const p=z.object({employee_id:id,existing_profile_id:id.nullable().default(null),role:z.enum(['billing','manager']),email:z.email().optional(),password:z.string().min(6).max(128).optional()}).strict().parse(input);const db=service();const e=await db.from('employees').select('id,name,active,profile_id').eq('id',p.employee_id).single();if(e.error||!e.data.active||e.data.profile_id)throw new Fault(409,'LOGIN_ALREADY_LINKED');if(p.existing_profile_id){await rpc('employee_link',{p_actor:actor,p_employee:p.employee_id,p_profile:p.existing_profile_id});}
@@ -174,12 +174,23 @@ export async function DELETE(req:Request,{params}:{params:Promise<{module:string
   return ok({message:`Staff member "${emp.name}" deactivated (salary history preserved).`});
  }
  const catId=targetId;
+ // Optional: move the sarees to another subcategory first, so a category that is in use can still be deleted.
+ const moveRaw=new URL(req.url).searchParams.get('move_to');
+ const moveTo=moveRaw?id.parse(moveRaw):null;
+ const moveSarees=async(fromIds:string[])=>{
+  if(!moveTo)return;
+  const {data:target}=await db.from('product_categories').select('id,parent_id').eq('id',moveTo).single();
+  if(!target?.parent_id||fromIds.includes(target.id)||target.parent_id===catId)throw new Fault(409,'INVALID_MOVE_TARGET','Pick a subcategory outside the one you are deleting.');
+  const moved=await db.from('products').update({subcategory_id:moveTo,updated_at:new Date().toISOString()}).in('subcategory_id',fromIds);
+  if(moved.error)throw new Fault(409,'MOVE_FAILED','The sarees could not be moved.');
+ };
  const {data:cat,error:catErr}=await db.from('product_categories').select('id,parent_id,name').eq('id',catId).single();
  if(catErr||!cat)throw new Fault(404,'NOT_FOUND');
  if(!cat.parent_id){
   const {data:children}=await db.from('product_categories').select('id,name').eq('parent_id',catId);
   const childIds=(children||[]).map(c=>c.id);
   if(childIds.length>0){
+   await moveSarees(childIds);
    const {count:childProdCount}=await db.from('products').select('id',{count:'exact',head:true}).in('subcategory_id',childIds);
    if((childProdCount||0)>0)throw new Fault(409,'CATEGORY_HAS_PRODUCTS',`Cannot delete "${cat.name}" because ${childProdCount} saree(s) are assigned to its subcategories.`);
    await db.from('banners').update({published:false}).in('category_id',childIds);
@@ -190,6 +201,7 @@ export async function DELETE(req:Request,{params}:{params:Promise<{module:string
   }
  }else{
   // Every saree must stay inside the category tree: move them before deleting their subcategory.
+  await moveSarees([catId]);
   const {count:prodCount}=await db.from('products').select('id',{count:'exact',head:true}).eq('subcategory_id',catId);
   if((prodCount||0)>0)throw new Fault(409,'CATEGORY_HAS_PRODUCTS',`Cannot delete "${cat.name}" because ${prodCount} saree(s) are in it. Move them to another subcategory first.`);
  }
