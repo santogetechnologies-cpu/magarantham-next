@@ -1,5 +1,5 @@
 export type CompressionOptions = {
-  maxSizeKB?: number; // size budget; default 100 KB
+  maxSizeKB?: number; // size cap; default 20 KB
   minSizeKB?: number; // default 1 KB
   maxWidth?: number; // default 1200px
   maxHeight?: number; // default 1200px
@@ -74,12 +74,16 @@ export async function compressImage(
     throw new Error(validation.error);
   }
 
-  const maxSizeKB = options.maxSizeKB ?? 100;
+  const maxSizeKB = options.maxSizeKB ?? 20;
   const targetMaxBytes = maxSizeKB * 1024;
   const maxWidth = options.maxWidth ?? 1200;
   const maxHeight = options.maxHeight ?? 1200;
-  const minQuality = options.minQuality ?? 0.72;
-  const preferFormat = options.preferFormat ?? "image/webp";
+  const minQuality = options.minQuality ?? 0.4;
+  // Some phones (iPhone Safari) cannot write WebP and silently produce a huge PNG instead: use JPEG there.
+  const wanted = options.preferFormat ?? "image/webp";
+  const probe = document.createElement("canvas");
+  probe.width = probe.height = 2;
+  const preferFormat = probe.toDataURL(wanted).startsWith(`data:${wanted}`) ? wanted : "image/jpeg";
 
   // Load image
   const img = await loadImage(file);
@@ -103,21 +107,38 @@ export async function compressImage(
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
 
-  // Spend the whole size budget on quality: try the largest dimensions first and, for each, find the HIGHEST
-  // quality that fits. Only shrink the picture when quality would otherwise fall below a clean level.
+  // Spend the whole size budget on quality. Prefer a larger picture, but never at a blotchy quality level.
   const longest = Math.max(curWidth, curHeight);
-  // Never go below 1000px on the long side: sharpness matters more than hitting the budget exactly.
-  const sides = [longest, 1200, 1100, 1000]
+  const sides = [longest, 1200, 1100, 1000, 900, 800, 720, 640, 560, 480]
     .filter((v, i, all) => v <= longest && all.indexOf(v) === i)
     .sort((x, y) => y - x);
 
   const draw = (side: number) => {
     const k = side / longest;
-    canvas.width = Math.max(1, Math.round(curWidth * k));
-    canvas.height = Math.max(1, Math.round(curHeight * k));
+    const w = Math.max(1, Math.round(curWidth * k));
+    const h = Math.max(1, Math.round(curHeight * k));
+    // Camera photos are huge: shrinking them in halves keeps weave and zari detail clean (no shimmer or blur).
+    let source: CanvasImageSource = img;
+    let sw = img.naturalWidth || img.width;
+    let sh = img.naturalHeight || img.height;
+    while (sw > w * 2 && sh > h * 2) {
+      const half = document.createElement("canvas");
+      half.width = Math.round(sw / 2);
+      half.height = Math.round(sh / 2);
+      const hc = half.getContext("2d")!;
+      hc.imageSmoothingEnabled = true;
+      hc.imageSmoothingQuality = "high";
+      hc.drawImage(source, 0, 0, half.width, half.height);
+      source = half;
+      sw = half.width;
+      sh = half.height;
+    }
+    canvas.width = w;
+    canvas.height = h;
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    ctx.drawImage(source, 0, 0, w, h);
+    if (sw > w) sharpen(ctx, w, h, 0.18);
   };
   const bestFit = async (floor: number): Promise<Blob | null> => {
     let low = floor, high = 0.95, found: Blob | null = null;
@@ -148,8 +169,9 @@ export async function compressImage(
     draw(longest);
     bestBlob = file;
   } else {
-    for (const floor of [options.minQuality ?? 0.8, 0.72]) {
-      for (const side of sides) {
+    const passes: [number, number][] = [[0.72, 800], [0.62, 640], [0.52, 560], [minQuality, 0]];
+    for (const [floor, smallest] of passes) {
+      for (const side of sides.filter((v) => v >= Math.min(smallest, longest))) {
         draw(side);
         bestBlob = await bestFit(floor);
         if (bestBlob) break;
@@ -158,7 +180,7 @@ export async function compressImage(
     }
   }
 
-  // Over budget even so (very detailed photo): keep it sharp and let the file be a little larger.
+  // Extremely detailed photo: smallest size so the cap still holds.
   if (!bestBlob) {
     draw(sides[sides.length - 1] || longest);
     bestBlob = (await canvasToBlob(canvas, preferFormat, minQuality)) || file;
@@ -192,6 +214,23 @@ export async function compressImage(
     formattedOriginalSize: formatFileSize(originalSize),
     formattedCompressedSize: formatFileSize(compressedSize),
   };
+}
+
+/** Gentle sharpening to restore the crispness lost when a large photo is made small. */
+function sharpen(ctx: CanvasRenderingContext2D, w: number, h: number, amount: number) {
+  const image = ctx.getImageData(0, 0, w, h);
+  const out = image.data;
+  const src = new Uint8ClampedArray(out);
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const i = (y * w + x) * 4;
+      for (let c = 0; c < 3; c++) {
+        const around = src[i - 4 + c] + src[i + 4 + c] + src[i - w * 4 + c] + src[i + w * 4 + c];
+        out[i + c] = src[i + c] * (1 + 4 * amount) - around * amount;
+      }
+    }
+  }
+  ctx.putImageData(image, 0, 0);
 }
 
 function loadImage(file: File): Promise<HTMLImageElement> {

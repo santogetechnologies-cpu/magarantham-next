@@ -216,7 +216,7 @@ export function ProductModal({
       throw new Error("Please choose a valid JPG, PNG, or WebP image.");
     }
     const compressed = await compressImage(file, {
-      maxSizeKB: 100,
+      maxSizeKB: 20,
       minSizeKB: 1,
       maxWidth: 1200,
       maxHeight: 1200,
