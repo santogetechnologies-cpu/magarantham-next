@@ -4,6 +4,7 @@ import {staff,service,origin,json,rate,rpc,ok,failure,Fault} from '@/lib/server'
 import {Capability} from '@/lib/core';
 import {can,enrichCategories,erpReferences,posProducts,removeCategoryImage,saveCategoryImage} from '@/lib/erp-server';
 import {invalidateStoreCache} from '@/lib/store-cache';
+import {deleteCategorySarees} from '@/lib/category-sarees';
 import {signPosInvoiceToken} from '@/lib/pos-invoice-token';
 import {erpSchemas,employeeSchema,attendanceSchema,posInput,posCart,purchaseSchema,expenseSchema,payrollInput,id} from '@/lib/erp-schemas';
 const access:Record<string,Capability|'superadmin'|undefined>={reference:undefined,scan:'pos',pos:'pos',pos_quote:'pos',pos_sale:'pos',pos_return:'pos',pos_delete:'superadmin',labels:'inventory',suppliers:'purchases',purchases:'purchases',purchase_status:'purchases',purchase_receive:'purchases',purchase_pay:'purchases',expenses:'expenses',expense_void:'superadmin',expense_review:'superadmin',expense_status:'superadmin',attendance:'attendance',employees:'superadmin',employee_login:'superadmin',product_categories:'superadmin',catalog_discounts:'superadmin',expense_categories:'superadmin',salary_policies:'superadmin',pos_settings:'superadmin',payroll:'superadmin',payroll_preview:'superadmin',payroll_finalize:'superadmin',reports:'reports'};
@@ -174,6 +175,8 @@ export async function DELETE(req:Request,{params}:{params:Promise<{module:string
   return ok({message:`Staff member "${emp.name}" deactivated (salary history preserved).`});
  }
  const catId=targetId;
+ // Or delete the sarees together with the category (the screen lists them and asks first).
+ if(new URL(req.url).searchParams.get('delete_sarees')==='1'){const done=await deleteCategorySarees(catId);try{await db.from('audit_log').insert({actor_id:session.user.id,action:'product_categories.sarees_deleted',entity:'product_categories',entity_id:catId,details:done});}catch{}}
  // Optional: move the sarees to another subcategory first, so a category that is in use can still be deleted.
  const moveRaw=new URL(req.url).searchParams.get('move_to');
  const moveTo=moveRaw?id.parse(moveRaw):null;

@@ -311,6 +311,10 @@ export function CatalogueHierarchyManager({
       // The category still holds sarees: offer to move them, then delete.
       if (/saree\(s\)/i.test(msg)) {
         setMoveDelete({ cat, message: msg, target: "" });
+        setDoomed(null);
+        void api<{ sarees: DoomedSaree[] }>(`/api/admin/category-sarees?id=${cat.id}`)
+          .then((r) => setDoomed(r.sarees))
+          .catch(() => setDoomed([]));
         return;
       }
       if (onNotice) onNotice(msg);
@@ -320,6 +324,32 @@ export function CatalogueHierarchyManager({
 
   const [moveDelete, setMoveDelete] = useState<{ cat: CategoryRow; message: string; target: string } | null>(null);
   const [moving, setMoving] = useState(false);
+  type DoomedSaree = { id: string; name: string; sku: string; stock: number; hidden: boolean; has_history: boolean };
+  const [doomed, setDoomed] = useState<DoomedSaree[] | null>(null);
+  async function deleteWithSarees() {
+    if (!moveDelete || !doomed) return;
+    const pieces = doomed.reduce((n, x) => n + x.stock, 0);
+    const kept = doomed.filter((x) => x.has_history).length;
+    const warning = [
+      `Delete "${moveDelete.cat.name}" AND its ${doomed.length} saree${doomed.length === 1 ? "" : "s"} (${pieces} pieces in stock)?`,
+      "This cannot be undone.",
+      kept ? `${kept} of them are on past bills, orders or purchases: they are hidden everywhere instead, so old records stay correct.` : "",
+    ].filter(Boolean).join("\n\n");
+    if (!window.confirm(warning)) return;
+    setMoving(true);
+    try {
+      const res = await api<{ message?: string }>(`/api/erp/product_categories?id=${moveDelete.cat.id}&delete_sarees=1`, undefined, "DELETE");
+      if (onNotice) onNotice(res.message || `Category "${moveDelete.cat.name}" deleted.`);
+      if (selectedSubCategory?.id === moveDelete.cat.id) setSelectedSubCategory(null);
+      if (selectedMainCategory?.id === moveDelete.cat.id) setSelectedMainCategory(null);
+      setMoveDelete(null);
+      await reloadAll();
+    } catch (err) {
+      alert((err as Error).message || "Delete failed.");
+    } finally {
+      setMoving(false);
+    }
+  }
   async function confirmMoveDelete() {
     if (!moveDelete?.target) return;
     setMoving(true);
@@ -973,7 +1003,24 @@ export function CatalogueHierarchyManager({
                 <button type="button" className="cat-close-btn" onClick={() => setMoveDelete(null)}>✕</button>
               </div>
               <div className="cat-modal-body">
-                <p>This category still has sarees. Choose where they should go. No saree or stock is deleted.</p>
+                <p>This category still has sarees. Move them to another subcategory, or delete them with it.</p>
+                <div style={{ border: "1px solid #F2C4BF", background: "#FFF7F6", borderRadius: 12, padding: 12 }}>
+                  <strong style={{ color: "#B42318" }}>
+                    {doomed === null ? "Loading sarees…" : `${doomed.length} saree${doomed.length === 1 ? "" : "s"} · ${doomed.reduce((n, x) => n + x.stock, 0)} pieces inside`}
+                  </strong>
+                  {doomed && doomed.length > 0 && (
+                    <ul style={{ listStyle: "none", margin: "8px 0 0", padding: 0, maxHeight: 180, overflowY: "auto", fontSize: 13 }}>
+                      {doomed.map((x) => (
+                        <li key={x.id} style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "6px 0", borderTop: "1px solid #F6DDDA" }}>
+                          <span>
+                            {x.name} <small style={{ color: "#7a6e70" }}>{x.sku}{x.hidden ? " · hidden saree" : ""}{x.has_history ? " · on past records" : ""}</small>
+                          </span>
+                          <b>{x.stock} pcs</b>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
                 <label className="ap-field">
                   <span className="ap-label">Move the sarees to</span>
                   <select className="ap-input" value={moveDelete.target} onChange={(e) => setMoveDelete({ ...moveDelete, target: e.target.value })}>
@@ -986,6 +1033,16 @@ export function CatalogueHierarchyManager({
                   </select>
                 </label>
                 <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", flexWrap: "wrap" }}>
+                  <button
+                    type="button"
+                    className="button outline-btn"
+                    data-danger="all"
+                    style={{ marginRight: "auto" }}
+                    disabled={!doomed || !doomed.length || moving}
+                    onClick={() => void deleteWithSarees()}
+                  >
+                    Delete {doomed?.length ?? ""} saree{doomed?.length === 1 ? "" : "s"} and category
+                  </button>
                   <button type="button" className="button outline-btn" onClick={() => setMoveDelete(null)}>Cancel</button>
                   <button type="button" className="button gold-btn" disabled={!moveDelete.target || moving} onClick={() => void confirmMoveDelete()}>
                     {moving ? "Moving…" : "Move sarees and delete"}
