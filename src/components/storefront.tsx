@@ -904,8 +904,8 @@ export function Checkout({
             {cart.map((l) => {
               const p = products.find((p) => p.id === l.product_id);
               return (
-                <p key={l.product_id}>
-                  {p?.name || "Unavailable saree"} × {l.quantity}{" "}
+                <p key={`${l.product_id}-${l.colour_id}`}>
+                  {p?.name || "Unavailable saree"}{l.colour ? ` (${l.colour})` : ""} × {l.quantity}{" "}
                   <b>{p ? money(unitPrice(p) * l.quantity) : "Unavailable"}</b>
                 </p>
               );

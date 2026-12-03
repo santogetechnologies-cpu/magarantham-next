@@ -1,3 +1,4 @@
+import { allRows } from "@/lib/all-rows";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import {
@@ -66,13 +67,14 @@ export async function GET(
         : { count: null };
 
       // Fetch all active (non-archived) products for inventory stats
-      const { data: allProducts } = await db
-        .from("products")
-        .select(
-          "id,name,sku,category,stock_on_hand,reserved,price_paise,image_path,min_stock_level,published,created_at",
-        )
-        .eq("archived", false)
-        .order("stock_on_hand", { ascending: true });
+      const { data: allProducts } = await allRows(() =>
+        db
+          .from("products")
+          .select("id,name,sku,category,stock_on_hand,reserved,price_paise,image_path,min_stock_level,published,created_at")
+          .eq("archived", false)
+          .order("stock_on_hand", { ascending: true })
+          .order("id"),
+      );
 
       const productsList = allProducts || [];
       const totalProducts = productsList.length;
@@ -222,16 +224,15 @@ export async function GET(
       const activeOffers = activeOffersCount || 0;
 
       // Sales: today & 30-day window (covers current month & 7/14/30d trend)
-      const { data: todayOrders } = await db
-        .from("orders")
-        .select("id,customer_id,total_paise,created_at,status")
-        .gte("created_at", todayStartIso)
-        .not("status", "in", '("cancelled","expired")');
+      // Sales = money received: paid online orders and completed (not returned) bills.
+      const { data: todayOrders } = await allRows(() =>
+        db.from("orders").select("id,customer_id,total_paise,created_at,status").gte("created_at", todayStartIso)
+          .in("payment_status", ["paid", "late_paid"]).not("status", "in", '("cancelled","expired","returned")').order("id"),
+      );
 
-      const { data: todayPos } = await db
-        .from("pos_sales")
-        .select("id,customer_name,customer_phone,total_paise,created_at")
-        .gte("created_at", todayStartIso);
+      const { data: todayPos } = await allRows(() =>
+        db.from("pos_sales").select("id,customer_name,customer_phone,total_paise,created_at").gte("created_at", todayStartIso).eq("status", "completed").order("id"),
+      );
 
       const todaySales =
         (todayOrders?.reduce((s, o) => s + (o.total_paise || 0), 0) || 0) +
@@ -264,16 +265,14 @@ export async function GET(
         avgBillTime = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
       }
 
-      const { data: rangeOrders } = await db
-        .from("orders")
-        .select("total_paise,created_at,status")
-        .gte("created_at", rangeStartIso)
-        .not("status", "in", '("cancelled","expired")');
+      const { data: rangeOrders } = await allRows(() =>
+        db.from("orders").select("total_paise,created_at,status").gte("created_at", rangeStartIso)
+          .in("payment_status", ["paid", "late_paid"]).not("status", "in", '("cancelled","expired","returned")').order("id"),
+      );
 
-      const { data: rangePos } = await db
-        .from("pos_sales")
-        .select("total_paise,created_at")
-        .gte("created_at", rangeStartIso);
+      const { data: rangePos } = await allRows(() =>
+        db.from("pos_sales").select("total_paise,created_at").gte("created_at", rangeStartIso).eq("status", "completed").order("id"),
+      );
 
       const monthlySales =
         (rangeOrders || [])
@@ -353,7 +352,8 @@ export async function GET(
           .gte("created_at", todayStartIso)
           .order("created_at", { ascending: false });
 
-        const todayCashierSales = (cashierSales || []) as Record<string, any>[];
+        // Returned bills were refunded, so they do not count towards the cashier's takings.
+        const todayCashierSales = ((cashierSales || []) as Record<string, any>[]).filter((b) => b.status !== "returned");
         const todayBillsCount = todayCashierSales.length;
         const todayRevenuePaise = todayCashierSales.reduce(
           (sum, b) => sum + (Number(b.total_paise) || 0),
@@ -953,13 +953,16 @@ export async function DELETE(
       }
     } else if (entity === "products") {
       // Check if product is linked to completed customer orders or purchases
-      const [ordRef, purRef] = await Promise.all([
+      const [ordRef, purRef, soldRef] = await Promise.all([
         db.from("order_items").select("id", { count: "exact", head: true }).eq("product_id", id),
         db.from("purchase_items").select("id", { count: "exact", head: true }).eq("product_id", id),
+        // Sold at the counter (POS bills keep their saree list inside the bill, so check the sold pieces).
+        db.from("product_units").select("id", { count: "exact", head: true }).eq("product_id", id).not("sale_id", "is", null),
       ]);
       const hasOrderHistory =
         (ordRef.count || 0) > 0 ||
-        (purRef.count || 0) > 0;
+        (purRef.count || 0) > 0 ||
+        (soldRef.count || 0) > 0;
 
       if (!hasOrderHistory) {
         // Safe to hard-delete. Clean up all child/dependent records first so no FK errors occur.

@@ -1,3 +1,4 @@
+import { allRows } from "@/lib/all-rows";
 import { NextResponse } from "next/server";
 import { staff, service, failure } from "@/lib/server";
 
@@ -15,9 +16,7 @@ export async function GET(req: Request) {
     const limit = Math.min(200, Math.max(5, Number(url.searchParams.get("limit") || 100)));
 
     // 1. Summary KPIs across all orders
-    const { data: allStatsRows } = await db
-      .from("orders")
-      .select("id,status,payment_status,total_paise");
+    const { data: allStatsRows } = await allRows(() => db.from("orders").select("id,status,payment_status,total_paise").order("id"));
 
     const statsRows = allStatsRows || [];
     const summary = {
@@ -27,25 +26,30 @@ export async function GET(req: Request) {
       shippedOrders: statsRows.filter((r) => r.status === "shipped").length,
       deliveredOrders: statsRows.filter((r) => r.status === "delivered").length,
       cancelledOrders: statsRows.filter((r) => ["cancelled", "expired"].includes(r.status)).length,
+      // Revenue is money received: unpaid, cancelled, returned and refunded orders are not counted.
       totalRevenuePaise: statsRows
-        .filter((r) => !["cancelled", "expired"].includes(r.status))
+        .filter((r) => ["paid", "late_paid"].includes(r.payment_status) && !["cancelled", "expired", "returned"].includes(r.status))
         .reduce((sum, r) => sum + Number(r.total_paise || 0), 0),
     };
 
     // 2. Filtered orders query
-    let query = db
-      .from("orders")
-      .select(
-        "id,number,customer_id,status,payment_status,channel,total_paise,address,created_at,order_items(id,quantity),profiles(email,display_name)",
-      )
-      .order("created_at", { ascending: false });
-
-    if (status) query = query.eq("status", status);
-    if (paymentStatus) query = query.eq("payment_status", paymentStatus);
-    if (fromDate) query = query.gte("created_at", `${fromDate}T00:00:00Z`);
-    if (toDate) query = query.lte("created_at", `${toDate}T23:59:59Z`);
-
-    const { data: rawOrders, error } = await query.limit(500);
+    const build = () => {
+      let query = db
+        .from("orders")
+        .select(
+          "id,number,customer_id,status,payment_status,channel,total_paise,address,created_at,order_items(id,quantity),profiles(email,display_name)",
+        )
+        .order("created_at", { ascending: false })
+        .order("id");
+      if (status) query = query.eq("status", status);
+      if (paymentStatus) query = query.eq("payment_status", paymentStatus);
+      // The chosen days are India days.
+      if (fromDate) query = query.gte("created_at", `${fromDate}T00:00:00+05:30`);
+      if (toDate) query = query.lte("created_at", `${toDate}T23:59:59.999+05:30`);
+      return query;
+    };
+    // Searching looks through every order, not only the newest few hundred.
+    const { data: rawOrders, error } = await allRows(build, 20000);
     if (error) throw error;
 
     let filtered = rawOrders || [];

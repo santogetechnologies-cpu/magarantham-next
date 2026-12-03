@@ -1,3 +1,4 @@
+import { allRows } from "@/lib/all-rows";
 import { z } from "zod";
 import { staff, service, ok, failure, Fault } from "@/lib/server";
 import { can } from "@/lib/erp-server";
@@ -27,9 +28,9 @@ export async function GET(req: Request) {
     const hi = `${shift(to, 1)}T23:59:59Z`;
 
     const [salesQ, ordersQ, productsQ, profilesQ] = await Promise.all([
-      db.from("pos_sales").select("id,cashier_id,status,items,tenders,subtotal_paise,discount_paise,tax_paise,total_paise,created_at,returned_at,customer_phone").gte("created_at", lo).lte("created_at", hi).limit(20000),
-      db.from("orders").select("id,number,channel,status,payment_status,subtotal_paise,discount_paise,shipping_paise,tax_paise,total_paise,created_at,customer_id").gte("created_at", lo).lte("created_at", hi).limit(20000),
-      db.from("products").select("id,name,sku,category,stock_on_hand,price_paise,purchase_price_paise,archived").limit(20000),
+      allRows(() => db.from("pos_sales").select("id,cashier_id,status,items,tenders,subtotal_paise,discount_paise,tax_paise,total_paise,created_at,returned_at,customer_phone").gte("created_at", lo).lte("created_at", hi).order("id")),
+      allRows(() => db.from("orders").select("id,number,channel,status,payment_status,subtotal_paise,discount_paise,shipping_paise,tax_paise,total_paise,created_at,customer_id").gte("created_at", lo).lte("created_at", hi).order("id")),
+      allRows(() => db.from("products").select("id,name,sku,category,stock_on_hand,price_paise,purchase_price_paise,archived").order("id")),
       db.from("profiles").select("id,display_name,email"),
     ]);
     const products = new Map<string, Row>((productsQ.data || []).map((r: Row) => [r.id, r]));
@@ -103,7 +104,7 @@ export async function GET(req: Request) {
     let expenses: Row | null = null;
     if (can(p, "expenses")) {
       const [{ data: ex }, { data: cats }] = await Promise.all([
-        db.from("expenses").select("category_id,expense_on,amount_paise,method,source,status").eq("status", "posted").gte("expense_on", from).lte("expense_on", to).limit(20000),
+        allRows(() => db.from("expenses").select("category_id,expense_on,amount_paise,method,source,status").eq("status", "posted").gte("expense_on", from).lte("expense_on", to).order("id")),
         db.from("expense_categories").select("id,name"),
       ]);
       const names = new Map<string, string>((cats || []).map((c: Row) => [c.id, c.name]));
@@ -123,9 +124,9 @@ export async function GET(req: Request) {
     let purchasing: Row | null = null;
     if (can(p, "purchases")) {
       const [{ data: pu }, { data: items }, { data: pay }, { data: sup }] = await Promise.all([
-        db.from("purchases").select("id,supplier_id,status,created_at").neq("status", "cancelled").limit(20000),
-        db.from("purchase_items").select("purchase_id,received,returned,unit_cost_paise,tax_bps").limit(50000),
-        db.from("purchase_payments").select("purchase_id,direction,amount_paise,created_at").limit(50000),
+        allRows(() => db.from("purchases").select("id,supplier_id,status,created_at").neq("status", "cancelled").order("id")),
+        allRows(() => db.from("purchase_items").select("purchase_id,received,returned,unit_cost_paise,tax_bps").order("id")),
+        allRows(() => db.from("purchase_payments").select("purchase_id,direction,amount_paise,created_at").order("id")),
         db.from("suppliers").select("id,name"),
       ]);
       const sname = new Map<string, string>((sup || []).map((x: Row) => [x.id, x.name]));

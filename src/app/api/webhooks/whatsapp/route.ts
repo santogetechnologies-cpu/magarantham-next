@@ -27,6 +27,7 @@ export async function POST(req: Request) {
     const raw = await req.text();
     const body = JSON.parse(raw);
     const signed = verifySignature(raw, req.headers.get('x-hub-signature-256'));
+    if (process.env.WHATSAPP_APP_SECRET && !signed) return new Response('Forbidden', { status: 403 });
 
     // Meta sends changes array in entry
     const entries = body.entry || [];

@@ -1,3 +1,4 @@
+import { allRows } from "./all-rows";
 import "server-only";
 import { cache } from "react";
 import { service, configured, Fault } from "./server";
@@ -68,12 +69,7 @@ async function fetchStoreFresh(): Promise<StorePayload> {
   const db = service();
   const [s, pRes, b, allOffers, c] = await Promise.all([
     db.from("store_settings").select("*").eq("id", true).single(),
-    db
-      .from("store_catalogue")
-      .select("*")
-      .eq("published", true)
-      .eq("archived", false)
-      .order("created_at"),
+    allRows(() => db.from("store_catalogue").select("*").eq("published", true).eq("archived", false).order("created_at").order("id")),
     db.from("banners").select("*").eq("published", true).order("sort_order"),
     getOffersWithTargets().catch(() => []),
     db

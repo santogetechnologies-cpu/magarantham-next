@@ -1,3 +1,4 @@
+import { allRows } from './all-rows';
 import 'server-only';
 import { Fault, service } from './server';
 import { getGlobalCacheState, invalidateStoreCache } from './store-cache';
@@ -252,10 +253,12 @@ export async function rows(
   select = '*',
   filters: Record<string, unknown> = {},
 ) {
-  let q = service().from(table).select(select);
-  for (const [key, value] of Object.entries(filters))
-    q = value === null ? q.is(key, null) : q.eq(key, value);
-  const { data, error } = await q.limit(1000);
+  const { data, error } = await allRows(() => {
+    let q = service().from(table).select(select);
+    for (const [key, value] of Object.entries(filters))
+      q = value === null ? q.is(key, null) : q.eq(key, value);
+    return q.order('id');
+  });
   if (error)
     throw new Fault(
       503,
