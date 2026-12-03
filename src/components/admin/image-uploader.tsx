@@ -13,7 +13,7 @@ export function ImageUploader({
   label = "Upload Product Image",
   maxWidth = 1200,
   maxHeight = 1200,
-  maxSizeKB = 50,
+  maxSizeKB = 15,
 }: {
   kind?: "product" | "employee" | "media";
   currentImageUrl?: string;
@@ -45,7 +45,7 @@ export function ImageUploader({
     setResult(null);
     setCompressing(true);
     try {
-      // Automatic iterative compression targeting 1 KB - 50 KB (unchanged)
+      // Fit the size budget (saree photos 15 KB, category covers 25 KB) at the best quality possible.
       const compressed = await compressImage(file, {
         maxSizeKB,
         minSizeKB: 1,

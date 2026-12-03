@@ -28,7 +28,7 @@ const toRow = (c: ColourStock): Row => ({
 
 async function upload(file: File): Promise<string> {
   if (!validateImageFile(file).valid) throw new Error("Choose a JPG, PNG or WebP photo.");
-  const compressed = await compressImage(file, { maxSizeKB: 60, minSizeKB: 1, maxWidth: 1200, maxHeight: 1200, preferFormat: "image/webp" });
+  const compressed = await compressImage(file, { maxSizeKB: 15, minSizeKB: 1, maxWidth: 1200, maxHeight: 1200, preferFormat: "image/webp" });
   const form = new FormData();
   form.append("kind", "product");
   form.append("file", compressed.file);

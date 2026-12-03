@@ -1061,6 +1061,7 @@ export function CatalogueHierarchyManager({
                         setCategoryModal((prev) => (prev ? { ...prev, image_path: img } : prev))
                       }
                       label="Upload Category Cover Image"
+                      maxSizeKB={25}
                     />
                   </div>
 

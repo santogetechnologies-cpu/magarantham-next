@@ -498,7 +498,7 @@ export function EmployeeProfileView({
                 kind="employee"
                 currentImageUrl={emp.photo_url}
                 onUploadComplete={(url) => setEmp({ ...emp, photo_url: url })}
-                label="Staff Profile Photo (Automatic &le; 50 KB WebP)"
+                label="Staff Profile Photo (Automatic &le; 15 KB WebP)"
               />
               <p style={{ fontSize: 12, color: "#888", marginTop: 8 }}>
                 Upload a clear passport or studio photo of the employee. Automatically compressed and optimized for Magarantham Silks ERP.

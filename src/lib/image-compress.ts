@@ -1,5 +1,5 @@
 export type CompressionOptions = {
-  maxSizeKB?: number; // default 50 KB
+  maxSizeKB?: number; // size budget; default 15 KB
   minSizeKB?: number; // default 1 KB
   maxWidth?: number; // default 1200px
   maxHeight?: number; // default 1200px
@@ -74,11 +74,10 @@ export async function compressImage(
     throw new Error(validation.error);
   }
 
-  const maxSizeKB = options.maxSizeKB ?? 50;
+  const maxSizeKB = options.maxSizeKB ?? 15;
   const targetMaxBytes = maxSizeKB * 1024;
   const maxWidth = options.maxWidth ?? 1200;
   const maxHeight = options.maxHeight ?? 1200;
-  const initialQuality = options.initialQuality ?? 0.85;
   const minQuality = options.minQuality ?? 0.35;
   const preferFormat = options.preferFormat ?? "image/webp";
 
@@ -104,51 +103,64 @@ export async function compressImage(
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
 
+  // Spend the whole size budget on quality: try the largest dimensions first and, for each, find the HIGHEST
+  // quality that fits. Only shrink the picture when quality would otherwise fall below a clean level.
+  const longest = Math.max(curWidth, curHeight);
+  const sides = [longest, 1200, 1050, 900, 800, 720, 640, 560, 480, 420, 360]
+    .filter((v, i, all) => v <= longest && all.indexOf(v) === i)
+    .sort((x, y) => y - x);
+
+  const draw = (side: number) => {
+    const k = side / longest;
+    canvas.width = Math.max(1, Math.round(curWidth * k));
+    canvas.height = Math.max(1, Math.round(curHeight * k));
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  };
+  const bestFit = async (floor: number): Promise<Blob | null> => {
+    let low = floor, high = 0.95, found: Blob | null = null;
+    const first = await canvasToBlob(canvas, preferFormat, floor);
+    if (!first || first.size > targetMaxBytes) return null;
+    found = first;
+    for (let i = 0; i < 6; i++) {
+      const mid = (low + high) / 2;
+      const blob = await canvasToBlob(canvas, preferFormat, mid);
+      if (blob && blob.size <= targetMaxBytes) {
+        found = blob;
+        low = mid;
+      } else {
+        high = mid;
+      }
+    }
+    return found;
+  };
+
   let bestBlob: Blob | null = null;
-  let bestQuality = initialQuality;
-  let scale = 1.0;
-  const steps = [initialQuality, 0.75, 0.65, 0.55, 0.45, 0.38, minQuality];
-
-  // Iterative compression loop
-  for (let s = 0; s < 3; s++) {
-    const targetW = Math.max(200, Math.round(curWidth * scale));
-    const targetH = Math.max(200, Math.round(curHeight * scale));
-    canvas.width = targetW;
-    canvas.height = targetH;
-
-    ctx.clearRect(0, 0, targetW, targetH);
-    ctx.drawImage(img, 0, 0, targetW, targetH);
-
-    for (const q of steps) {
-      const blob = await canvasToBlob(canvas, preferFormat, q);
-      if (!blob) continue;
-
-      if (!bestBlob || blob.size < bestBlob.size) {
-        bestBlob = blob;
-        bestQuality = q;
+  // A file that is already small enough and not oversized is kept exactly as it is: no quality is lost.
+  const alreadyFine =
+    file.size <= targetMaxBytes &&
+    (file.type === "image/webp" || file.type === "image/jpeg") &&
+    (img.naturalWidth || img.width) <= maxWidth &&
+    (img.naturalHeight || img.height) <= maxHeight;
+  if (alreadyFine) {
+    draw(longest);
+    bestBlob = file;
+  } else {
+    for (const floor of [options.minQuality ?? 0.6, 0.45, minQuality]) {
+      for (const side of sides) {
+        draw(side);
+        bestBlob = await bestFit(floor);
+        if (bestBlob) break;
       }
-
-      // If we met target <= 50KB, we can stop
-      if (blob.size <= targetMaxBytes) {
-        bestBlob = blob;
-        break;
-      }
+      if (bestBlob) break;
     }
-
-    if (bestBlob && bestBlob.size <= targetMaxBytes) {
-      break;
-    }
-
-    // If still over target, scale dimensions down by 20% for next iteration
-    scale *= 0.8;
   }
 
-  // Fallback to jpeg if webp was not produced or if canvas did not support webp
+  // Last resort (canvas could not meet the budget at all): smallest side, low quality.
   if (!bestBlob) {
-    canvas.width = curWidth;
-    canvas.height = curHeight;
-    ctx.drawImage(img, 0, 0, curWidth, curHeight);
-    bestBlob = (await canvasToBlob(canvas, "image/jpeg", 0.6)) || file;
+    draw(sides[sides.length - 1] || longest);
+    bestBlob = (await canvasToBlob(canvas, preferFormat, minQuality)) || file;
   }
 
   const originalSize = file.size;
@@ -157,7 +169,7 @@ export async function compressImage(
   const compressionPercentage =
     originalSize > 0 ? Math.round((diff / originalSize) * 100) : 0;
 
-  const ext = bestBlob.type === "image/webp" ? "webp" : "jpg";
+  const ext = bestBlob.type === "image/webp" ? "webp" : bestBlob.type === "image/png" ? "png" : "jpg";
   const baseName = file.name.substring(0, file.name.lastIndexOf(".")) || "image";
   const compressedFile = new File([bestBlob], `${baseName}.${ext}`, {
     type: bestBlob.type,
