@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { money, statusLabel } from "@/lib/core";
 import { api } from "../api";
+import { confirmOrderDelete } from "@/lib/order-delete";
 
 type OrderSummary = {
   totalOrders: number;
@@ -65,7 +66,8 @@ function badgeStyle(kind: string): React.CSSProperties {
   return { background: "#FFFBEB", color: "#92400E", border: "1px solid #FDE68A" };
 }
 
-export function OrdersDashboard() {
+export function OrdersDashboard({ canDelete = false }: { canDelete?: boolean }) {
+  const [deleting, setDeleting] = useState<string | null>(null);
   const router = useRouter();
   const [summary, setSummary] = useState<OrderSummary | null>(null);
   const [orders, setOrders] = useState<OrderRow[]>([]);
@@ -428,6 +430,26 @@ export function OrdersDashboard() {
                         >
                           Open Order ↗
                         </Link>
+                        {canDelete && (
+                          <button
+                            type="button"
+                            className="ms-btn ms-btn-ghost ms-btn-sm"
+                            style={{ marginLeft: 8, color: "#B42318", borderColor: "#F2A8A0" }}
+                            aria-label={`Delete order MS-${o.number}`}
+                            disabled={deleting === o.id}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (!confirmOrderDelete(o)) return;
+                              setDeleting(o.id);
+                              void api(`/api/admin/orders/${o.id}/delete`, {})
+                                .then(() => load())
+                                .catch((err) => window.alert((err as Error).message))
+                                .finally(() => setDeleting(null));
+                            }}
+                          >
+                            {deleting === o.id ? "Deleting…" : "Delete"}
+                          </button>
+                        )}
                       </td>
                     </tr>
                   );

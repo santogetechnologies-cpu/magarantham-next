@@ -444,3 +444,36 @@ test("POS bill delete: super admin only, stock returns, bill is gone but audited
   assert.equal(Number(await scalar("select count(*) from audit_log where action='pos.deleted' and entity_id=$1", [sale])), 1);
   await invariants("after bill delete");
 });
+
+test("online order delete: super admin only, held stock is released, taken stock returns unless dispatched", async () => {
+  const p = await saree({ total: 4, colours: [{ colour: "Red", quantity: 4 }] });
+  const line = [{ product_id: p, colour_id: await colourId(p, "Red"), quantity: 1 }];
+  const gone = async (o: string) => Number(await scalar("select count(*) from orders where id=$1", [o]));
+
+  const held = await order(customer, line);
+  assert.equal(Number((await stock(p)).reserved), 1);
+  await rejects(scalar("select order_delete($1,$2)", [manager, held]), "FORBIDDEN");
+  await scalar("select order_delete($1,$2)", [owner, held]);
+  assert.equal(Number((await stock(p)).reserved), 0);
+  assert.equal(await gone(held), 0);
+  await invariants("after deleting a held order");
+
+  const paid = await order(customer, line);
+  await pay(paid);
+  assert.equal(Number((await stock(p)).stock_on_hand), 3);
+  await scalar("select order_delete($1,$2)", [owner, paid]);
+  assert.equal(Number((await stock(p)).stock_on_hand), 4);
+  assert.equal(await gone(paid), 0);
+  await invariants("after deleting a paid order");
+
+  const sent = await order(customer2, line);
+  await pay(sent);
+  await status(sent, "packing");
+  await scalar("update orders set tracking_provider_id=$2, tracking_id='AB123' where id=$1", [sent, carrier]);
+  await status(sent, "shipped");
+  await scalar("select order_delete($1,$2)", [owner, sent]);
+  assert.equal(Number((await stock(p)).stock_on_hand), 3);
+  assert.equal(await gone(sent), 0);
+  assert.equal(Number(await scalar("select count(*) from audit_log where action='order.deleted' and entity_id=$1", [sent])), 1);
+  await invariants("after deleting a dispatched order");
+});

@@ -114,6 +114,23 @@ export async function POST(
     origin(req);
     const { id, action } = await params;
     uuid.parse(id);
+    if (action === "delete") {
+      const admin = await staff("superadmin");
+      await rate(req, "staff-order", admin.user.id, 60);
+      const db = service();
+      const { data: proofs } = await db.from("payment_proofs").select("storage_path").eq("order_id", id);
+      const { error } = await db.rpc("order_delete", { p_actor: admin.user.id, p_order: id });
+      if (error) {
+        console.error("[order_delete]", error.code, error.message);
+        const missing = error.code === "PGRST202" || /could not find the function|order_delete.*does not exist/i.test(error.message);
+        throw new Fault(409, "DELETE_FAILED", missing
+          ? "Order delete needs one database update. Run 202612030033_order_delete.sql in the Supabase SQL Editor, then try again."
+          : `The order could not be deleted: ${error.message}`);
+      }
+      const files = (proofs || []).map((p) => p.storage_path).filter(Boolean);
+      if (files.length) await db.storage.from("payment-proofs").remove(files);
+      return ok({ message: "Order deleted." });
+    }
     const cap =
       action === "tracking"
         ? "shipping"

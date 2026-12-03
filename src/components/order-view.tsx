@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { Profile, money, trackingUrl, statusLabel } from "@/lib/core";
 import { DEFAULT_TEMPLATES, renderTemplate, whatsappLink } from "@/lib/message-templates";
 import { api } from "./api";
+import { confirmOrderDelete } from "@/lib/order-delete";
 import { useShop } from "./shop-context";
 type Row = Record<string, any>;
 export function OrderView({
@@ -326,6 +327,24 @@ export function OrderView({
               </div>
             );
           })()}
+        </div>
+      )}
+
+      {admin && profile?.role === "superadmin" && (
+        <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 14 }}>
+          <button
+            type="button"
+            className="button outline-btn mini-btn"
+            style={{ color: "#B42318", borderColor: "#F2A8A0" }}
+            onClick={() => {
+              if (!confirmOrderDelete(o)) return;
+              void api<{ message: string }>(`${base}/delete`, {})
+                .then(() => window.location.assign("/admin/orders"))
+                .catch((e) => window.alert((e as Error).message));
+            }}
+          >
+            Delete order
+          </button>
         </div>
       )}
 

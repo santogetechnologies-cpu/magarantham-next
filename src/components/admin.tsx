@@ -1316,7 +1316,7 @@ export function Admin({
                 )}
 
               {/* ORDERS SECTION */}
-              {section === "orders" && <OrdersDashboard />}
+              {section === "orders" && <OrdersDashboard canDelete={profile.role === "superadmin"} />}
 
               {/* STAFF & ACCOUNTS SECTION */}
               {(section === "staff" ||
