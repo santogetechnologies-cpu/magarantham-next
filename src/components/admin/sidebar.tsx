@@ -208,7 +208,7 @@ export const adminNavGroups: NavGroup[] = [
       { key: "app-workflows", label: "App Workflows", href: "/admin/app-workflows", icon: "workflow", badge: "Guide" },
       { key: "settings", label: "Store Settings", href: "/admin/settings", cap: "superadmin", icon: "settings" },
       { key: "pos-settings", label: "POS Settings", href: "/admin/pos-settings", cap: "superadmin", icon: "sliders" },
-      { key: "shipping", label: "Shipping & Tracking", href: "/admin/shipping", cap: "shipping", icon: "map" },
+      { key: "shipping", label: "Delivery & Tracking", href: "/admin/shipping", cap: "shipping", icon: "map" },
       { key: "audit", label: "Activity Logs", href: "/admin/audit", cap: "superadmin", icon: "activity" },
     ],
   },

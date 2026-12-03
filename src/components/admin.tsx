@@ -14,6 +14,7 @@ import { ProductModal, ProductFormData } from "./admin/product-modal";
 import { MessageTemplatesEditor } from "./admin/message-templates";
 import { WhatsAppAutomation } from "./admin/whatsapp-automation";
 import { BulkInquiries } from "./admin/bulk-inquiries";
+import { DeliveryRates } from "./admin/delivery-rates";
 import { StockModal } from "./admin/stock-modal";
 import { DataTable, Column } from "./admin/data-table";
 import { CatalogueHierarchyManager } from "./admin/catalogue-hierarchy";
@@ -1567,6 +1568,7 @@ export function Admin({
               {section === "settings" && profile.role === "superadmin" && <WhatsAppAutomation notice={notice} />}
 
               {section === "bulk" && <BulkInquiries notice={notice} />}
+              {section === "shipping" && <DeliveryRates notice={notice} />}
 
               {/* GENERAL ADMIN FORMS (Banners, Shipping, Bulk, Coupons, Leaves, Settings) */}
               {form && section !== "products" && section !== "offers" && section !== "banners" && section !== "bulk" && (

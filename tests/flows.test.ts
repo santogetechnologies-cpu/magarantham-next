@@ -477,3 +477,33 @@ test("online order delete: super admin only, held stock is released, taken stock
   assert.equal(Number(await scalar("select count(*) from audit_log where action='order.deleted' and entity_id=$1", [sent])), 1);
   await invariants("after deleting a dispatched order");
 });
+
+test("delivery charges per state, PIN and quantity are quoted and charged on the order", async () => {
+  const p = await saree({ total: 20, colours: [{ colour: "Red", quantity: 20 }], price: 100000 });
+  const cid = await colourId(p, "Red");
+  const cart = (n: number) => [{ product_id: p, colour_id: cid, quantity: n }];
+  const quote = (state: string, pin: string, n: number) => scalar("select checkout_quote($1,$2,$3,$4,null)", [customer, JSON.stringify(cart(n)), state, pin]);
+  const base = await quote("Tamil Nadu", "629003", 1);
+  const rule = (state: string, pin: string, min: number, max: number | null, baseP: number, per: number, free = 0) =>
+    db.query("insert into delivery_rates(state,pin_prefix,min_qty,max_qty,base_paise,per_saree_paise,free_above_paise) values($1,$2,$3,$4,$5,$6,$7)", [state, pin, min, max, baseP, per, free]);
+  await rule("", "", 1, null, 0, 15000);
+  await rule("Tamil Nadu", "", 1, null, 2000, 6000);
+  await rule("Tamil Nadu", "629", 1, null, 0, 3000);
+  await rule("Tamil Nadu", "", 5, null, 0, 4000, 700000);
+
+  assert.equal(Number((await quote("tamil nadu", "600001", 2)).shipping_paise), 2000 + 12000);
+  assert.equal(Number((await quote("Tamil Nadu", "629003", 2)).shipping_paise), 6000, "PIN rule beats the state rule");
+  assert.equal(Number((await quote("Kerala", "695001", 3)).shipping_paise), 45000, "all other states");
+  assert.equal(Number((await quote("Tamil Nadu", "600001", 5)).shipping_paise), 20000, "quantity slab");
+  assert.equal(Number((await quote("Tamil Nadu", "600001", 8)).shipping_paise), 0, "free above");
+  assert.ok(base);
+
+  const q = await quote("Tamil Nadu", "629003", 2);
+  const id = await order(customer, cart(2));
+  const o = await one("select shipping_paise,total_paise from orders where id=$1", [id]);
+  assert.equal(Number(o.shipping_paise), Number(q.shipping_paise));
+  assert.equal(Number(o.total_paise), Number(q.total_paise), "the amount to pay includes delivery");
+  await db.query("delete from delivery_rates");
+  await scalar("select change_order_status($1,$2,'cancelled','')", [manager, id]);
+  await invariants("after delivery quote order");
+});

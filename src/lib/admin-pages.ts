@@ -36,7 +36,7 @@ export const adminPages: Record<string, { title: string; subtitle: string }> = {
   "staff-permissions": { title: "Permissions", subtitle: "Role and permission matrix." },
   settings: { title: "Store Settings", subtitle: "Brand, checkout, shipping and tax settings." },
   "pos-settings": { title: "POS Settings", subtitle: "Receipt, tax and counter discount limits." },
-  shipping: { title: "Shipping & Tracking", subtitle: "Courier providers and tracking links." },
+  shipping: { title: "Delivery & Tracking", subtitle: "Delivery charges per state, courier providers and tracking links." },
   audit: { title: "Activity Logs", subtitle: "Every change made in the ERP." },
   notifications: { title: "Notifications", subtitle: "Store alerts." },
 };

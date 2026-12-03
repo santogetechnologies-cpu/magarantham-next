@@ -1,0 +1,23 @@
+.dr-head { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
+.dr-warn { padding: 12px 16px; border-radius: 14px; background: #fdf1df; color: #7a4a05; border: 1px solid #f1d9ae; }
+.dr-fallback { font-size: 13.5px; color: #6e5854; }
+.dr-form { display: grid; gap: 14px; margin: 14px 0; padding: 18px; border: 1px solid #eee6df; border-radius: 18px; background: #fcfaf8; }
+.dr-form h3, .dr-test h3 { margin: 0; font: 600 17px Georgia, serif; color: #5e0c24; }
+.dr-quick { display: flex; flex-wrap: wrap; gap: 8px; }
+.dr-quick button { padding: 6px 12px; border-radius: 999px; border: 1px dashed #b07a2a; background: #fff; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.dr-states { display: flex; flex-wrap: wrap; gap: 6px; max-height: 168px; overflow-y: auto; }
+.dr-states button { padding: 7px 12px; border-radius: 999px; border: 1px solid #e4d8cf; background: #fff; font-size: 12.5px; cursor: pointer; }
+.dr-states button.on { background: #7a1230; border-color: #7a1230; color: #fff; font-weight: 700; }
+.dr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.dr-grid label { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; font-weight: 650; }
+.dr-grid input:not([type="checkbox"]), .dr-grid select { width: 100%; }
+.dr .dr-grid label.dr-check { flex-direction: row; align-items: center; gap: 8px; }
+.dr .dr-check input { width: 18px; min-height: 18px; }
+.dr-scroll { overflow-x: auto; margin-top: 12px; }
+.dr-table { width: 100%; font-size: 13.5px; }
+.dr-table th, .dr-table td { padding: 10px 12px; text-align: left; white-space: nowrap; }
+.dr-table tr.off { opacity: .55; }
+.dr-empty { text-align: center !important; color: #7a6e70; padding: 24px !important; white-space: normal !important; }
+.dr-actions { display: flex; gap: 12px; } .dr-del { color: #b42318; }
+.dr-test { margin-top: 18px; padding-top: 14px; border-top: 1px solid #eee6df; display: grid; gap: 10px; }
+.dr-result { margin: 0; font-size: 15px; } .dr-result strong { font: 700 22px Georgia, serif; color: #7a1230; } .dr-result small { margin-left: 8px; color: #7a6e70; }

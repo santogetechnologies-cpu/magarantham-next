@@ -10,6 +10,7 @@ import { BannerSlot } from "./banner-slot";
 import { LuxHero, LuxFilmstrip, LuxStoryPhoto } from "./luxe/luxe-home";
 import { Reveal, Heading, CollectionStack, StyleIndex, BulkFinale } from "./luxe/showcase";
 import { isTestName } from "@/lib/core";
+import { INDIA_STATES, matchState } from "@/lib/india-states";
 export type Banner = {
   id: string;
   title: string;
@@ -645,6 +646,23 @@ export function Checkout({
       }[]
     >([]),
     [selected, setSelected] = useState<Record<string, string>>({});
+  // Delivery charge and total, recalculated as the state, PIN, coupon or bag changes.
+  const [where, setWhere] = useState({ state: "", pin: "", coupon: "" });
+  const [quote, setQuote] = useState<Quote | null>(null);
+  const [quoteNote, setQuoteNote] = useState("");
+  const quoteLines = JSON.stringify(checkoutLines(cart, new Set(products.map((p) => p.id))));
+  useEffect(() => {
+    setQuote(null);
+    setQuoteNote("");
+    if (!profile || !where.state || quoteLines === "[]") return;
+    let live = true;
+    const t = setTimeout(() => {
+      api<Quote>("/api/checkout/quote", { cart: JSON.parse(quoteLines), state: where.state, pin: where.pin, coupon: where.coupon })
+        .then((r) => live && setQuote(r))
+        .catch((e) => live && setQuoteNote((e as Error).message));
+    }, 450);
+    return () => { live = false; clearTimeout(t); };
+  }, [where, quoteLines, profile]);
   useEffect(() => {
     api<{
       rows: typeof addresses;
@@ -730,7 +748,14 @@ export function Checkout({
           Add sarees first ↗
         </Link>
       ) : (
-        <form onSubmit={submit} className="form-panel">
+        <form
+          onSubmit={submit}
+          className="form-panel"
+          onChange={(e) => {
+            const t = e.target as unknown as HTMLInputElement;
+            if (t.name === "state" || t.name === "pin" || t.name === "coupon") setWhere((w) => ({ ...w, [t.name]: t.value.trim() }));
+          }}
+        >
           {profile ? (
             <div
               style={{
@@ -773,12 +798,11 @@ export function Checkout({
             <label>
               Use a saved address
               <select
-                onChange={(e) =>
-                  setSelected(
-                    addresses.find((a) => a.id === e.target.value)?.address ||
-                      {},
-                  )
-                }
+                onChange={(e) => {
+                  const address = addresses.find((a) => a.id === e.target.value)?.address || {};
+                  setSelected(address);
+                  setWhere((w) => ({ ...w, state: matchState(address.state || ""), pin: address.pin || "" }));
+                }}
               >
                 <option value="">Enter a new address</option>
                 {addresses.map((a) => (
@@ -798,6 +822,19 @@ export function Checkout({
                   : key === "phone"
                     ? profile?.phone || ""
                     : "");
+              if (key === "state") {
+                return (
+                  <label key={key}>
+                    {label}
+                    <select key={`${key}-${defaultVal}`} name={key} defaultValue={matchState(defaultVal)} required>
+                      <option value="">Choose your state</option>
+                      {INDIA_STATES.map((name) => (
+                        <option key={name} value={name}>{name}</option>
+                      ))}
+                    </select>
+                  </label>
+                );
+              }
               return (
                 <label key={key}>
                   {label}
@@ -874,9 +911,27 @@ export function Checkout({
               );
             })}
           </div>
+          <div aria-live="polite" style={{ border: "1px solid #EAD5C0", borderRadius: 12, padding: "14px 16px", background: "#FFFDF9", display: "grid", gap: 6 }}>
+            {quote ? (
+              <>
+                <Total label={`Sarees (${quote.quantity})`} value={money(quote.subtotal_paise)} />
+                {quote.discount_paise > 0 && <Total label="Offer discount" value={`− ${money(quote.discount_paise)}`} />}
+                <Total label={`Delivery to ${where.state}${quote.courier ? ` · ${quote.courier}` : ""}`} value={quote.shipping_paise ? money(quote.shipping_paise) : "Free"} />
+                {quote.tax_paise > 0 && <Total label="Tax" value={money(quote.tax_paise)} />}
+                <Total strong label="Total to pay" value={money(quote.total_paise)} />
+                {quote.shipping_paise > 0 && quote.free_above_paise > 0 && (
+                  <small className="subtle">Free delivery for orders above {money(quote.free_above_paise)}.</small>
+                )}
+                {!quote.coupon_ok && <small style={{ color: "#B42318" }}>That coupon does not apply to this order.</small>}
+              </>
+            ) : (
+              <span className="subtle">
+                {quoteNote || (!profile ? "Sign in to see the delivery charge." : !where.state ? "Choose your state to see the delivery charge and total." : "Working out delivery…")}
+              </span>
+            )}
+          </div>
           <p className="subtle">
-            The next screen shows the final total, including offers, delivery
-            and tax. Saving an order does not take payment.
+            Saving an order does not take payment. The next screen shows the same total to pay.
           </p>
           {checkoutError && (
             <div
@@ -902,6 +957,17 @@ export function Checkout({
     </section>
   );
 }
+type Quote = { quantity: number; subtotal_paise: number; discount_paise: number; shipping_paise: number; tax_paise: number; total_paise: number; courier: string; free_above_paise: number; coupon_ok: boolean };
+
+function Total({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <div style={{ display: "flex", justifyContent: "space-between", gap: 12, fontSize: strong ? 18 : 14, fontWeight: strong ? 800 : 500, borderTop: strong ? "1px solid #EAD5C0" : "none", paddingTop: strong ? 8 : 0 }}>
+      <span>{label}</span>
+      <b>{value}</b>
+    </div>
+  );
+}
+
 type BulkPick = { id: string; colour: string; quantity: number };
 
 export function Bulk({ settings: s, products = [] }: { settings: Settings; products?: Product[] }) {
