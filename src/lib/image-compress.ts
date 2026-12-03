@@ -1,5 +1,5 @@
 export type CompressionOptions = {
-  maxSizeKB?: number; // size budget; default 15 KB
+  maxSizeKB?: number; // size budget; default 100 KB
   minSizeKB?: number; // default 1 KB
   maxWidth?: number; // default 1200px
   maxHeight?: number; // default 1200px
@@ -74,11 +74,11 @@ export async function compressImage(
     throw new Error(validation.error);
   }
 
-  const maxSizeKB = options.maxSizeKB ?? 15;
+  const maxSizeKB = options.maxSizeKB ?? 100;
   const targetMaxBytes = maxSizeKB * 1024;
   const maxWidth = options.maxWidth ?? 1200;
   const maxHeight = options.maxHeight ?? 1200;
-  const minQuality = options.minQuality ?? 0.35;
+  const minQuality = options.minQuality ?? 0.72;
   const preferFormat = options.preferFormat ?? "image/webp";
 
   // Load image
@@ -106,7 +106,8 @@ export async function compressImage(
   // Spend the whole size budget on quality: try the largest dimensions first and, for each, find the HIGHEST
   // quality that fits. Only shrink the picture when quality would otherwise fall below a clean level.
   const longest = Math.max(curWidth, curHeight);
-  const sides = [longest, 1200, 1050, 900, 800, 720, 640, 560, 480, 420, 360]
+  // Never go below 1000px on the long side: sharpness matters more than hitting the budget exactly.
+  const sides = [longest, 1200, 1100, 1000]
     .filter((v, i, all) => v <= longest && all.indexOf(v) === i)
     .sort((x, y) => y - x);
 
@@ -147,7 +148,7 @@ export async function compressImage(
     draw(longest);
     bestBlob = file;
   } else {
-    for (const floor of [options.minQuality ?? 0.6, 0.45, minQuality]) {
+    for (const floor of [options.minQuality ?? 0.8, 0.72]) {
       for (const side of sides) {
         draw(side);
         bestBlob = await bestFit(floor);
@@ -157,7 +158,7 @@ export async function compressImage(
     }
   }
 
-  // Last resort (canvas could not meet the budget at all): smallest side, low quality.
+  // Over budget even so (very detailed photo): keep it sharp and let the file be a little larger.
   if (!bestBlob) {
     draw(sides[sides.length - 1] || longest);
     bestBlob = (await canvasToBlob(canvas, preferFormat, minQuality)) || file;
