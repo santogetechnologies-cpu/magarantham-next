@@ -55,3 +55,8 @@
 .bq-save { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12.5px; color: var(--bm); font-weight: 400 !important; flex-direction: row !important; }
 @keyframes bqIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 @media (max-width: 760px) { .bq-head { grid-template-columns: auto minmax(0, 1fr) auto auto; padding-right: 12px; } .bq-qty, .bq-date { display: none; } .bq-tools input { min-width: 0; width: 100%; } }
+
+.bq-items { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 22px 14px; }
+.bq-items b { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--bm); }
+.bq-items span { padding: 6px 12px; border-radius: 10px; background: #fbf1f3; border: 1px solid #f0d6dc; color: var(--bw); font-size: 13px; font-weight: 600; }
+.bq-items small { color: var(--bm); font-size: 12.5px; }

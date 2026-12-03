@@ -29,6 +29,8 @@ const GROUPS: { key: string; label: string; match: (i: Inquiry) => boolean }[] =
   { key: "all", label: "All", match: () => true },
 ];
 const date = (d?: string | null) => (d ? new Date(d.length === 10 ? `${d}T00:00:00` : d).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "—");
+/** The "• name (code), colour × qty" lines the bulk form puts in the message. */
+const sareesAsked = (message: string) => message.split("\n").filter((l) => l.startsWith("• ")).map((l) => l.slice(2).trim());
 const waNumber = (p: string) => { const d = p.replace(/\D/g, "").replace(/^0+/, ""); return d.length === 10 ? `91${d}` : d; };
 
 export function BulkInquiries({ notice }: { notice: (m: string) => void }) {
@@ -131,6 +133,17 @@ function Card({ r, open, onToggle, tracking, notice, reload }: { r: Inquiry; ope
         <span className={`bq-pill p-${r.status}`}>{LABEL[r.status] || r.status}</span>
         <span className="bq-chev" aria-hidden="true">›</span>
       </button>
+
+      <div className="bq-items">
+        {sareesAsked(r.message).length ? (
+          <>
+            <b>Sarees asked for</b>
+            {sareesAsked(r.message).map((line, i) => <span key={i}>{line}</span>)}
+          </>
+        ) : (
+          <small>No saree was chosen in this inquiry. Call or WhatsApp the customer to ask which one.</small>
+        )}
+      </div>
 
       {tracking && !cancelled && (
         <ol className="bq-steps" aria-label="Progress">
