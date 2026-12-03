@@ -1750,6 +1750,7 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
       void load();
     } catch (e) {
       notice((e as Error).message);
+      window.alert((e as Error).message);
     } finally {
       setDeletingBill(null);
     }
