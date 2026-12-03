@@ -10,6 +10,7 @@ import { UNDEF, ColourOption, colourOptions, scanDecision } from '@/lib/pos-colo
 import { DEFAULT_TEMPLATES, renderTemplate, whatsappLink } from '@/lib/message-templates';
 import { createSupabaseBrowserClient } from '@/lib/supabase-browser';
 import { CameraScannerModal, CameraScanResult } from './camera-scanner';
+import { createWedge } from '@/lib/scanner-wedge';
 
 type CartLine = {
   product_id: string;
@@ -355,9 +356,21 @@ export function POS({ profile }: { profile: Profile }) {
   }, []);
 
   // Global keyboard-wedge barcode scanner capture when focus is not in another form field
+  // Kept in a ref so a re-render in the middle of a scan does not lose the characters read so far.
+  const onWedgeScan = useRef<(code: string) => void>(() => {});
+  const wedge = useRef<ReturnType<typeof createWedge> | null>(null);
+  if (!wedge.current) wedge.current = createWedge((code) => onWedgeScan.current(code));
+  useEffect(() => () => wedge.current?.reset(), []);
+
   useEffect(() => {
-    let buffer = '';
-    let lastKeyTime = 0;
+    onWedgeScan.current = (code) => {
+      // If the code landed in the scan box, read the whole box and clear it.
+      const box = scannerRef.current;
+      const value = box && document.activeElement === box && box.value.trim() ? box.value : code;
+      setManualDropdownOpen(false);
+      setBarcodeInput('');
+      void scan(value);
+    };
 
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') {
@@ -416,20 +429,12 @@ export function POS({ profile }: { profile: Profile }) {
 
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      const inScanBox = target === scannerRef.current;
+      if (!inScanBox && (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT')) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
 
-      const now = Date.now();
-      if (now - lastKeyTime > 120) buffer = '';
-      lastKeyTime = now;
-
-      if (e.key === 'Enter' && buffer.length >= 3) {
-        const scannedCode = buffer;
-        buffer = '';
-        void scan(scannedCode);
-      } else if (e.key.length === 1) {
-        buffer += e.key;
-      }
+      // USB scanner: works with an Enter, Tab or no suffix.
+      if (wedge.current?.key(e.key, e.code, e.timeStamp, inScanBox)) e.preventDefault();
     }
 
     window.addEventListener('keydown', onKeyDown);
