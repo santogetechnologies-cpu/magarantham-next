@@ -97,7 +97,7 @@ export function ERP({
           ) : module === 'categories' ? (
             <CategoriesManager refs={refs} onChanged={() => void refreshRefs()} />
           ) : module === 'purchases' ? (
-            <Purchases refs={refs} />
+            <Purchases refs={refs} isAdmin={profile.role === 'superadmin'} />
           ) : module === 'labels' ? (
             <Labels refs={refs} />
           ) : module === 'expenses' ? (

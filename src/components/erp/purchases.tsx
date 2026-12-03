@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { money } from '@/lib/core';
 import { api } from '../api';
 import { References, Row, useERP, downloadCSV } from './shared';
+import { PurchaseEdit } from './amend';
 
 type Line = { product_id: string; colour?: string; customColour?: boolean; quantity: number; unit_cost_paise: number; tax_bps: number };
 
@@ -81,7 +82,8 @@ function ProductPicker({ products, value, exclude, onChange }: { products: Row[]
   );
 }
 
-export function Purchases({ refs }: { refs: References }) {
+export function Purchases({ refs, isAdmin = false }: { refs: References; isAdmin?: boolean }) {
+  const [amending, setAmending] = useState<Row | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
   const [next, setNext] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
@@ -416,6 +418,16 @@ export function Purchases({ refs }: { refs: References }) {
         </form>
       )}
 
+      {amending && (
+        <PurchaseEdit
+          purchase={amending}
+          refs={refs}
+          productName={(id) => product(id)?.name || 'Saree'}
+          onClose={() => setAmending(null)}
+          onSaved={() => { setAmending(null); void load(); }}
+        />
+      )}
+
       {current && (
         <section className="ms-card pu-detail">
           <div className="ms-card-head">
@@ -434,6 +446,22 @@ export function Purchases({ refs }: { refs: References }) {
                   <button className="ms-btn ms-btn-primary ms-btn-sm" disabled={busy} onClick={() => send('purchase_status', { id: current.id, status: 'ordered' }, () => load())}>Confirm order</button>
                   <button className="ms-btn ms-btn-ghost ms-btn-sm" onClick={() => edit(current)}>Edit</button>
                 </>
+              )}
+              {isAdmin && current.status !== 'draft' && (
+                <button className="ms-btn ms-btn-ghost ms-btn-sm" onClick={() => setAmending(current)}>Edit details</button>
+              )}
+              {isAdmin && ['ordered', 'cancelled'].includes(current.status) && current.purchase_items.every((i: Row) => i.received === 0) && (
+                <button
+                  className="ms-btn ms-btn-ghost ms-btn-sm"
+                  disabled={busy}
+                  onClick={() => {
+                    void api<{ message: string }>('/api/admin/amend', { action: 'purchase_reopen', id: current.id })
+                      .then(() => load())
+                      .catch((e) => window.alert((e as Error).message));
+                  }}
+                >
+                  Reopen to edit sarees
+                </button>
               )}
               <button className="ms-btn ms-btn-ghost ms-btn-sm" onClick={() => edit(current, true)}>Duplicate</button>
               <button className="ms-btn ms-btn-ghost ms-btn-sm" onClick={() => printPO(current)}>Print PO</button>

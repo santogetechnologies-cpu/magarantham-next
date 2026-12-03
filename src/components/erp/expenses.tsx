@@ -6,6 +6,7 @@ import { money, Profile } from '@/lib/core';
 import { indiaDate } from '@/lib/barcode';
 import { api } from '../api';
 import { References, Row, useERP, downloadCSV } from './shared';
+import { ExpenseEdit } from './amend';
 
 export function Expenses({
   refs,
@@ -23,6 +24,7 @@ export function Expenses({
   const [selectedStatus, setSelectedStatus] = useState<'all' | 'pending' | 'posted' | 'rejected' | 'void'>('all');
   const [rejecting, setRejecting] = useState<Row | null>(null);
   const isOwner = profile?.role === 'superadmin';
+  const [amending, setAmending] = useState<Row | null>(null);
   const [showLogForm, setShowLogForm] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [statusModalRow, setStatusModalRow] = useState<Row | null>(null);
@@ -200,6 +202,9 @@ export function Expenses({
 
   return (
     <div className="erp-module sp-premium-root">
+      {amending && isOwner && (
+        <ExpenseEdit expense={amending} refs={refs} onClose={() => setAmending(null)} onSaved={() => { setAmending(null); void load(); }} />
+      )}
       {/* Top Header & Actions */}
       <div className="sp-premium-header" style={{ marginBottom: 20 }}>
         <div>
@@ -1071,6 +1076,17 @@ export function Expenses({
                               title="Accept expense"
                             >
                               ✓ Accept
+                            </button>
+                          )}
+
+                          {r.source !== 'payroll' && r.status !== 'void' && (
+                            <button
+                              type="button"
+                              className="button outline-btn mini-btn"
+                              onClick={() => setAmending(r)}
+                              aria-label={`Edit expense ${r.description}`}
+                            >
+                              Edit
                             </button>
                           )}
 
