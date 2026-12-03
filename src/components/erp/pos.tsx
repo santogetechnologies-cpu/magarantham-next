@@ -1830,7 +1830,7 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
             </button>
           )}
         </div>
-        <div className="pos-bills-table-wrap" style={{ width: '100%', overflowX: 'visible' }}>
+        <div className="pos-bills-table-wrap" style={{ width: '100%', overflowX: 'auto' }}>
           <table className="luxury-table pos-bills-table" style={{ width: '100%', tableLayout: 'auto' }}>
             <thead>
               <tr>
@@ -1840,7 +1840,7 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                 <th style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>Total</th>
                 <th style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>Paid</th>
                 <th style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>Change Returned</th>
-                <th style={{ whiteSpace: 'nowrap', textAlign: 'center' }}>Action</th>
+                <th className="pos-actions-col">Action</th>
               </tr>
             </thead>
             <tbody>
@@ -2003,13 +2003,13 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                           <span style={{ color: 'var(--erp-text-muted)' }}>0 Rs</span>
                         )}
                       </td>
-                      <td style={{ whiteSpace: 'nowrap', textAlign: 'center' }}>
-                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}>
+                      <td className="pos-actions-col">
+                        <div className="pos-bill-actions">
                           {profile.role === 'superadmin' && (
                             <button
                               type="button"
                               className="button outline-btn mini-btn"
-                              style={{ color: '#B42318', borderColor: '#F2C4BF', order: 9 }}
+                              style={{ color: '#B42318', borderColor: '#F2C4BF' }}
                               disabled={deletingBill === b.id}
                               onClick={() => void deleteBill(b)}
                               aria-label={`Delete bill ${b.invoice_no}`}
