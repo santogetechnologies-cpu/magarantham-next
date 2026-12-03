@@ -1,7 +1,7 @@
 'use client';
 import React, { useEffect, useState } from 'react';
 import { code128Barcode } from '@/lib/barcode';
-import { money } from '@/lib/core';
+import { money, unitPrice } from '@/lib/core';
 import { api } from '../api';
 import { References, Row, useERP } from './shared';
 
@@ -9,6 +9,7 @@ type PrintableLabel = {
   key: string;
   unitId?: string;
   barcode: string;
+  productId?: string;
   name: string;
   sku: string;
   pricePaise: number;
@@ -55,6 +56,7 @@ export function Labels({ refs }: { refs: References }) {
           barcode: String(u.barcode),
           name: String(u.products?.name || 'Saree'),
           sku: String(u.products?.sku || ''),
+          productId: String(u.product_id || ''),
           pricePaise: Number(u.products?.price_paise || 0),
           isMsu: true,
           printedAt: u.printed_at || null,
@@ -70,6 +72,7 @@ export function Labels({ refs }: { refs: References }) {
               barcode: code,
               name: String(chosen.name || 'Saree'),
               sku: String(chosen.sku || ''),
+              productId: String(chosen.id),
               pricePaise: Number(chosen.price_paise || 0),
               isMsu: false,
             }));
@@ -90,6 +93,7 @@ export function Labels({ refs }: { refs: References }) {
             barcode: code,
             name: String(chosen.name || 'Saree'),
             sku: String(chosen.sku || ''),
+            productId: String(chosen.id),
             pricePaise: Number(chosen.price_paise || 0),
             isMsu: false,
           }));
@@ -248,7 +252,7 @@ export function Labels({ refs }: { refs: References }) {
         </div>
 
         <p className="subtle" style={{ marginTop: 12 }}>
-          Enable Code 39 on your barcode scanner. Print at 100% scale with quiet margins. Test one label on your printer before printing a full batch.
+          Labels use Code 128, which most scanners read by default. Print at 100% scale with quiet margins. Test one label on your printer before printing a full batch.
         </p>
       </form>
 
@@ -333,9 +337,21 @@ export function Labels({ refs }: { refs: References }) {
                 style={{ width: `${width}mm`, height: `${height}mm` }}
               >
                 <b>{r.name}</b>
-                <small>
-                  {r.sku} · {money(r.pricePaise)}
-                </small>
+                <small>{r.sku}</small>
+                {(() => {
+                  // The rate POS charges today: list price less any running discount.
+                  const current = products.find((x) => x.id === r.productId);
+                  const list = Number(current?.price_paise ?? r.pricePaise);
+                  const now = current ? unitPrice(current as never) : list;
+                  return list > 0 ? (
+                    <strong className="sticker-price">
+                      {now < list && <s>{money(list)}</s>}
+                      Rate: {money(now)}
+                    </strong>
+                  ) : (
+                    <strong className="sticker-price">Rate: not set</strong>
+                  );
+                })()}
                 <svg
                   viewBox={`0 0 ${b.width} 46`}
                   role="img"

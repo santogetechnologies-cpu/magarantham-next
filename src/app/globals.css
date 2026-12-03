@@ -14352,3 +14352,28 @@ select.ap-variant-colour-select:focus-visible {
     grid-template-columns: 1fr;
   }
 }
+
+/* Saree sticker: the current rate, large enough to read at the counter */
+.stock-sticker .sticker-price {
+  display: flex;
+  align-items: baseline;
+  gap: 2mm;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.25;
+  color: #000;
+}
+
+.stock-sticker .sticker-price s {
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.stock-sticker svg {
+  height: 12mm;
+}
+
+.stock-sticker svg {
+  flex: 0 1 12mm;
+  min-height: 8mm;
+}
