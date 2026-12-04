@@ -1,0 +1,92 @@
+/* Site-wide cinematic layer (shop only; html.ms-cinema). */
+
+/* film grain: very light, slowly shifting */
+.cn-grain {
+  position: fixed; inset: -50%; z-index: 9990; pointer-events: none; opacity: .055; mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation: cnGrain 1.2s steps(6) infinite;
+}
+@keyframes cnGrain {
+  0% { transform: translate(0, 0); } 20% { transform: translate(-6%, 4%); } 40% { transform: translate(5%, -3%); }
+  60% { transform: translate(-3%, -6%); } 80% { transform: translate(6%, 5%); } 100% { transform: translate(0, 0); }
+}
+
+/* cursor halo (the normal cursor stays) */
+.cn-ring {
+  position: fixed; left: 0; top: 0; z-index: 9995; pointer-events: none; width: 0; height: 0; opacity: 0; transition: opacity .3s;
+}
+.cn-ring.on { opacity: 1; }
+.cn-ring::before {
+  content: ""; position: absolute; left: -18px; top: -18px; width: 36px; height: 36px; border-radius: 50%;
+  border: 1.5px solid rgba(176, 122, 42, .75); transition: transform .35s cubic-bezier(.2, .8, .2, 1), background .3s, border-color .3s;
+}
+.cn-ring.link::before { transform: scale(1.5); background: rgba(176, 122, 42, .12); }
+.cn-ring.view::before { transform: scale(2.4); background: rgba(78, 7, 24, .88); border-color: transparent; }
+.cn-ring span {
+  position: absolute; left: 0; top: 0; transform: translate(-50%, -50%) scale(.4); opacity: 0;
+  font: 700 10px/1 var(--sans, system-ui); letter-spacing: .2em; text-transform: uppercase; color: #F3C86F;
+  transition: transform .35s cubic-bezier(.2, .8, .2, 1), opacity .25s;
+}
+.cn-ring.view span { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+
+/* curtain between pages: a maroon panel with a gold star lifts away */
+.cn-curtain {
+  position: fixed; inset: 0; z-index: 9980; pointer-events: none; display: grid; place-items: center;
+  background: radial-gradient(700px 500px at 50% 60%, #8e0f2b, #4E0718);
+  animation: cnLift 1s .08s cubic-bezier(.76, 0, .24, 1) both;
+}
+.cn-curtain-mark { color: #F3C86F; font-size: 44px; animation: cnMark 1s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes cnLift { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(0 0 100% 0); } }
+@keyframes cnMark { from { transform: scale(.4) rotate(-90deg); opacity: 0; } 40% { opacity: 1; } to { transform: scale(1.3) rotate(90deg); opacity: 0; } }
+
+/* saree photos tilt towards the pointer, with a moving sheen */
+.ms-cinema .product-photo {
+  --tx: 0; --ty: 0;
+  transform: perspective(700px) rotateY(calc(var(--tx) * 9deg)) rotateX(calc(var(--ty) * -9deg));
+  transition: transform .5s cubic-bezier(.2, .8, .2, 1);
+  will-change: transform;
+}
+.ms-cinema .product-photo::before {
+  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: radial-gradient(240px circle at calc(50% + var(--tx) * 100%) calc(50% + var(--ty) * 100%), rgba(255, 240, 210, .28), transparent 60%);
+  opacity: 0; transition: opacity .4s;
+}
+.ms-cinema .product-card:hover .product-photo::before { opacity: 1; }
+.ms-cinema .product-card:hover .product-photo img { transform: scale(1.07); }
+
+/* buttons lean towards the pointer */
+.ms-cinema .lx-btn, .ms-cinema .sc-btn, .ms-cinema .sc-link, .ms-cinema .sc-pill, .ms-cinema .button { transition-property: transform, box-shadow, background, color, translate; transition-duration: .35s; }
+
+/* products on the shop and category pages arrive in a staggered rise */
+.ms-cinema main .product-grid:not(.fx-curtain):not(.fx-swing) .product-card[data-reveal] { transition: opacity .9s cubic-bezier(.2, .7, .2, 1), transform .9s cubic-bezier(.2, .7, .2, 1); }
+.ms-cinema main .product-grid:not(.fx-curtain):not(.fx-swing) .product-card[data-reveal]:not(.in-view) { opacity: 0; transform: translateY(46px) scale(.97); }
+.ms-cinema main .product-grid:not(.fx-curtain):not(.fx-swing) .product-card:nth-child(4n + 2) { transition-delay: .08s; }
+.ms-cinema main .product-grid:not(.fx-curtain):not(.fx-swing) .product-card:nth-child(4n + 3) { transition-delay: .16s; }
+.ms-cinema main .product-grid:not(.fx-curtain):not(.fx-swing) .product-card:nth-child(4n + 4) { transition-delay: .24s; }
+
+/* page titles slide up softly on every page */
+.ms-cinema main > section:first-child h1 { animation: cnTitle 1s .15s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes cnTitle { from { opacity: 0; transform: translateY(28px); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+
+/* footer rises in, column by column */
+.ms-cinema .footer > * { opacity: 0; transform: translateY(30px); transition: opacity .9s, transform .9s cubic-bezier(.2, .8, .2, 1); }
+.ms-cinema .footer.cn-up > * { opacity: 1; transform: none; }
+.ms-cinema .footer.cn-up > *:nth-child(2) { transition-delay: .1s; }
+.ms-cinema .footer.cn-up > *:nth-child(3) { transition-delay: .2s; }
+.ms-cinema .footer.cn-up > *:nth-child(4) { transition-delay: .3s; }
+
+/* gold selection colour */
+.ms-cinema ::selection { background: #7a1230; color: #FFEBD2; }
+
+@media (hover: none), (pointer: coarse) {
+  .cn-ring { display: none; }
+  .ms-cinema .product-photo { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cn-grain { animation: none; }
+  .cn-curtain, .cn-ring { display: none; }
+  .ms-cinema .product-photo { transform: none; }
+  .ms-cinema main .product-grid:not(.fx-curtain):not(.fx-swing) .product-card[data-reveal]:not(.in-view), .ms-cinema .footer > * { opacity: 1; transform: none; }
+  .ms-cinema main > section:first-child h1 { animation: none; }
+}
+@media print { .cn-grain, .cn-ring, .cn-curtain { display: none !important; } }

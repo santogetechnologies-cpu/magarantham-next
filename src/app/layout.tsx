@@ -12,6 +12,7 @@ import { Nav } from "@/components/nav";
 import { Footer } from "@/components/footer";
 import { ShopProvider } from "@/components/shop-context";
 import { SiteLoader } from "@/components/luxe/site-loader";
+import { CinemaLayer } from "@/components/luxe/cinema-layer";
 import { Inter, Fraunces } from "next/font/google";
 import "./globals.css";
 import "./erp-ui.css";
@@ -87,7 +88,7 @@ export default async function RootLayout({
         <a className="skip-link" href="#main">
           Skip to content
         </a>
-        <ShopProvider><PwaRegister /><CustomerPwaLoginPopup /><StoreSync/>
+        <ShopProvider><CinemaLayer /><PwaRegister /><CustomerPwaLoginPopup /><StoreSync/>
           <Nav
             settings={settings}
             categories={mainCategoryNames}
