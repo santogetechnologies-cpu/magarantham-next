@@ -55,6 +55,9 @@ export function ImageUploader({
       });
 
       setResult(compressed);
+      setCompressing(false);
+      // Upload straight away: picking a photo is enough, no second button to remember.
+      await handleUpload(compressed);
     } catch {
       setError("Unable to optimize this image. Please choose another image and try again.");
     } finally {
@@ -62,8 +65,8 @@ export function ImageUploader({
     }
   }
 
-  async function handleUpload() {
-    if (!result) return;
+  async function handleUpload(ready: CompressionResult | null = result) {
+    if (!ready) return;
     setUploading(true);
     setProgress(20);
     setError("");
@@ -71,7 +74,7 @@ export function ImageUploader({
     try {
       const formData = new FormData();
       formData.append("kind", kind);
-      formData.append("file", result.file);
+      formData.append("file", ready.file);
 
       setProgress(55);
 
@@ -90,8 +93,8 @@ export function ImageUploader({
       setProgress(100);
       setUploaded(true);
       onUploadComplete(data.url);
-    } catch {
-      setError("Upload failed. Please try again.");
+    } catch (e) {
+      setError(`Upload failed: ${(e as Error).message || "please try again"}.`);
     } finally {
       setUploading(false);
     }
@@ -204,9 +207,10 @@ export function ImageUploader({
                   <button
                     type="button"
                     className="button btn-upload-now"
-                    onClick={handleUpload}
+                    onClick={() => void handleUpload()}
+                    hidden={uploaded}
                   >
-                    Upload to Storage
+                    Retry upload
                   </button>
                   <button
                     type="button"
