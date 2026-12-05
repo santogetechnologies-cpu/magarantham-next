@@ -324,3 +324,20 @@
 .pos-bill-actions button[aria-label^="Delete"] { color: #b42318 !important; border-color: #f2a8a0 !important; background: #fff5f4 !important; }
 .luxury-admin-shell .cat-modal-card button.button.outline-btn[data-danger="all"] { background: #b42318 !important; color: #fff !important; border-color: #b42318 !important; }
 button[data-danger="all"]:disabled { opacity: .55; }
+
+/* Real brand logo: sidebar and dashboard banner */
+.luxury-admin-shell .ms-brand-link-lotus { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px; text-decoration: none; }
+.luxury-admin-shell .ms-side-logo { width: 54px; height: 54px; flex: none; border-radius: 14px; object-fit: cover; background: #fbeed8; box-shadow: 0 6px 16px -6px rgba(0, 0, 0, .55), 0 0 0 1.5px rgba(226, 196, 136, .7); }
+.luxury-admin-shell .ms-side-logo-text { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.1; }
+.luxury-admin-shell .ms-side-logo-text .ms-brand-serif { font-size: 22px; }
+.luxury-admin-shell .ms-side-logo-text small { margin-top: 3px; font-size: 10.5px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: #e2c488; }
+.luxury-admin-shell .ms-welcome-logo { flex: none; display: grid; place-items: center; }
+.luxury-admin-shell .ms-welcome-logo img { width: clamp(96px, 11vw, 150px); height: auto; aspect-ratio: 1; border-radius: 26px; object-fit: cover; background: #fbeed8; box-shadow: 0 18px 40px -18px rgba(0, 0, 0, .6), 0 0 0 3px rgba(243, 200, 111, .55); transform: rotate(-3deg); }
+.luxury-admin-shell .ms-welcome-banner { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+
+/* Icons that were white on a light tile: make every stat and title icon visible */
+.luxury-admin-shell .ms-stat-burgundy .ms-stat-icon { background: #fff7ea; color: #7a1230; }
+.luxury-admin-shell .ms-stat-burgundy .ms-stat-icon svg { stroke: #7a1230; }
+.luxury-admin-shell .ms-today-metric:nth-child(1) .ms-today-icon { background: #fbe9ee; color: #7a1230; }
+.luxury-admin-shell .ms-title-icon { color: #7a1230; }
+.luxury-admin-shell .ms-stat-icon svg, .luxury-admin-shell .ms-quick-icon svg, .luxury-admin-shell .ms-today-icon svg { opacity: 1; }

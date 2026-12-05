@@ -595,21 +595,10 @@ export function AdminSidebar({
       <aside className={`luxury-admin-sidebar ms-side ${isOpen ? "open" : ""}`}>
         <div className="ms-side-brand ms-side-brand-lotus">
           <Link href="/admin" className="ms-brand-link-lotus" onClick={onClose}>
-            <span className="ms-lotus-emblem" aria-hidden="true">
-              <svg width="42" height="28" viewBox="0 0 64 42" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M32 6C27 14 27 24 32 32C37 24 37 14 32 6Z" />
-                <path d="M32 32C22 28 17 19 19 10C25 14 29 21 32 32Z" />
-                <path d="M32 32C42 28 47 19 45 10C39 14 35 21 32 32Z" />
-                <path d="M32 33C19 33 10 26 8 17C16 19 23 24 32 33Z" />
-                <path d="M32 33C45 33 54 26 56 17C48 19 41 24 32 33Z" />
-                <path d="M18 37C24 35 40 35 46 37" strokeWidth="1.8" />
-              </svg>
-            </span>
-            <strong className="ms-brand-serif">Magarantham</strong>
-            <span className="ms-brand-sub-line">
-              <i />
-              <small>ERP Solutions</small>
-              <i />
+            <img className="ms-side-logo" src="/assets/brand-logo.png" alt="" />
+            <span className="ms-side-logo-text">
+              <strong className="ms-brand-serif">Magarantham</strong>
+              <small>Silks · ERP</small>
             </span>
           </Link>
           {onClose && (

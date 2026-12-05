@@ -245,9 +245,8 @@ export function DashboardOverview({
             Grow your business with smart ERP solutions...
           </p>
         </div>
-        <div className="ms-welcome-tagline" aria-hidden="true">
-          <span>Tradition in Every Thread...</span>
-          <i className="ms-welcome-flourish" />
+        <div className="ms-welcome-logo">
+          <img src="/assets/brand-logo.png" alt="Magarantham Silks" />
         </div>
       </section>
 
