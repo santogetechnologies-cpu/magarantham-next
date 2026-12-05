@@ -5,6 +5,8 @@ import Link from "next/link";
 import { api } from "../api";
 import { ProductModal, ProductFormData } from "./product-modal";
 import { ImageUploader } from "./image-uploader";
+import { FocalFrame } from "./focal-frame";
+import { parseFocal, focalStyle } from "@/lib/focal";
 import { ColourStock, money } from "@/lib/core";
 import { ColourStockEditor } from "./colour-stock-editor";
 
@@ -794,7 +796,7 @@ export function CatalogueHierarchyManager({
                   return (
                     <div key={sub.id} className="cat-card-item">
                       <div className="cat-card-thumb-wrap" onClick={() => setSelectedSubCategory(sub)}>
-                        <img src={cover} alt={sub.name} className="cat-card-thumb" />
+                        <img src={parseFocal(cover).src} style={focalStyle(parseFocal(cover))} alt={sub.name} className="cat-card-thumb" />
                         <div className="cat-card-overlay" />
                         <span className="cat-card-count-badge">
                           {stats.prodCount} {stats.prodCount === 1 ? "Product" : "Products"}
@@ -922,7 +924,7 @@ export function CatalogueHierarchyManager({
                   return (
                     <div key={mainCat.id} className="cat-card-item">
                       <div className="cat-card-thumb-wrap" onClick={() => setSelectedMainCategory(mainCat)}>
-                        <img src={cover} alt={mainCat.name} className="cat-card-thumb" />
+                        <img src={parseFocal(cover).src} style={focalStyle(parseFocal(cover))} alt={mainCat.name} className="cat-card-thumb" />
                         <div className="cat-card-overlay" />
                         <span className="cat-card-count-badge">
                           {stats.subCount} {stats.subCount === 1 ? "Subcategory" : "Subcategories"}
@@ -1113,13 +1115,19 @@ export function CatalogueHierarchyManager({
                     <span className="ap-label">Category Image</span>
                     <ImageUploader
                       kind="media"
-                      currentImageUrl={categoryModal.image_path}
+                      currentImageUrl={parseFocal(categoryModal.image_path).src}
                       onUploadComplete={(img: string) =>
                         setCategoryModal((prev) => (prev ? { ...prev, image_path: img } : prev))
                       }
                       label="Upload Category Cover Image"
                       maxSizeKB={45}
                     />
+                    {categoryModal.image_path && (
+                      <FocalFrame
+                        value={categoryModal.image_path}
+                        onChange={(next) => setCategoryModal((prev) => (prev ? { ...prev, image_path: next } : prev))}
+                      />
+                    )}
                   </div>
 
                   <label className="checkbox-item" style={{ marginTop: 10 }}>

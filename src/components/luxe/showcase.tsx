@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useRef, type ReactNode } from "react";
 import "./showcase.css";
+import { focalStyle, parseFocal } from "@/lib/focal";
 import "./cinema.css";
 
 const reduced = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -93,7 +94,8 @@ export function CollectionStack({ items }: { items: StackItem[] }) {
   return (
     <div className="sc-stack" ref={root}>
       {items.map((it, i) => {
-        const img = realImage(it.image);
+        const framed = parseFocal(it.image);
+        const img = realImage(framed.src);
         return (
           <Link key={it.key} href={it.href} className={`sc-card tone-${i % 4}`} style={{ ["--i" as string]: i % 5 }}>
             <div className="sc-card-copy">
@@ -103,7 +105,7 @@ export function CollectionStack({ items }: { items: StackItem[] }) {
               <span className="sc-pill">Explore collection <b>↗</b></span>
             </div>
             <div className="sc-card-art" aria-hidden="true">
-              {img ? <img src={img} alt="" loading="lazy" /> : (
+              {img ? <img src={img} alt="" loading="lazy" style={focalStyle(framed)} /> : (
                 <>
                   <span className="sc-arch a1" /><span className="sc-arch a2" /><span className="sc-arch a3" />
                   <span className="sc-letter">{it.name.slice(0, 1)}</span>

@@ -341,3 +341,35 @@ button[data-danger="all"]:disabled { opacity: .55; }
 .luxury-admin-shell .ms-today-metric:nth-child(1) .ms-today-icon { background: #fbe9ee; color: #7a1230; }
 .luxury-admin-shell .ms-title-icon { color: #7a1230; }
 .luxury-admin-shell .ms-stat-icon svg, .luxury-admin-shell .ms-quick-icon svg, .luxury-admin-shell .ms-today-icon svg { opacity: 1; }
+
+/* Category photo framing (drag + zoom) */
+.ff { display: grid; gap: 8px; margin-top: 12px; }
+.ff-hint { color: #7a6e70; font-size: 12px; }
+.ff-row { display: grid; grid-template-columns: 150px 1fr; gap: 12px; align-items: end; }
+.ff-frame { position: relative; overflow: hidden; background: #f3e6da; box-shadow: inset 0 0 0 1px #e4d3c6; }
+.ff-frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; user-select: none; pointer-events: none; }
+.ff-arch { aspect-ratio: 3 / 4; border-radius: 999px 999px 14px 14px; cursor: grab; touch-action: none; }
+.ff-arch:active { cursor: grabbing; }
+.ff-arch:focus-visible { outline: 3px solid rgba(184, 134, 47, .6); outline-offset: 2px; }
+.ff-wide { aspect-ratio: 16 / 10; border-radius: 14px; }
+.ff-cross { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, .4); pointer-events: none; }
+.ff-tools { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ff-tools label { display: flex; align-items: center; gap: 10px; font-weight: 600; flex: 1; }
+.ff-tools input[type="range"] { flex: 1; min-height: 0 !important; accent-color: #7a1230; }
+.cat-card-thumb { object-fit: cover; }
+@media (max-width: 520px) { .ff-row { grid-template-columns: 1fr 1fr; } }
+
+/* Dashboard banner: flowing silk instead of the logo */
+.luxury-admin-shell .ms-welcome-banner { position: relative; overflow: hidden; isolation: isolate; }
+.luxury-admin-shell .ms-welcome-copy { position: relative; z-index: 1; }
+.luxury-admin-shell .ms-silk { position: absolute; inset: 0 0 0 30%; width: 70%; height: 100%; z-index: 0; pointer-events: none; mix-blend-mode: screen; -webkit-mask-image: linear-gradient(90deg, transparent, #000 35%); mask-image: linear-gradient(90deg, transparent, #000 35%); }
+.luxury-admin-shell .ms-silk-r { animation: msSilk 18s linear infinite; }
+.luxury-admin-shell .ms-silk-r.r2 { animation-duration: 24s; animation-direction: reverse; }
+.luxury-admin-shell .ms-silk-r.r3 { animation-duration: 14s; }
+.luxury-admin-shell .ms-silk-r.r4 { animation-duration: 30s; animation-direction: reverse; }
+.luxury-admin-shell .ms-silk-r path { animation: msBreathe 7s ease-in-out infinite alternate; transform-origin: 50% 50%; }
+.luxury-admin-shell .ms-silk-shine { animation: msShine 6s 1s cubic-bezier(.4, 0, .2, 1) infinite; }
+@keyframes msSilk { from { transform: translateX(0); } to { transform: translateX(-800px); } }
+@keyframes msBreathe { from { transform: scaleY(.9); } to { transform: scaleY(1.12); } }
+@keyframes msShine { 0% { transform: translateX(0) skewX(-18deg); } 60%, 100% { transform: translateX(1400px) skewX(-18deg); } }
+@media (prefers-reduced-motion: reduce) { .luxury-admin-shell .ms-silk-r, .luxury-admin-shell .ms-silk-r path, .luxury-admin-shell .ms-silk-shine { animation: none; } }

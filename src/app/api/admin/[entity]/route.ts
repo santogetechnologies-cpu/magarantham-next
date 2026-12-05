@@ -59,22 +59,48 @@ export async function GET(
     const db = service();
 
     if (entity === "overview") {
+      // Start every dashboard query at once instead of one after another (much faster to load).
+      const dayKey = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+      const preToday = dayKey(new Date());
+      const preMonth = `${preToday.slice(0, 7)}-01`;
+      const pre30 = dayKey(new Date(Date.now() - 29 * 86_400_000));
+      const preTodayIso = new Date(`${preToday}T00:00:00+05:30`).toISOString();
+      const preRangeIso = new Date(`${pre30 < preMonth ? pre30 : preMonth}T00:00:00+05:30`).toISOString();
+      const preMonthIso = new Date(`${preMonth}T00:00:00+05:30`).toISOString();
+      const paid = ["paid", "late_paid"];
+      const pre = {
+        ordersCount: db.from("orders").select("*", { count: "exact", head: true }),
+        products: allRows(() =>
+          db.from("products")
+            .select("id,name,sku,category,stock_on_hand,reserved,price_paise,image_path,min_stock_level,published,created_at")
+            .eq("archived", false).order("stock_on_hand", { ascending: true }).order("id"),
+        ),
+        employees: db.from("employees").select("id,code,name,department,designation,joined_on,active").eq("active", true).order("name"),
+        attendance: db.from("attendance").select("employee_id,status,work_on").eq("work_on", preToday),
+        monthMoves: allRows(() => db.from("inventory_movements").select("delta").gte("created_at", preMonthIso).order("id")),
+        offers: db.from("offers").select("*", { count: "exact", head: true }).eq("active", true),
+        todayOrders: allRows(() =>
+          db.from("orders").select("id,customer_id,total_paise,created_at,status").gte("created_at", preTodayIso)
+            .in("payment_status", paid).not("status", "in", '("cancelled","expired","returned")').order("id"),
+        ),
+        todayPos: allRows(() => db.from("pos_sales").select("id,customer_name,customer_phone,total_paise,created_at").gte("created_at", preTodayIso).eq("status", "completed").order("id")),
+        rangeOrders: allRows(() =>
+          db.from("orders").select("total_paise,created_at,status").gte("created_at", preRangeIso)
+            .in("payment_status", paid).not("status", "in", '("cancelled","expired","returned")').order("id"),
+        ),
+        rangePos: allRows(() => db.from("pos_sales").select("total_paise,created_at").gte("created_at", preRangeIso).eq("status", "completed").order("id")),
+        recentOrders: db.from("orders").select("id,number,total_paise,status,payment_status,channel,created_at").order("created_at", { ascending: false }).limit(6),
+        recentMoves: db.from("inventory_movements").select("id,product_id,delta,reason,created_at,products(name,sku)").order("created_at", { ascending: false }).limit(6),
+      };
+      // A failed query must not leave an unhandled rejection while others are awaited.
+      for (const v of Object.values(pre)) Promise.resolve(v).catch(() => {});
       const canOrders =
         s.profile.role === "superadmin" ||
         s.profile.permissions.includes("orders");
-      const { count: orders } = canOrders
-        ? await db.from("orders").select("*", { count: "exact", head: true })
-        : { count: null };
+      const { count: orders } = canOrders ? await pre.ordersCount : { count: null };
 
       // Fetch all active (non-archived) products for inventory stats
-      const { data: allProducts } = await allRows(() =>
-        db
-          .from("products")
-          .select("id,name,sku,category,stock_on_hand,reserved,price_paise,image_path,min_stock_level,published,created_at")
-          .eq("archived", false)
-          .order("stock_on_hand", { ascending: true })
-          .order("id"),
-      );
+      const { data: allProducts } = await pre.products;
 
       const productsList = allProducts || [];
       const totalProducts = productsList.length;
@@ -128,11 +154,7 @@ export async function GET(
         return Number.isNaN(d.getTime()) ? "" : istFmt.format(d);
       };
 
-      const { data: empData } = await db
-        .from("employees")
-        .select("id,code,name,department,designation,joined_on,active")
-        .eq("active", true)
-        .order("name");
+      const { data: empData } = await pre.employees;
       const totalEmployees = empData?.length || 0;
 
       const nowDate = new Date();
@@ -145,10 +167,7 @@ export async function GET(
       const rangeStartIso = new Date(`${rangeStartStr}T00:00:00+05:30`).toISOString();
       const monthStartIso = new Date(`${monthStartStr}T00:00:00+05:30`).toISOString();
 
-      const { data: todayAttendance } = await db
-        .from("attendance")
-        .select("employee_id,status,work_on")
-        .eq("work_on", todayStr);
+      const { data: todayAttendance } = await pre.attendance;
 
       const attStatusByEmp = new Map<string, string>(
         (todayAttendance || []).map((a) => [String(a.employee_id), String(a.status)]),
@@ -192,10 +211,7 @@ export async function GET(
             ? 100
             : 0;
 
-      const { data: monthMovements } = await db
-        .from("inventory_movements")
-        .select("delta")
-        .gte("created_at", monthStartIso);
+      const { data: monthMovements } = await pre.monthMoves;
       const netMonthDelta = (monthMovements || []).reduce(
         (sum, m) => sum + Number(m.delta || 0),
         0,
@@ -217,22 +233,14 @@ export async function GET(
           : 0;
 
       // Active offers
-      const { count: activeOffersCount } = await db
-        .from("offers")
-        .select("*", { count: "exact", head: true })
-        .eq("active", true);
+      const { count: activeOffersCount } = await pre.offers;
       const activeOffers = activeOffersCount || 0;
 
       // Sales: today & 30-day window (covers current month & 7/14/30d trend)
       // Sales = money received: paid online orders and completed (not returned) bills.
-      const { data: todayOrders } = await allRows(() =>
-        db.from("orders").select("id,customer_id,total_paise,created_at,status").gte("created_at", todayStartIso)
-          .in("payment_status", ["paid", "late_paid"]).not("status", "in", '("cancelled","expired","returned")').order("id"),
-      );
+      const { data: todayOrders } = await pre.todayOrders;
 
-      const { data: todayPos } = await allRows(() =>
-        db.from("pos_sales").select("id,customer_name,customer_phone,total_paise,created_at").gte("created_at", todayStartIso).eq("status", "completed").order("id"),
-      );
+      const { data: todayPos } = await pre.todayPos;
 
       const todaySales =
         (todayOrders?.reduce((s, o) => s + (o.total_paise || 0), 0) || 0) +
@@ -265,14 +273,9 @@ export async function GET(
         avgBillTime = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
       }
 
-      const { data: rangeOrders } = await allRows(() =>
-        db.from("orders").select("total_paise,created_at,status").gte("created_at", rangeStartIso)
-          .in("payment_status", ["paid", "late_paid"]).not("status", "in", '("cancelled","expired","returned")').order("id"),
-      );
+      const { data: rangeOrders } = await pre.rangeOrders;
 
-      const { data: rangePos } = await allRows(() =>
-        db.from("pos_sales").select("total_paise,created_at").gte("created_at", rangeStartIso).eq("status", "completed").order("id"),
-      );
+      const { data: rangePos } = await pre.rangePos;
 
       const monthlySales =
         (rangeOrders || [])
@@ -283,18 +286,10 @@ export async function GET(
           .reduce((s, p) => s + (p.total_paise || 0), 0);
 
       // Recent Orders
-      const { data: recentOrders } = await db
-        .from("orders")
-        .select("id,number,total_paise,status,payment_status,channel,created_at")
-        .order("created_at", { ascending: false })
-        .limit(6);
+      const { data: recentOrders } = await pre.recentOrders;
 
       // Recent Stock Movements
-      const { data: recentMovements } = await db
-        .from("inventory_movements")
-        .select("id,product_id,delta,reason,created_at,products(name,sku)")
-        .order("created_at", { ascending: false })
-        .limit(6);
+      const { data: recentMovements } = await pre.recentMoves;
 
       // Daily Sales (last 30 days trend in IST; frontend slices 7 / 14 / 30 days)
       const dailySalesMap = new Map<

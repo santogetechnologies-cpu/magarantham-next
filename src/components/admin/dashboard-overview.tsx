@@ -245,9 +245,31 @@ export function DashboardOverview({
             Grow your business with smart ERP solutions...
           </p>
         </div>
-        <div className="ms-welcome-logo">
-          <img src="/assets/brand-logo.png" alt="Magarantham Silks" />
-        </div>
+        {/* Flowing silk: layered ribbons drift slowly with a travelling gold sheen */}
+        <svg className="ms-silk" viewBox="0 0 800 300" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="silkA" x1="0" x2="1" y1="0" y2="1">
+              <stop offset="0" stopColor="#f3c86f" stopOpacity=".0" />
+              <stop offset=".45" stopColor="#f3c86f" stopOpacity=".55" />
+              <stop offset="1" stopColor="#b8862f" stopOpacity=".05" />
+            </linearGradient>
+            <linearGradient id="silkB" x1="0" x2="1">
+              <stop offset="0" stopColor="#ffd9e2" stopOpacity="0" />
+              <stop offset=".5" stopColor="#ffd9e2" stopOpacity=".28" />
+              <stop offset="1" stopColor="#ffd9e2" stopOpacity="0" />
+            </linearGradient>
+            <linearGradient id="silkShine" x1="0" x2="1">
+              <stop offset="0" stopColor="#fff" stopOpacity="0" />
+              <stop offset=".5" stopColor="#fff6dd" stopOpacity=".55" />
+              <stop offset="1" stopColor="#fff" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <g className="ms-silk-r r1"><path d="M0 210 C 160 120, 320 300, 480 190 S 760 90, 960 170 S 1280 260, 1600 150 L 1600 300 L 0 300 Z" fill="url(#silkA)" /></g>
+          <g className="ms-silk-r r2"><path d="M0 150 C 200 250, 360 60, 560 150 S 900 240, 1100 120 S 1400 60, 1600 160" fill="none" stroke="url(#silkB)" strokeWidth="38" strokeLinecap="round" /></g>
+          <g className="ms-silk-r r3"><path d="M0 240 C 180 170, 380 280, 560 220 S 920 140, 1120 230 S 1420 280, 1600 210" fill="none" stroke="#f3c86f" strokeOpacity=".5" strokeWidth="1.6" /></g>
+          <g className="ms-silk-r r4"><path d="M0 120 C 220 60, 420 200, 640 110 S 1000 40, 1200 120 S 1480 190, 1600 100" fill="none" stroke="#f3c86f" strokeOpacity=".35" strokeWidth="1.2" /></g>
+          <rect className="ms-silk-shine" x="-300" y="0" width="260" height="300" fill="url(#silkShine)" />
+        </svg>
       </section>
 
       {/* 2. Four Summary Statistics Cards */}

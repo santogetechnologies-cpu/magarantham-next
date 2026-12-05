@@ -29,7 +29,7 @@
 .sc-pill b { display: grid; place-items: center; width: 30px; height: 30px; margin: -9px 0; border-radius: 50%; background: var(--w); color: #FFEBD2; transition: transform .4s cubic-bezier(.2, .8, .2, 1); }
 .sc-card:hover .sc-pill b { transform: rotate(45deg) scale(1.12); }
 .sc-card-art { position: relative; overflow: hidden; margin: 22px; border-radius: 999px 999px 20px 20px; background: radial-gradient(circle at 50% 30%, rgba(255, 226, 170, .3), rgba(0, 0, 0, .18) 75%); }
-.sc-card-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scale(calc(1.25 - var(--in) * .22)); transition: filter .5s; }
+.sc-card-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scale(calc((1.25 - var(--in) * .22) * var(--z, 1))); transition: filter .5s; }
 .sc-card:hover .sc-card-art img { filter: saturate(1.15) brightness(1.04); }
 .sc-arch { position: absolute; left: 50%; bottom: -4%; border: 1.5px solid currentColor; border-bottom: 0; border-radius: 999px 999px 0 0; opacity: .4; transform: translateX(-50%) scaleY(var(--in)); transform-origin: 50% 100%; }
 .sc-arch.a1 { width: 78%; height: 88%; } .sc-arch.a2 { width: 56%; height: 68%; opacity: .3; } .sc-arch.a3 { width: 34%; height: 46%; opacity: .22; }
