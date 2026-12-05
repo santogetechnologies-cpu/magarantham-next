@@ -1,4 +1,5 @@
 'use client';
+import { Icon } from "@/components/icon";
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
@@ -553,7 +554,7 @@ export function EmployeesManager({
             <span className="sp-stat-sublabel">Total staff records in database</span>
           </div>
           <div className="sp-stat-icon-wrap tone-total" title="Total Employees">
-            👥
+            <Icon name="users" />
           </div>
         </div>
 
@@ -589,7 +590,7 @@ export function EmployeesManager({
             <span className="sp-stat-sublabel">Retail, Billing, Saree Draping, etc.</span>
           </div>
           <div className="sp-stat-icon-wrap tone-depts" title="Departments">
-            🏛
+            <Icon name="bank" />
           </div>
         </div>
       </div>
@@ -627,7 +628,7 @@ export function EmployeesManager({
           {/* Toolbar with Search, Department Filter, Role Filter, Status Filter */}
           <div className="sp-toolbar" style={{ border: 'none', borderBottom: '1px solid var(--erp-border-light)', padding: '12px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
             <div className="sp-search-field" style={{ flex: '1 1 240px', maxWidth: 320 }}>
-              <span className="sp-search-icon">🔍</span>
+              <span className="sp-search-icon"><Icon name="search" /></span>
               <input
                 type="search"
                 value={search}
@@ -1051,7 +1052,7 @@ export function EmployeesManager({
               <p className="sp-panel-sub">Headcount distribution, employment breakdown, and data export</p>
             </div>
             <button type="button" className="sp-btn-gold" onClick={exportStaffCSV}>
-              <span>📥 Export Staff Directory (CSV)</span>
+              <span><Icon name="download" /> Export Staff Directory (CSV)</span>
             </button>
           </div>
 

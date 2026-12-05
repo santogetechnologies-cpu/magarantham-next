@@ -1,4 +1,5 @@
 "use client";
+import { Icon } from "@/components/icon";
 import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { money } from "@/lib/core";
@@ -289,7 +290,7 @@ export function OrderNotificationsManager({ enabled }: { enabled: boolean }) {
                   }}
                   title="Toggle notification sound"
                 >
-                  {soundEnabled ? "🔔 Sound On" : "🔕 Muted"}
+                  {soundEnabled ? "Sound On" : "Muted"}
                 </button>
                 {unreadCount > 0 && (
                   <button
@@ -395,7 +396,7 @@ export function OrderNotificationsManager({ enabled }: { enabled: boolean }) {
             }}
           >
             <strong id="new-order-popup-title" style={{ fontSize: 13, letterSpacing: "0.06em" }}>
-              🔔 NEW ORDER RECEIVED!
+              <Icon name="bell" /> NEW ORDER RECEIVED!
             </strong>
             <button
               type="button"

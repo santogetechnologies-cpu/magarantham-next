@@ -373,3 +373,7 @@ button[data-danger="all"]:disabled { opacity: .55; }
 @keyframes msBreathe { from { transform: scaleY(.9); } to { transform: scaleY(1.12); } }
 @keyframes msShine { 0% { transform: translateX(0) skewX(-18deg); } 60%, 100% { transform: translateX(1400px) skewX(-18deg); } }
 @media (prefers-reduced-motion: reduce) { .luxury-admin-shell .ms-silk-r, .luxury-admin-shell .ms-silk-r path, .luxury-admin-shell .ms-silk-shine { animation: none; } }
+
+/* Line icons that replaced emoji */
+.ms-ico { display: inline-block; flex: none; vertical-align: -0.18em; margin-inline-end: .35em; }
+button > .ms-ico:only-child, a > .ms-ico:only-child, span > .ms-ico:only-child { margin-inline-end: 0; }

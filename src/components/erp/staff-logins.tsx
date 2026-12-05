@@ -1,4 +1,5 @@
 'use client';
+import { Icon } from "@/components/icon";
 import React, { useEffect, useState } from 'react';
 import { indiaDate } from '@/lib/barcode';
 import { money } from '@/lib/core';
@@ -271,7 +272,7 @@ export function StaffLoginsManager() {
                 pointerEvents: 'none',
               }}
             >
-              🔍
+              <Icon name="search" />
             </span>
             <input
               type="text"

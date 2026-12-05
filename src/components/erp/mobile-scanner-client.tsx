@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from "@/components/icon";
 import React, { useEffect, useRef, useState } from 'react';
 import { BrowserMultiFormatReader, IScannerControls } from '@zxing/browser';
 import { BarcodeFormat, DecodeHintType } from '@zxing/library';
@@ -479,7 +480,7 @@ export function MobileScannerClient({
                     className="ms-mob-primary-btn"
                     onClick={() => void startCamera()}
                   >
-                    📷 Start Camera Scanner
+                    <Icon name="camera" /> Start Camera Scanner
                   </button>
                 ) : (
                   <div className="ms-mob-cam-btn-row">
@@ -496,7 +497,7 @@ export function MobileScannerClient({
                         className={`ms-mob-torch-btn ${torchOn ? 'on' : ''}`}
                         onClick={() => void toggleTorch()}
                       >
-                        ⚡ {torchOn ? 'Flash On' : 'Flash'}
+                        <Icon name="zap" /> {torchOn ? 'Flash On' : 'Flash'}
                       </button>
                     )}
                   </div>

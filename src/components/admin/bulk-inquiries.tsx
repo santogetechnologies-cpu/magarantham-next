@@ -1,4 +1,5 @@
 "use client";
+import { Icon } from "@/components/icon";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
 import { money } from "@/lib/core";
@@ -83,7 +84,7 @@ export function BulkInquiries({ notice }: { notice: (m: string) => void }) {
       </div>
 
       {loading ? <p className="bq-empty">Loading inquiries…</p> : list.length === 0 ? (
-        <div className="bq-empty"><strong>{tab === "open" ? "Nothing waiting 🎉" : "Nothing here"}</strong><span>{tab === "open" ? "Every inquiry has been answered." : "Try another list or clear the search."}</span></div>
+        <div className="bq-empty"><strong>{tab === "open" ? "Nothing waiting " : "Nothing here"}</strong><span>{tab === "open" ? "Every inquiry has been answered." : "Try another list or clear the search."}</span></div>
       ) : (
         <ul className="bq-list">
           {list.map((r) => <Card key={r.id} r={r} open={openId === r.id} onToggle={() => setOpenId(openId === r.id ? null : r.id)} tracking={tracking} notice={notice} reload={load} />)}
@@ -157,9 +158,9 @@ function Card({ r, open, onToggle, tracking, notice, reload }: { r: Inquiry; ope
         <div className="bq-body">
           <div className="bq-msg"><span className="bq-label">Customer's message</span><p>{r.message}</p></div>
           <div className="bq-contact">
-            <a className="bq-btn" href={`tel:${r.phone}`}>📞 Call</a>
-            <a className="bq-btn" href={`https://wa.me/${waNumber(r.phone)}?text=${encodeURIComponent(`Vanakkam ${r.name}, thank you for your bulk inquiry for ${r.quantity} sarees at Magarantham Silks.`)}`} target="_blank" rel="noopener noreferrer">💬 WhatsApp</a>
-            {r.email && <a className="bq-btn" href={`mailto:${r.email}`}>✉ Email</a>}
+            <a className="bq-btn" href={`tel:${r.phone}`}><Icon name="call" /> Call</a>
+            <a className="bq-btn" href={`https://wa.me/${waNumber(r.phone)}?text=${encodeURIComponent(`Vanakkam ${r.name}, thank you for your bulk inquiry for ${r.quantity} sarees at Magarantham Silks.`)}`} target="_blank" rel="noopener noreferrer"><Icon name="message" /> WhatsApp</a>
+            {r.email && <a className="bq-btn" href={`mailto:${r.email}`}><Icon name="mail" /> Email</a>}
           </div>
 
           <div className="bq-actions">

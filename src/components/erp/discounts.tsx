@@ -1,4 +1,5 @@
 'use client';
+import { Icon } from "@/components/icon";
 import { useEffect, useMemo, useState } from 'react';
 import { money } from '@/lib/core';
 import { parseDiscountChannels, formatDiscountName } from '@/lib/discounts';
@@ -516,7 +517,7 @@ export function DiscountsManager({ refs }: { refs: References }) {
                   >
                     <div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: 13, color: '#800020' }}>
-                        <span>🛒</span>
+                        <span><Icon name="cart" /></span>
                         <span>POS Billing Counter</span>
                       </div>
                       <small style={{ color: '#64748B', fontSize: 11, display: 'block', marginTop: 2 }}>
@@ -549,7 +550,7 @@ export function DiscountsManager({ refs }: { refs: References }) {
                   >
                     <div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: 13, color: '#800020' }}>
-                        <span>🌐</span>
+                        <span><Icon name="globe" /></span>
                         <span>Website &amp; Online Shop</span>
                       </div>
                       <small style={{ color: '#64748B', fontSize: 11, display: 'block', marginTop: 2 }}>
@@ -666,15 +667,15 @@ export function DiscountsManager({ refs }: { refs: References }) {
                       <span className={`ms-badge ms-badge-${st.key}`}>{st.label}</span>
                       {isPosOn && isOnlineOn ? (
                         <span className="ms-badge" style={{ background: '#EFF6FF', color: '#1D4ED8', border: '1px solid #BFDBFE' }}>
-                          🛒 POS + 🌐 Online
+                          <Icon name="cart" /> POS + <Icon name="globe" /> Online
                         </span>
                       ) : isPosOn ? (
                         <span className="ms-badge" style={{ background: '#FEF3C7', color: '#92400E', border: '1px solid #FDE68A' }}>
-                          🛒 POS only
+                          <Icon name="cart" /> POS only
                         </span>
                       ) : isOnlineOn ? (
                         <span className="ms-badge" style={{ background: '#F5F3FF', color: '#6D28D9', border: '1px solid #DDD6FE' }}>
-                          🌐 Website only
+                          <Icon name="globe" /> Website only
                         </span>
                       ) : (
                         <span className="ms-badge" style={{ background: '#F1F5F9', color: '#64748B', border: '1px solid #CBD5E1' }}>
@@ -717,7 +718,7 @@ export function DiscountsManager({ refs }: { refs: References }) {
                         boxShadow: isPosOn ? '0 1px 2px rgba(22, 101, 52, 0.15)' : 'none',
                       }}
                     >
-                      <span>🛒 POS</span>
+                      <span><Icon name="cart" /> POS</span>
                       <span
                         style={{
                           display: 'inline-block',
@@ -754,7 +755,7 @@ export function DiscountsManager({ refs }: { refs: References }) {
                         boxShadow: isOnlineOn ? '0 1px 2px rgba(22, 101, 52, 0.15)' : 'none',
                       }}
                     >
-                      <span>🌐 Web</span>
+                      <span><Icon name="globe" /> Web</span>
                       <span
                         style={{
                           display: 'inline-block',

@@ -1,4 +1,5 @@
 "use client";
+import { Icon } from "@/components/icon";
 import React, { useState, useMemo } from "react";
 
 export type Column<T> = {
@@ -114,7 +115,7 @@ export function DataTable<T extends Record<string, any>>({
         <div className="toolbar-left">
           {title && <h3 className="datatable-title">{title}</h3>}
           <div className="datatable-search-box">
-            <span className="search-symbol">🔍</span>
+            <span className="search-symbol"><Icon name="search" /></span>
             <input
               type="search"
               placeholder={searchPlaceholder}
@@ -136,7 +137,7 @@ export function DataTable<T extends Record<string, any>>({
             onClick={exportCSV}
             title="Download table data as CSV"
           >
-            <span>📥 Export CSV</span>
+            <span><Icon name="download" /> Export CSV</span>
           </button>
         </div>
       </div>

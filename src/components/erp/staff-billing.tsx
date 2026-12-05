@@ -1,4 +1,5 @@
 'use client';
+import { Icon } from "@/components/icon";
 import React, { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import { Profile, money } from '@/lib/core';
@@ -131,11 +132,11 @@ export function POSBillingDashboard({ profile }: { profile: Profile }) {
                   boxShadow: '0 4px 12px rgba(196, 154, 82, 0.25)',
                 }}
               >
-                <span>⚡ Open POS Billing Register</span>
+                <span><Icon name="zap" /> Open POS Billing Register</span>
                 <span aria-hidden="true">&rarr;</span>
               </Link>
               <Link href="/admin/expenses" className="button outline-btn">
-                <span>💵 Record Shop Expense</span>
+                <span><Icon name="cash" /> Record Shop Expense</span>
               </Link>
               <button
                 type="button"
@@ -242,7 +243,7 @@ export function POSBillingDashboard({ profile }: { profile: Profile }) {
               >
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-                    <span style={{ fontSize: 24 }}>⚡</span>
+                    <span style={{ fontSize: 24 }}><Icon name="zap" /></span>
                     <strong style={{ fontSize: 17, color: 'var(--erp-maroon)' }}>
                       In-Store POS Register
                     </strong>
@@ -272,7 +273,7 @@ export function POSBillingDashboard({ profile }: { profile: Profile }) {
               >
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-                    <span style={{ fontSize: 24 }}>💵</span>
+                    <span style={{ fontSize: 24 }}><Icon name="cash" /></span>
                     <strong style={{ fontSize: 17, color: 'var(--erp-maroon)' }}>
                       Counter Cash Expenses
                     </strong>
@@ -302,7 +303,7 @@ export function POSBillingDashboard({ profile }: { profile: Profile }) {
               >
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-                    <span style={{ fontSize: 24 }}>📋</span>
+                    <span style={{ fontSize: 24 }}><Icon name="clipboard" /></span>
                     <strong style={{ fontSize: 17, color: 'var(--erp-maroon)' }}>
                       Today&apos;s Roll Call Status
                     </strong>
@@ -475,7 +476,7 @@ export function POSBillingDashboard({ profile }: { profile: Profile }) {
                                 className="button outline-btn mini-btn"
                                 onClick={() => setSelectedBill(b)}
                               >
-                                🖨️ Reprint Bill
+                                <Icon name="printer" /> Reprint Bill
                               </button>
                             </td>
                           </tr>
@@ -495,7 +496,7 @@ export function POSBillingDashboard({ profile }: { profile: Profile }) {
                   textAlign: 'center',
                 }}
               >
-                <div style={{ fontSize: 36, marginBottom: 12 }}>🧾</div>
+                <div style={{ fontSize: 36, marginBottom: 12 }}><Icon name="receipt" /></div>
                 <h3
                   style={{
                     fontFamily: 'var(--serif)',
@@ -545,7 +546,7 @@ export function POSBillingDashboard({ profile }: { profile: Profile }) {
               </div>
 
               <div className="datatable-search-box" style={{ minWidth: 280 }}>
-                <span className="search-symbol">🔍</span>
+                <span className="search-symbol"><Icon name="search" /></span>
                 <input
                   type="search"
                   value={sareeSearch}
@@ -738,7 +739,7 @@ export function POSBillingDashboard({ profile }: { profile: Profile }) {
                 className="button gold-btn"
                 onClick={() => window.print()}
               >
-                🖨️ Print Receipt
+                <Icon name="printer" /> Print Receipt
               </button>
             </div>
           </div>

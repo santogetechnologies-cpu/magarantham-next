@@ -1,4 +1,5 @@
 'use client';
+import { Icon } from "@/components/icon";
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
@@ -713,7 +714,7 @@ export function Attendance({ refs }: { refs: References }) {
                 border: '1px solid #EAD5C0',
               }}
             >
-              📅 {formatDateLong(selectedDate)}
+              <Icon name="calendar" /> {formatDateLong(selectedDate)}
             </span>
           </div>
         )}
@@ -772,7 +773,7 @@ export function Attendance({ refs }: { refs: References }) {
                 <strong className="sp-stat-count">{dailySummary.totalStaff}</strong>
                 <span className="sp-stat-sublabel">Eligible active employees</span>
               </div>
-              <div className="sp-stat-icon-wrap tone-total">👥</div>
+              <div className="sp-stat-icon-wrap tone-total"><Icon name="users" /></div>
             </div>
 
             {/* 2. Present */}
@@ -855,7 +856,7 @@ export function Attendance({ refs }: { refs: References }) {
           {/* Quick Actions Bar */}
           <div className="sp-toolbar">
             <div className="sp-search-field">
-              <span className="sp-search-icon">🔍</span>
+              <span className="sp-search-icon"><Icon name="search" /></span>
               <input
                 type="search"
                 value={searchDaily}
@@ -1051,7 +1052,7 @@ export function Attendance({ refs }: { refs: References }) {
                               </span>
                             ) : saveErr ? (
                               <span style={{ fontSize: 11, color: '#B91C1C', fontWeight: 700 }}>
-                                ⚠️ Error
+                                <Icon name="alert" /> Error
                               </span>
                             ) : rec ? (
                               <span className="sp-badge-saved">Saved ✓</span>
@@ -1095,7 +1096,7 @@ export function Attendance({ refs }: { refs: References }) {
                                   className={`sp-more-item ${rec?.status === 'weekly_off' ? 'is-selected' : ''}`}
                                   onClick={() => void markStatus(emp, 'weekly_off')}
                                 >
-                                  <span>☕</span>
+                                  <span><Icon name="coffee" /></span>
                                   <span>Week Off</span>
                                 </button>
                                 <button
@@ -1132,7 +1133,7 @@ export function Attendance({ refs }: { refs: References }) {
           {/* Automatic Saving Feedback Footer */}
           <div className="sp-autosave-footer">
             <div className="sp-autosave-note">
-              <span className="sp-autosave-icon">⚡</span>
+              <span className="sp-autosave-icon"><Icon name="zap" /></span>
               <span>Attendance will be automatically saved to Magarantham Silks database.</span>
             </div>
             <button
@@ -1199,7 +1200,7 @@ export function Attendance({ refs }: { refs: References }) {
 
             <div style={{ display: 'flex', gap: 10 }}>
               <button type="button" className="sp-btn-gold" onClick={exportMonthlyCSV}>
-                <span>📥 Export CSV</span>
+                <span><Icon name="download" /> Export CSV</span>
               </button>
               <button
                 type="button"
@@ -1207,7 +1208,7 @@ export function Attendance({ refs }: { refs: References }) {
                 style={{ height: 38 }}
                 onClick={() => window.print()}
               >
-                <span>🖨️ Print / PDF</span>
+                <span><Icon name="printer" /> Print / PDF</span>
               </button>
             </div>
           </div>
@@ -1416,7 +1417,7 @@ export function Attendance({ refs }: { refs: References }) {
                 <strong className="sp-stat-count">{leaveRows.length}</strong>
                 <span className="sp-stat-sublabel">All-time applications</span>
               </div>
-              <div className="sp-stat-icon-wrap tone-total">📋</div>
+              <div className="sp-stat-icon-wrap tone-total"><Icon name="clipboard" /></div>
             </div>
             <div className="sp-stat-card">
               <div className="sp-stat-info">
@@ -1621,7 +1622,7 @@ export function Attendance({ refs }: { refs: References }) {
                 </strong>
                 <span className="sp-stat-sublabel">Employees logged overtime</span>
               </div>
-              <div className="sp-stat-icon-wrap tone-active">👥</div>
+              <div className="sp-stat-icon-wrap tone-active"><Icon name="users" /></div>
             </div>
 
             <div className="sp-stat-card">

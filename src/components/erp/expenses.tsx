@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from "@/components/icon";
 import { useEffect, useState, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { money, Profile } from '@/lib/core';
@@ -238,7 +239,7 @@ export function Expenses({
             <span className="sp-stat-subtext">{stats.postedCount} accepted transactions</span>
           </div>
           <div className="sp-stat-icon-wrap tone-total" style={{ background: '#FFF1F2', color: '#9F1239' }}>
-            <span style={{ fontSize: 20 }}>💰</span>
+            <span style={{ fontSize: 20 }}><Icon name="wallet" /></span>
           </div>
         </div>
 
@@ -251,7 +252,7 @@ export function Expenses({
             <span className="sp-stat-subtext">Direct drawer petty cash</span>
           </div>
           <div className="sp-stat-icon-wrap tone-active" style={{ background: '#F0FDF4', color: '#166534' }}>
-            <span style={{ fontSize: 20 }}>💵</span>
+            <span style={{ fontSize: 20 }}><Icon name="cash" /></span>
           </div>
         </div>
 
@@ -264,7 +265,7 @@ export function Expenses({
             <span className="sp-stat-subtext">Digital &amp; voucher payments</span>
           </div>
           <div className="sp-stat-icon-wrap tone-depts" style={{ background: '#FAF5FF', color: '#6B21A8' }}>
-            <span style={{ fontSize: 20 }}>📱</span>
+            <span style={{ fontSize: 20 }}><Icon name="phone" /></span>
           </div>
         </div>
 
@@ -277,7 +278,7 @@ export function Expenses({
             <span className="sp-stat-subtext">{stats.voidCount} voided entries</span>
           </div>
           <div className="sp-stat-icon-wrap tone-present" style={{ background: '#F0F9FF', color: '#0369A1' }}>
-            <span style={{ fontSize: 20 }}>📋</span>
+            <span style={{ fontSize: 20 }}><Icon name="clipboard" /></span>
           </div>
         </div>
       </div>
@@ -338,7 +339,7 @@ export function Expenses({
                   fontWeight: 600,
                 }}
               >
-                👤 Logged by: {profile.display_name || profile.email} ({profile.role.toUpperCase()})
+                <Icon name="user" /> Logged by: {profile.display_name || profile.email} ({profile.role.toUpperCase()})
               </span>
             )}
           </div>
@@ -416,7 +417,7 @@ export function Expenses({
           </div>
 
           <p className="subtle" style={{ margin: '12px 0 16px', fontSize: 12 }}>
-            💡 Non-cash payments (UPI, Card, Bank) require a reference of at least 6 characters. The current user account will be permanently audited as the creator of this record.
+            <Icon name="bulb" /> Non-cash payments (UPI, Card, Bank) require a reference of at least 6 characters. The current user account will be permanently audited as the creator of this record.
           </p>
 
           <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
@@ -618,7 +619,7 @@ export function Expenses({
             onClick={handleExportCSV}
             style={{ fontSize: 12, padding: '5px 10px' }}
           >
-            📥 Export CSV
+            <Icon name="download" /> Export CSV
           </button>
         </div>
       </div>
@@ -1187,7 +1188,7 @@ export function Expenses({
                     color: 'var(--erp-gold-dark, #96702E)',
                   }}
                 >
-                  🛡️ ADMIN STATUS CONTROL
+                  <Icon name="shield" /> ADMIN STATUS CONTROL
                 </span>
                 <h3
                   style={{

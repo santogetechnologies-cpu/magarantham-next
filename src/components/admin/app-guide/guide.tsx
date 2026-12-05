@@ -1,4 +1,5 @@
 "use client";
+import { Icon as UiIcon } from "@/components/icon";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CAPS, DemoId, Feature, MODULES, MockId, Module, ROLES, RoleId, Screen, WORKFLOWS } from "./data";
 import "./guide.css";
@@ -351,7 +352,7 @@ function Mock({ id, onHot, active }: { id: MockId; onHot: (n: number) => void; a
     <div className={`awg-mock m-${id}`}>
       {id === "pos" && (
         <>
-          <div className="mk-bar"><span className="mk-input">🔍 Scan barcode or search…  <kbd>F3</kbd></span><span className="mk-pill">Hold</span></div>
+          <div className="mk-bar"><span className="mk-input"><UiIcon name="search" /> Scan barcode or search…  <kbd>F3</kbd></span><span className="mk-pill">Hold</span></div>
           <div className="mk-cols">
             <div className="mk-col">
               <div className="mk-row"><b>Korvai Border Kanchipuram</b><span className="mk-chips"><i style={{ background: "#2E7D32" }} />Green 1 <i style={{ background: "#C62828" }} />Red 1 <em>Not set 1</em></span><span>₹14,400</span></div>
@@ -367,7 +368,7 @@ function Mock({ id, onHot, active }: { id: MockId; onHot: (n: number) => void; a
               <div className="mk-btn">Complete &amp; Print (F10)</div>
             </div>
           </div>
-          <div className="mk-toast">💬 Send bill on WhatsApp?</div>
+          <div className="mk-toast"><UiIcon name="message" /> Send bill on WhatsApp?</div>
         </>
       )}
       {id === "store-setup" && (
@@ -392,7 +393,7 @@ function Mock({ id, onHot, active }: { id: MockId; onHot: (n: number) => void; a
         <>
           <div className="mk-stepper"><span className="ok">Placed</span><span className="ok">Confirmed</span><span className="ok">Packed</span><span>Dispatched</span><span>Delivered</span></div>
           <div className="mk-cols">
-            <div className="mk-col"><div className="mk-row"><b>Wedding Saree</b><span>Red × 1</span><span>₹13,350</span></div><div className="mk-field">Proof: UTR 4021…</div><div className="mk-field">Confirm payment · reference</div><div className="mk-field">💬 WhatsApp · Invoice PDF</div></div>
+            <div className="mk-col"><div className="mk-row"><b>Wedding Saree</b><span>Red × 1</span><span>₹13,350</span></div><div className="mk-field">Proof: UTR 4021…</div><div className="mk-field">Confirm payment · reference</div><div className="mk-field"><UiIcon name="message" /> WhatsApp · Invoice PDF</div></div>
             <div className="mk-col side"><div className="mk-field">Courier ▾ · Tracking ID</div><div className="mk-field">Next status ▾ · note</div><div className="mk-field">Refund · bank reference</div></div>
           </div>
         </>
@@ -532,7 +533,7 @@ function DemoWebsite() {
       <label className="awg-toggle"><input type="checkbox" checked={photo} onChange={(e) => setPhoto(e.target.checked)} /><span /> Red colour has a photo</label>
       <label className="awg-toggle"><input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} /><span /> Show on website</label>
       <div className="awg-ba">
-        <div className={`awg-card-prev ${live ? "" : "ghost"}`}><div className="img">{photo ? "👘" : "No photo"}</div><b>Pure Tissue Silk Saree</b><span>₹13,050 · Red</span></div>
+        <div className={`awg-card-prev ${live ? "" : "ghost"}`}><div className="img">{photo ? "" : "No photo"}</div><b>Pure Tissue Silk Saree</b><span>₹13,050 · Red</span></div>
         <div className="awg-demo-out">{live ? "Visible on the website. POS ✓" : !photo ? "Hidden online: no colour with a photo yet. POS ✓" : "Hidden online by the toggle. POS ✓"}</div>
       </div>
     </div>

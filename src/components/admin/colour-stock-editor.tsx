@@ -1,4 +1,5 @@
 "use client";
+import { Icon } from "@/components/icon";
 import React, { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { compressImage, validateImageFile } from "@/lib/image-compress";
@@ -257,7 +258,7 @@ export function ColourStockEditor({
         </div>
       )}
 
-      {error && <div className="ap-error-banner" role="alert"><span>⚠️ {error}</span></div>}
+      {error && <div className="ap-error-banner" role="alert"><span><Icon name="alert" /> {error}</span></div>}
       <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
         <button type="button" className="button outline-btn" disabled={saving} onClick={() => void load()}>Reset</button>
         <button type="button" className="button" disabled={saving || rows.some((r) => r.uploading)} onClick={() => void save()}>

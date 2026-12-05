@@ -88,7 +88,7 @@ export function FinanceDetail({ from, to, refreshKey }: { from: string; to: stri
   const s = d?.summary;
   const change = useMemo(() => (s?.prevPeriod && s.prevPeriod.total > 0 ? ((s.gross - s.prevPeriod.total) / s.prevPeriod.total) * 100 : null), [s]);
   if (err) return <section className="ms-card"><p className="fd-empty">{err}</p></section>;
-  if (!d?.summary) return <section className="ms-card"><p className="fd-empty">Loading detailed report…</p></section>;
+  if (!d?.summary || !Array.isArray(d.daily)) return <section className="ms-card"><p className="fd-empty">Loading detailed report…</p></section>;
   const margin = s.net ? (s.grossProfit / s.net) * 100 : 0;
   const hourRows = (d.hours as number[]).map((v, h) => [`${h % 12 || 12}${h < 12 ? "am" : "pm"}`, v] as [string, number]).filter(([, v]) => v > 0);
   const dayRows = (d.weekdays as number[]).map((v, i) => [DAYS[i], v] as [string, number]);

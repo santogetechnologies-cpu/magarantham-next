@@ -1,4 +1,5 @@
 'use client';
+import { Icon } from "@/components/icon";
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
@@ -975,7 +976,7 @@ export function POS({ profile }: { profile: Profile }) {
     if (payload.product) {
       playScanBeep(true);
       add(payload.product, payload.unit || undefined, barcode);
-      notice(`📱 Mobile Scanner: Added "${payload.product.name}" to bill.`);
+      notice(`Mobile Scanner: Added "${payload.product.name}" to bill.`);
     } else {
       void scan(barcode);
     }
@@ -1068,7 +1069,7 @@ export function POS({ profile }: { profile: Profile }) {
           } else if (payload?.connected) {
             setRemoteStatus('connected');
             setRemoteDeviceLabel(String(payload.deviceLabel || 'Mobile Phone'));
-            notice(`📱 Mobile scanner connected (${payload.deviceLabel || 'Phone'})`);
+            notice(`Mobile scanner connected (${payload.deviceLabel || 'Phone'})`);
           }
         })
         .subscribe((status) => {
@@ -1108,7 +1109,7 @@ export function POS({ profile }: { profile: Profile }) {
         if (res.connected) {
           setRemoteStatus((prev) => {
             if (prev !== 'connected') {
-              notice(`📱 Mobile scanner connected (${res.deviceLabel || 'Phone'})`);
+              notice(`Mobile scanner connected (${res.deviceLabel || 'Phone'})`);
             }
             return 'connected';
           });
@@ -2041,7 +2042,7 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                               void openBill(b.id, true);
                             }}
                           >
-                            🖨 Print
+                            <Icon name="printer" /> Print
                           </button>
                         </div>
                       </td>
@@ -2147,7 +2148,7 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
             }}
             title="View recent POS bills and reprint receipts"
           >
-            <span>🧾 POS History</span>
+            <span><Icon name="receipt" /> POS History</span>
             {bills.length > 0 && (
               <span
                 style={{
@@ -2416,7 +2417,7 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                             <code>{p.sku || 'No SKU'}</code>
                             {p.matchedCode ? (
                               <span style={{ color: '#800020', fontWeight: 700 }}>
-                                🏷️ Barcode: {p.matchedCode}
+                                <Icon name="tag" /> Barcode: {p.matchedCode}
                               </span>
                             ) : p.barcode && p.barcode !== p.sku ? (
                               <span>Barcode: {p.barcode}</span>
@@ -2433,7 +2434,7 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                             </span>
                             {offer && (
                               <span className="pos-offer-chip" style={{ fontSize: '11px' }}>
-                                🎉 {offer.badge}
+                                <Icon name="sparkles" /> {offer.badge}
                               </span>
                             )}
                           </div>
@@ -2615,7 +2616,7 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
           <span className="pos-scan-toast-price">
             +{money(lastScanned.price_paise)}
           </span>
-          {lastScanned.offer && <span className="pos-scan-toast-offer">🎉 {lastScanned.offer}</span>}
+          {lastScanned.offer && <span className="pos-scan-toast-offer"><Icon name="sparkles" /> {lastScanned.offer}</span>}
         </div>
       )}
 
@@ -2674,7 +2675,7 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                 }}
                 title="View recent POS bills and reprint receipts"
               >
-                <span>🧾 POS History</span>
+                <span><Icon name="receipt" /> POS History</span>
                 <span
                   style={{
                     background: '#850F32',
@@ -2793,14 +2794,14 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                                 <div className="pos-table-piece-chips">
                                   {linePieces.map((code) => (
                                     <span key={code} className="pos-table-piece-chip" title="Scanned Piece Code">
-                                      🏷️ {code}
+                                      <Icon name="tag" /> {code}
                                     </span>
                                   ))}
                                 </div>
                               )}
                               {cardOffer && (
                                 <span className="pos-offer-chip" style={{ marginTop: 4, display: 'inline-block' }} title={cardOffer.title}>
-                                  🎉 {cardOffer.badge}
+                                  <Icon name="sparkles" /> {cardOffer.badge}
                                 </span>
                               )}
                             </div>
@@ -2881,7 +2882,7 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                             title={`Remove ${p?.name || 'saree'} from bill`}
                             aria-label={`Remove ${p?.name || 'saree'}`}
                           >
-                            <span>🗑️</span>
+                            <span><Icon name="trash" /></span>
                             <span>Delete</span>
                           </button>
                         </td>
@@ -2892,7 +2893,7 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                   <tr>
                     <td colSpan={7} className="pos-table-empty">
                       <div className="pos-bill-empty">
-                        <div className="pos-bill-empty-icon">🧾</div>
+                        <div className="pos-bill-empty-icon"><Icon name="receipt" /></div>
                         <p>No items in bill yet</p>
                       </div>
                     </td>
@@ -2967,7 +2968,7 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                 {/* 1. Customer Details (Optional) */}
                 <div className="pos-card-box">
                   <h3 className="pos-card-title">
-                    <span>👤 Customer Details (Optional)</span>
+                    <span><Icon name="user" /> Customer Details (Optional)</span>
                   </h3>
                   <div className="row-inputs-2">
                     <label className="input-group">
@@ -2999,7 +3000,7 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                 {/* 2. Discount Section */}
                 <div className="pos-card-box">
                   <div className="pos-card-title">
-                    <span>🏷️ Discount Section</span>
+                    <span><Icon name="tag" /> Discount Section</span>
                     {discountInput !== '' && (
                       <button
                         type="button"
@@ -3140,14 +3141,14 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                 {/* 3. Payment Mode (Horizontal) */}
                 <div className="pos-card-box">
                   <h3 className="pos-card-title">
-                    <span>💳 Payment Mode</span>
+                    <span><Icon name="card" /> Payment Mode</span>
                   </h3>
                   <div className="pos-paymode-grid-horizontal">
                     {(
                       [
-                        ['cash', '💵 Cash'],
-                        ['upi', '📱 UPI'],
-                        ['card', '💳 Card'],
+                        ['cash', 'Cash'],
+                        ['upi', 'UPI'],
+                        ['card', 'Card'],
                         ['split', '⇄ Other'],
                       ] as const
                     ).map(([mode, label]) => (
@@ -3264,7 +3265,7 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                 {(payMode === 'cash' || (payMode === 'split' && cashDuePaise > 0)) && (
                   <div className="pos-card-box">
                     <h3 className="pos-card-title">
-                      <span>💵 Cash Tender &amp; Change</span>
+                      <span><Icon name="cash" /> Cash Tender &amp; Change</span>
                     </h3>
                     <label className="input-group">
                       <span>Cash Received from Customer (₹)</span>
@@ -3449,7 +3450,7 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                   style={{ minWidth: 110, height: 42, padding: '0 16px', fontSize: 13.5, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
                   title="Print quotation or draft slip before completing"
                 >
-                  🖨 Print Bill
+                  <Icon name="printer" /> Print Bill
                 </button>
                 <button
                   type="button"
@@ -3539,7 +3540,7 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                 className="button"
                 onClick={() => window.print()}
               >
-                🖨 Print Receipt
+                <Icon name="printer" /> Print Receipt
               </button>
               <button
                 type="button"
@@ -3553,7 +3554,7 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                 className="button outline-btn"
                 onClick={() => setWaPrompt({ phone: String(receipt.customer_phone || ''), text: billWhatsAppText(receipt) })}
               >
-                💬 Send on WhatsApp
+                <Icon name="message" /> Send on WhatsApp
               </button>
               {profile.role !== 'billing' &&
                 (profile.role === 'superadmin' ||
@@ -3757,7 +3758,7 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
             <div className="cat-modal-header" style={{ flexShrink: 0 }}>
               <div>
                 <h2 style={{ display: 'flex', alignItems: 'center', gap: 8, margin: 0 }}>
-                  <span>🧾</span>
+                  <span><Icon name="receipt" /></span>
                   <span>POS History (Recent Bills)</span>
                 </h2>
                 <span style={{ fontSize: 12, color: '#777', marginTop: 2, display: 'block' }}>
@@ -4007,7 +4008,7 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                           </strong>
                         </div>
                         <span style={{ fontSize: 11.5, color: '#888' }}>
-                          🕒 {formatRelativeTime(b.heldAt)}
+                          <Icon name="clock" /> {formatRelativeTime(b.heldAt)}
                         </span>
                       </div>
 
@@ -4015,9 +4016,9 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
                         <div style={{ flex: '1 1 300px' }}>
                           <div style={{ fontSize: 12.5, color: '#333', marginBottom: 2 }}>
-                            👤 <strong>{b.customerName || 'Walk-in customer'}</strong>
+                            <Icon name="user" /> <strong>{b.customerName || 'Walk-in customer'}</strong>
                             {b.customerPhone && (
-                              <span style={{ color: '#666', marginLeft: 8 }}>· 📞 {b.customerPhone}</span>
+                              <span style={{ color: '#666', marginLeft: 8 }}>· <Icon name="call" /> {b.customerPhone}</span>
                             )}
                           </div>
                         </div>
@@ -4034,7 +4035,7 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                       {/* Itemized List of Sarees in this Held Bill */}
                       <div style={{ background: '#FAF5EE', borderRadius: 8, padding: '8px 12px', border: '1px solid #F1E5D8' }}>
                         <div style={{ fontSize: 11, fontWeight: 700, color: '#800020', marginBottom: 6, textTransform: 'uppercase' }}>
-                          🛍️ Parked Items ({b.totalPieces} {b.totalPieces === 1 ? 'piece' : 'pieces'}):
+                          <Icon name="bag" /> Parked Items ({b.totalPieces} {b.totalPieces === 1 ? 'piece' : 'pieces'}):
                         </div>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                           {b.cart.map((line) => {
@@ -4060,7 +4061,7 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                                       style={{ width: 26, height: 26, borderRadius: 4, objectFit: 'cover', flexShrink: 0 }}
                                     />
                                   ) : (
-                                    <span style={{ fontSize: 14 }}>🥻</span>
+                                    <span style={{ fontSize: 14 }}><Icon name="saree" /></span>
                                   )}
                                   <div style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                     <strong style={{ color: '#333' }}>{p?.name || 'Saree'}</strong>
@@ -4111,7 +4112,7 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                           }}
                           title="Print customer hold slip"
                         >
-                          <span>🖨️</span>
+                          <span><Icon name="printer" /></span>
                           <span>Print Slip</span>
                         </button>
                         <button
@@ -4132,7 +4133,7 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                           }}
                           title="Discard this held bill"
                         >
-                          <span>🗑️</span>
+                          <span><Icon name="trash" /></span>
                           <span>Discard</span>
                         </button>
                         <button
@@ -4159,7 +4160,7 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
 
             <div style={{ padding: '12px 20px', borderTop: '1px solid #EAD5C0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#FAF5EE' }}>
               <small style={{ color: '#777' }}>
-                💡 Held bills remain safely saved until you recall or discard them.
+                <Icon name="bulb" /> Held bills remain safely saved until you recall or discard them.
               </small>
               <button
                 type="button"
@@ -4200,7 +4201,7 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
         >
           <div className="cat-modal-card" style={{ maxWidth: 480, margin: 'auto' }} onClick={(e) => e.stopPropagation()}>
             <div className="cat-modal-header">
-              <h2 style={{ color: '#800020', margin: 0, fontSize: 18 }}>⚠️ Active Bill in Progress</h2>
+              <h2 style={{ color: '#800020', margin: 0, fontSize: 18 }}><Icon name="alert" /> Active Bill in Progress</h2>
               <button
                 type="button"
                 className="cat-close-btn"
@@ -4236,7 +4237,7 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                   style={{ color: '#B91C1C', borderColor: '#FECACA', background: '#FEF2F2', height: 38, width: '100%' }}
                   onClick={() => handleDiscardCurrentAndResume(conflictHeldBill)}
                 >
-                  🗑 Discard Current Bill &amp; Resume Hold #{conflictHeldBill.holdNumber}
+                  <Icon name="trash" /> Discard Current Bill &amp; Resume Hold #{conflictHeldBill.holdNumber}
                 </button>
                 <button
                   type="button"
@@ -4322,7 +4323,7 @@ export function Receipt({ sale: s }: { sale: Row }) {
 
       {s.status === 'returned' && (
         <div className="pos-receipt-returned-badge">
-          ⚠ FULL RETURN RECORDED
+          <Icon name="alert" /> FULL RETURN RECORDED
         </div>
       )}
 

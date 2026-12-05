@@ -149,7 +149,7 @@ export function OnlineStoreSetup({ notice }: { notice: (m: string) => void }) {
             <p className="ms-muted" style={{ padding: 16 }}>Loading sarees…</p>
           ) : list.length === 0 ? (
             <div className="oss-empty">
-              <strong>{tab === "needs" ? "All done here 🎉" : "Nothing in this list"}</strong>
+              <strong>{tab === "needs" ? "All done here " : "Nothing in this list"}</strong>
               <span>{tab === "needs" ? "Every saree in stock has at least one colour with a photo." : "Try another list or clear the search."}</span>
             </div>
           ) : (

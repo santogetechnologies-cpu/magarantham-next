@@ -1,4 +1,5 @@
 "use client";
+import { Icon } from "@/components/icon";
 import React, { FormEvent, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -1040,7 +1041,7 @@ export function Admin({
                             />
                           ) : (
                             <div className="admin-cat-empty-panel">
-                              <div className="admin-cat-empty-icon">🪡</div>
+                              <div className="admin-cat-empty-icon"><Icon name="thread" /></div>
                               <h3>No sarees found in {catName} yet</h3>
                               <p>
                                 Start building this collection by adding your first saree with
@@ -1118,7 +1119,7 @@ export function Admin({
                                 className="button button-outline"
                                 onClick={() => router.push("/admin/categories")}
                               >
-                                Manage Categories ⚙
+                                Manage Categories <Icon name="settings" />
                               </button>
                               <button
                                 type="button"

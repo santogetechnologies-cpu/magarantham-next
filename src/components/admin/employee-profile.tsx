@@ -1,4 +1,5 @@
 "use client";
+import { Icon } from "@/components/icon";
 import { indiaDate } from "@/lib/barcode";
 import React, { useState, useEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
@@ -306,7 +307,7 @@ export function EmployeeProfileView({
                 <strong className="sp-stat-count" style={{ fontSize: 24 }}>{tenureText}</strong>
                 <span className="sp-stat-sublabel">Joined {emp.joined_on || "—"}</span>
               </div>
-              <div className="sp-stat-icon-wrap tone-total">📅</div>
+              <div className="sp-stat-icon-wrap tone-total"><Icon name="calendar" /></div>
             </div>
 
             <div className="sp-stat-card">
@@ -333,7 +334,7 @@ export function EmployeeProfileView({
                 <strong className="sp-stat-count" style={{ color: "#C2410C" }}>{leaveRows.filter((l) => l.status === "approved").length}</strong>
                 <span className="sp-stat-sublabel">{leaveRows.length} total applications</span>
               </div>
-              <div className="sp-stat-icon-wrap tone-leave">🏖</div>
+              <div className="sp-stat-icon-wrap tone-leave"><Icon name="sun" /></div>
             </div>
           </div>
 
@@ -656,7 +657,7 @@ export function EmployeeProfileView({
                 className="sp-filter-select"
               />
               <button type="button" className="sp-btn-gold" onClick={exportAttendanceCSV}>
-                📥 Export CSV
+                <Icon name="download" /> Export CSV
               </button>
             </div>
           </div>
@@ -875,7 +876,7 @@ export function EmployeeProfileView({
               <h4 className="column-section-title">Bank Account Details</h4>
               <div className="bank-security-panel">
                 <div className="security-notice">
-                  <span>🔒 Protected by Role-Based Access Control</span>
+                  <span><Icon name="lock" /> Protected by Role-Based Access Control</span>
                 </div>
 
                 {isSuperadmin ? (
@@ -955,7 +956,7 @@ export function EmployeeProfileView({
                         className="button outline-btn"
                         onClick={() => setShowBankDetails(true)}
                       >
-                        👁 Reveal &amp; Edit Bank Information
+                        <Icon name="eye" /> Reveal &amp; Edit Bank Information
                       </button>
                     </div>
                   )

@@ -1,4 +1,5 @@
 'use client';
+import { Icon } from "@/components/icon";
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { money } from '@/lib/core';
@@ -568,7 +569,7 @@ export function Payroll({ refs }: { refs: References }) {
                           className="button mini-btn"
                           onClick={() => openPayslip(r, true)}
                         >
-                          🖨 Print
+                          <Icon name="printer" /> Print
                         </button>
                       </div>
                     </td>
@@ -704,7 +705,7 @@ export function Payroll({ refs }: { refs: References }) {
             </div>
             <div className="pos-receipt-btns">
               <button type="button" className="button" onClick={() => window.print()}>
-                🖨 Print Payslip
+                <Icon name="printer" /> Print Payslip
               </button>
               <button
                 type="button"

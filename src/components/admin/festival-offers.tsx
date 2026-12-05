@@ -3,6 +3,7 @@
 
 "use client";
 
+import { Icon } from "@/components/icon";
 import React, { useState, useEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { api } from "../api";
@@ -520,7 +521,7 @@ export function FestivalOffersManager({
               fontSize: 14,
             }}
           >
-            <span>✨</span>
+            <span><Icon name="sparkles" /></span>
             <span>+ Create Festival Offer</span>
           </button>
         </div>
@@ -612,7 +613,7 @@ export function FestivalOffersManager({
               }}
               aria-hidden="true"
             >
-              🔍
+              <Icon name="search" />
             </span>
             <input
               type="text"
@@ -672,10 +673,10 @@ export function FestivalOffersManager({
             }}
           >
             <option value="all">All Target Types</option>
-            <option value="category">🏷️ Category-wise</option>
-            <option value="subcategory">📂 Subcategory-wise</option>
-            <option value="product">🎯 Product-wise</option>
-            <option value="all">🌐 Storewide (All Sarees)</option>
+            <option value="category">Category-wise</option>
+            <option value="subcategory">Subcategory-wise</option>
+            <option value="product">Product-wise</option>
+            <option value="all">Storewide (All Sarees)</option>
           </select>
 
           {/* Status Filter */}
@@ -777,7 +778,7 @@ export function FestivalOffersManager({
             ) : filteredOffers.length === 0 ? (
               <tr>
                 <td colSpan={8} style={{ textAlign: "center", padding: 48 }}>
-                  <span style={{ fontSize: 36, display: "block", marginBottom: 8 }}>🎁</span>
+                  <span style={{ fontSize: 36, display: "block", marginBottom: 8 }}><Icon name="gift" /></span>
                   <p style={{ fontSize: 16, fontWeight: 700, color: "#800020" }}>
                     No festival offers found
                   </p>
@@ -822,11 +823,11 @@ export function FestivalOffersManager({
                               border: "1px dashed #D97706",
                             }}
                           >
-                            🎟️ {o.code}
+                            <Icon name="ticket" /> {o.code}
                           </span>
                         ) : (
                           <span style={{ fontSize: 11, color: "#166534", fontWeight: 600 }}>
-                            ⚡ Auto-applied in store
+                            <Icon name="zap" /> Auto-applied in store
                           </span>
                         )}
                         {o.description && (
@@ -863,12 +864,12 @@ export function FestivalOffersManager({
                           }}
                         >
                           {o.target_type === "product"
-                            ? "🎯 Product-wise"
+                            ? "Product-wise"
                             : o.target_type === "subcategory"
-                              ? "📂 Subcategory"
+                              ? "Subcategory"
                               : o.target_type === "category"
-                                ? "🏷️ Category-wise"
-                                : "🌐 All Sarees"}
+                                ? "Category-wise"
+                                : "All Sarees"}
                         </span>
                         {o.target_type !== "all" && (
                           <span style={{ display: "block", fontSize: 11, color: "#666", marginTop: 2 }}>
@@ -937,7 +938,7 @@ export function FestivalOffersManager({
                           color: "#800020",
                         }}
                       >
-                        ⭐ {o.priority}
+                        <Icon name="star" /> {o.priority}
                       </span>
                       <span className={`fo-channel ${!o.code && o.apply_in_pos ? "both" : ""}`}>
                         {!o.code && o.apply_in_pos ? "POS + Online" : "Online only"}
@@ -1092,7 +1093,7 @@ export function FestivalOffersManager({
                           }}
                           title="Edit offer details and targets"
                         >
-                          <span aria-hidden="true">✏️</span>
+                          <span aria-hidden="true"><Icon name="pencil" /></span>
                           <span>Edit</span>
                         </button>
                         <button
@@ -1123,7 +1124,7 @@ export function FestivalOffersManager({
                           }}
                           title="Delete festival offer"
                         >
-                          <span aria-hidden="true">🗑️</span>
+                          <span aria-hidden="true"><Icon name="trash" /></span>
                           <span>Delete</span>
                         </button>
                       </div>
@@ -1231,10 +1232,10 @@ export function FestivalOffersManager({
                   {/* Target Type Radio Buttons */}
                   <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 14 }}>
                     {[
-                      { type: "category", label: "Category-wise", icon: "🏷️", desc: "Applies to all products under selected categories" },
-                      { type: "subcategory", label: "Subcategory-wise", icon: "📂", desc: "Applies only to selected subcategories" },
-                      { type: "product", label: "Product-wise", icon: "🎯", desc: "Applies strictly to selected sarees" },
-                      { type: "all", label: "All Sarees (Storewide)", icon: "🌐", desc: "Applies across all products" },
+                      { type: "category", label: "Category-wise", icon: "", desc: "Applies to all products under selected categories" },
+                      { type: "subcategory", label: "Subcategory-wise", icon: "", desc: "Applies only to selected subcategories" },
+                      { type: "product", label: "Product-wise", icon: "", desc: "Applies strictly to selected sarees" },
+                      { type: "all", label: "All Sarees (Storewide)", icon: "", desc: "Applies across all products" },
                     ].map((opt) => (
                       <button
                         key={opt.type}
@@ -1678,7 +1679,7 @@ export function FestivalOffersManager({
                   }}
                 >
                   <span className="eyebrow" style={{ color: "#C49A52", fontWeight: 700, margin: 0 }}>
-                    ✨ LIVE CUSTOMER CARD PREVIEW
+                    <Icon name="sparkles" /> LIVE CUSTOMER CARD PREVIEW
                   </span>
                   <div
                     style={{
@@ -1707,7 +1708,7 @@ export function FestivalOffersManager({
                         flexShrink: 0,
                       }}
                     >
-                      🥻
+                      <Icon name="saree" />
                     </div>
                     <div style={{ flex: 1 }}>
                       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>

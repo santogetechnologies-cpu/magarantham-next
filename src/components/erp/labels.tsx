@@ -1,4 +1,5 @@
 'use client';
+import { Icon } from "@/components/icon";
 import React, { useEffect, useState } from 'react';
 import { code128Barcode } from '@/lib/barcode';
 import { money, unitPrice } from '@/lib/core';
@@ -247,7 +248,7 @@ export function Labels({ refs }: { refs: References }) {
             disabled={busy || loading || rows.length === 0}
             onClick={() => void handlePrint()}
           >
-            🖨 Print Labels{rows.length > 0 ? ` (${rows.length})` : ''}
+            <Icon name="printer" /> Print Labels{rows.length > 0 ? ` (${rows.length})` : ''}
           </button>
         </div>
 
@@ -278,7 +279,7 @@ export function Labels({ refs }: { refs: References }) {
               disabled={busy}
               onClick={() => void handlePrint()}
             >
-              🖨 Print {rows.length} Labels
+              <Icon name="printer" /> Print {rows.length} Labels
             </button>
             <button
               type="button"

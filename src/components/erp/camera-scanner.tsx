@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from "@/components/icon";
 import React, { useEffect, useRef, useState } from 'react';
 import { BrowserMultiFormatReader, IScannerControls } from '@zxing/browser';
 import { BarcodeFormat, DecodeHintType } from '@zxing/library';
@@ -330,7 +331,7 @@ export function CameraScannerModal({
         <div className="pos-cam-viewport">
           {status === 'error' ? (
             <div className="pos-cam-error">
-              <div className="pos-cam-error-icon">📷</div>
+              <div className="pos-cam-error-icon"><Icon name="camera" /></div>
               <strong>Camera Unavailable</strong>
               <p>{errorMsg}</p>
               <button
@@ -372,7 +373,7 @@ export function CameraScannerModal({
         <div className="pos-cam-footer">
           {feedback ? (
             <div className={`pos-cam-feedback ${feedback.ok ? 'ok' : 'err'}`} role="status">
-              <span>{feedback.ok ? '✓' : '⚠'}</span>
+              <span>{feedback.ok ? '✓' : ''}</span>
               <span>{feedback.text}</span>
             </div>
           ) : (

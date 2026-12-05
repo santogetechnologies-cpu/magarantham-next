@@ -1,4 +1,5 @@
 "use client";
+import { Icon } from "@/components/icon";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
 import { compressImage, validateImageFile } from "@/lib/image-compress";
@@ -434,7 +435,7 @@ export function ProductModal({
 
       {error && (
         <div className="ap-error-banner" role="alert">
-          <span>⚠️ {error}</span>
+          <span><Icon name="alert" /> {error}</span>
         </div>
       )}
 
@@ -467,7 +468,7 @@ export function ProductModal({
                 }}
                 onClick={() => mainFileRef.current?.click()}
               >
-                <span style={{ fontSize: 32, opacity: 0.6 }}>📷</span>
+                <span style={{ fontSize: 32, opacity: 0.6 }}><Icon name="camera" /></span>
                 <span style={{ fontSize: 13, fontWeight: 600, color: "#800020" }}>
                   Upload Saree Photo
                 </span>
@@ -740,7 +741,7 @@ export function ProductModal({
         <div className="ap-sticky-footer-info">
           {error ? (
             <div className="ap-footer-error" role="alert">
-              <span className="ap-footer-error-icon">⚠️</span>
+              <span className="ap-footer-error-icon"><Icon name="alert" /></span>
               <span>{error}</span>
             </div>
           ) : (
