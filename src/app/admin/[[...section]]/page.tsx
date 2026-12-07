@@ -41,7 +41,7 @@ export default async function AdminPage({
           </Suspense>
         );
       }
-      if (section[0] === "pos" || section[0] === "expenses") {
+      if (section[0] === "pos" || section[0] === "refunds" || section[0] === "expenses") {
         return (
           <Suspense fallback={null}>
             <ERP module={section[0]} profile={session.profile} />

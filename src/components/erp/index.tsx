@@ -6,6 +6,7 @@ import { ERPRecords } from './records';
 import { Purchases } from './purchases';
 import { Expenses } from './expenses';
 import { POS } from './pos';
+import { RefundsManager } from './refunds';
 import { Labels } from './labels';
 import { Attendance } from './attendance';
 import { Payroll } from './payroll';
@@ -90,6 +91,8 @@ export function ERP({
 
           {module === 'pos' ? (
             <POS profile={profile} />
+          ) : module === 'refunds' ? (
+            <RefundsManager profile={profile} />
           ) : module === 'app-workflows' ? (
             <AppWorkflowsGuide />
           ) : module === 'online-store' ? (

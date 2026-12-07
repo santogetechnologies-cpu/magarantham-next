@@ -284,6 +284,7 @@ export const adminNav = [
   ["", "Overview", ""],
   ["dashboard", "Dashboard", ""],
   ["pos", "POS billing", "pos"],
+  ["refunds", "Refund Management", "pos"],
   ["online-store", "Online Store Setup", "catalogue"],
   ["app-workflows", "App Workflows", ""],
   ["install-app", "Install App (PWA)", "superadmin"],

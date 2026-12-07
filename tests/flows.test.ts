@@ -479,6 +479,73 @@ test("POS invoice numbers remain strictly ordered without gaps after deletions",
   await invariants("after sequential invoice checks");
 });
 
+test("refund management: full, partial, quantity-wise, damaged stock, store credit, pending UPI, and idempotency", async () => {
+  const p1 = await saree({ name: "Refund Silk One", price: 500000, total: 4 });
+  const p2 = await saree({ name: "Refund Cotton Two", price: 200000, total: 3 });
+
+  // 1. Complete a multi-item bill (2 x p1 + 1 x p2 = 12,000 Rs)
+  const sale = await posSale(cashier, [
+    { product_id: p1, quantity: 2 },
+    { product_id: p2, quantity: 1 },
+  ]);
+  assert.equal(Number((await stock(p1)).stock_on_hand), 2);
+  assert.equal(Number((await stock(p2)).stock_on_hand), 2);
+
+  // Customer cannot execute refund
+  await rejects(
+    scalar("select process_pos_refund($1,$2,$3,'full','Other','','cash','',true,'good',$4)", [
+      customer, uid(), sale, JSON.stringify([{ product_id: p1, refund_qty: 1 }]),
+    ]),
+    "FORBIDDEN",
+  );
+
+  // 2. Partial quantity-wise refund (1 of p1, Good Condition -> +1 sellable stock)
+  const req1 = uid();
+  const rf1 = await scalar(
+    "select process_pos_refund($1,$2,$3,'quantity','Customer Changed Mind','Size exchange','cash','',true,'good',$4)",
+    [cashier, req1, sale, JSON.stringify([{ product_id: p1, refund_qty: 1 }])],
+  );
+  assert.equal(Number((await stock(p1)).stock_on_hand), 3);
+
+  // Idempotent retry with same req1 returns same refund_id and does NOT restore stock twice
+  const rf1Replay = await scalar(
+    "select process_pos_refund($1,$2,$3,'quantity','Customer Changed Mind','Size exchange','cash','',true,'good',$4)",
+    [cashier, req1, sale, JSON.stringify([{ product_id: p1, refund_qty: 1 }])],
+  );
+  assert.equal(rf1Replay, rf1);
+  assert.equal(Number((await stock(p1)).stock_on_hand), 3);
+
+  // Exceeding remaining quantity fails
+  await rejects(
+    scalar("select process_pos_refund($1,$2,$3,'quantity','Other','','cash','',true,'good',$4)", [
+      cashier, uid(), sale, JSON.stringify([{ product_id: p1, refund_qty: 2 }]),
+    ]),
+    "REFUND_QTY_EXCEEDS_PURCHASED",
+  );
+
+  // 3. Damaged-item refund (remaining 1 of p1 -> damaged_stock_on_hand +1, sellable stock unchanged)
+  await scalar(
+    "select process_pos_refund($1,$2,$3,'product','Product Damaged','Zari tear','store_credit','',true,'damaged',$4)",
+    [owner, uid(), sale, JSON.stringify([{ product_id: p1, refund_qty: 1 }])],
+  );
+  assert.equal(Number((await stock(p1)).stock_on_hand), 3);
+  assert.equal(Number(await scalar("select damaged_stock_on_hand from products where id=$1", [p1])), 1);
+  assert.equal(Number(await scalar("select count(*) from store_credits")), 1);
+
+  // 4. Pending external UPI refund without verified provider transaction (not_returned -> stock unchanged)
+  const rf3 = await scalar(
+    "select process_pos_refund($1,$2,$3,'partial','Wrong Product','Awaiting UPI payout','upi','',false,'not_returned',$4)",
+    [owner, uid(), sale, JSON.stringify([{ product_id: p2, refund_qty: 1 }])],
+  );
+  assert.equal(await scalar("select status from pos_refunds where id=$1", [rf3]), "pending");
+  assert.equal(Number((await stock(p2)).stock_on_hand), 2);
+
+  // Original pos_sales record remains intact while pos_refunds tracks all 3 refunds totaling bill amount
+  const saleTotal = Number(await scalar("select total_paise from pos_sales where id=$1", [sale]));
+  const totalRefunded = Number(await scalar("select sum(total_refund_paise) from pos_refunds where sale_id=$1", [sale]));
+  assert.equal(totalRefunded, saleTotal);
+});
+
 test("online order delete: super admin only, held stock is released, taken stock returns unless dispatched", async () => {
   const p = await saree({ total: 4, colours: [{ colour: "Red", quantity: 4 }] });
   const line = [{ product_id: p, colour_id: await colourId(p, "Red"), quantity: 1 }];

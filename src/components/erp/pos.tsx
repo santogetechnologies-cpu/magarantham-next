@@ -12,6 +12,7 @@ import { DEFAULT_TEMPLATES, renderTemplate, whatsappLink } from '@/lib/message-t
 import { createSupabaseBrowserClient } from '@/lib/supabase-browser';
 import { CameraScannerModal, CameraScanResult } from './camera-scanner';
 import { createWedge } from '@/lib/scanner-wedge';
+import { PosRefundModal } from './pos-refund-modal';
 
 type CartLine = {
   product_id: string;
@@ -182,6 +183,7 @@ export function POS({ profile }: { profile: Profile }) {
   const [bills, setBills] = useState<Row[]>(() => posBootstrapCache?.bills || []);
   const [next, setNext] = useState<number | null>(() => posBootstrapCache?.next ?? null);
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
+  const [refundSaleId, setRefundSaleId] = useState<string | null>(null);
   const [billSearch, setBillSearch] = useState('');
   const [billDateFilter, setBillDateFilter] = useState('');
   const [billMonthFilter, setBillMonthFilter] = useState('');
@@ -266,9 +268,13 @@ export function POS({ profile }: { profile: Profile }) {
   const ACTIVE_DRAFT_KEY = 'ms_pos_active_draft_v1';
   const draftHydratedRef = useRef(false);
 
-  // Restore active billing draft across accidental browser refreshes
+  // Restore active billing draft across accidental browser refreshes & handle ?tab=history
   useEffect(() => {
     try {
+      const tabParam = new URLSearchParams(window.location.search).get('tab');
+      if (tabParam === 'history') {
+        setHistoryModalOpen(true);
+      }
       const rawDraft = sessionStorage.getItem(ACTIVE_DRAFT_KEY);
       if (rawDraft) {
         const d = JSON.parse(rawDraft);
@@ -2229,6 +2235,20 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                       </td>
                       <td className="pos-actions-col">
                         <div className="pos-bill-actions">
+                          {b.status === 'completed' && (
+                            <button
+                              type="button"
+                              className="button outline-btn mini-btn"
+                              style={{ color: '#800020', borderColor: '#E5C896', fontWeight: 700 }}
+                              onClick={() => {
+                                onBillOpened?.();
+                                setRefundSaleId(String(b.id));
+                              }}
+                              aria-label={`Refund bill ${b.invoice_no}`}
+                            >
+                              Refund
+                            </button>
+                          )}
                           {profile.role === 'superadmin' && (
                             <button
                               type="button"
@@ -2382,6 +2402,13 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
               </span>
             )}
           </button>
+          <Link
+            href="/admin/refunds"
+            className="button outline-btn mini-btn"
+            title="Open Refund Management dashboard and history"
+          >
+            <Icon name="receipt" /> Refund Management
+          </Link>
           {settings.id !== undefined && !settings.enabled && profile.role === 'superadmin' && (
             <button
               type="button"
@@ -4533,6 +4560,17 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
           </div>
         </div>,
         document.body
+      )}
+      {refundSaleId && (
+        <PosRefundModal
+          saleId={refundSaleId}
+          onClose={() => setRefundSaleId(null)}
+          onRefundCompleted={() => {
+            void load();
+            void loadBills();
+            notice('Refund processed and recorded.');
+          }}
+        />
       )}
     </div>
   );

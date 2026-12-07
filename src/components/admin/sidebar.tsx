@@ -32,7 +32,9 @@ export const adminNavGroups: NavGroup[] = [
     title: "Overview",
     items: [
       { key: "", label: "Dashboard", href: "/admin", icon: "grid" },
-      { key: "pos", label: "POS Billing", href: "/admin/pos", cap: "pos", icon: "pos" },
+      { key: "pos", label: "New Bill", href: "/admin/pos", cap: "pos", icon: "pos" },
+      { key: "pos", label: "Bill History", href: "/admin/pos?tab=history", cap: "pos", icon: "receipt", matchQuery: { param: "tab", value: "history" } },
+      { key: "refunds", label: "Refund Management", href: "/admin/refunds", cap: "pos", icon: "receipt" },
       { key: "orders", label: "Online Orders", href: "/admin/orders", cap: "orders", icon: "bag" },
       { key: "customers", label: "Customer Accounts", href: "/admin/customers", cap: "superadmin", icon: "users" },
     ],
