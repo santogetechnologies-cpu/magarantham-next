@@ -445,6 +445,20 @@ test("POS bill delete: super admin only, stock returns, bill is gone but audited
   await invariants("after bill delete");
 });
 
+test("POS bill delete: historical bills whose sarees were deleted from products still delete cleanly", async () => {
+  const legacyProduct = await saree({ total: 2 });
+  const legacySale = await posSale(cashier, [{ product_id: legacyProduct, quantity: 1 }]);
+  await db.query("update product_units set sale_id = null where sale_id = $1", [legacySale]);
+  await db.query("delete from inventory_movements where product_id = $1", [legacyProduct]);
+  await db.query("delete from product_units where product_id = $1", [legacyProduct]);
+  await db.query("delete from products where id = $1", [legacyProduct]);
+
+  await scalar("select pos_delete($1,$2)", [owner, legacySale]);
+  assert.equal(Number(await scalar("select count(*) from pos_sales where id=$1", [legacySale])), 0);
+  assert.equal(Number(await scalar("select count(*) from audit_log where action='pos.deleted' and entity_id=$1", [legacySale])), 1);
+  await invariants("after orphan bill delete");
+});
+
 test("online order delete: super admin only, held stock is released, taken stock returns unless dispatched", async () => {
   const p = await saree({ total: 4, colours: [{ colour: "Red", quantity: 4 }] });
   const line = [{ product_id: p, colour_id: await colourId(p, "Red"), quantity: 1 }];

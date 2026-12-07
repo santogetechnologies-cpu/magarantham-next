@@ -5,6 +5,7 @@ import {Capability} from '@/lib/core';
 import {can,enrichCategories,erpReferences,posProducts,removeCategoryImage,saveCategoryImage} from '@/lib/erp-server';
 import {invalidateStoreCache} from '@/lib/store-cache';
 import {deleteCategorySarees} from '@/lib/category-sarees';
+import {deletePosBillSafe} from '@/lib/erp-pos-delete';
 import {signPosInvoiceToken} from '@/lib/pos-invoice-token';
 import {erpSchemas,employeeSchema,attendanceSchema,posInput,posCart,purchaseSchema,expenseSchema,payrollInput,id} from '@/lib/erp-schemas';
 const access:Record<string,Capability|'superadmin'|undefined>={reference:undefined,scan:'pos',pos:'pos',pos_quote:'pos',pos_sale:'pos',pos_return:'pos',pos_delete:'superadmin',labels:'inventory',suppliers:'purchases',purchases:'purchases',purchase_status:'purchases',purchase_receive:'purchases',purchase_pay:'purchases',expenses:'expenses',expense_void:'superadmin',expense_review:'superadmin',expense_status:'superadmin',attendance:'attendance',employees:'superadmin',employee_login:'superadmin',product_categories:'superadmin',catalog_discounts:'superadmin',expense_categories:'superadmin',salary_policies:'superadmin',pos_settings:'superadmin',payroll:'superadmin',payroll_preview:'superadmin',payroll_finalize:'superadmin',reports:'reports'};
@@ -124,13 +125,13 @@ result=await rpc('purchase_save',{p_actor:actor,p_id:p.id,p_data:p.data,p_lines:
  else if(module==='pos_sale'){const p=posInput.parse(input);result=await rpc('pos_checkout',{p_actor:actor,p_key:p.key,p_cart:p.cart,p_customer:p.customer,p_discount:p.discount_paise,p_tenders:p.tenders,p_cash_received:p.cash_received_paise,p_bank_checked:p.bank_checked});
   // Colour stock is updated inside pos_checkout (same transaction as the stock ledger).
  }
- else if(module==='pos_delete'){const p=z.object({id}).strict().parse(input);const {error:delError}=await service().rpc('pos_delete',{p_actor:actor,p_sale:p.id});if(delError){console.error('[pos_delete]',delError.code,delError.message);const missing=delError.code==='PGRST202'||/could not find the function|pos_delete.*does not exist/i.test(delError.message);throw new Fault(409,'DELETE_FAILED',missing?'Bill delete needs one database update. Run 202612030031_pos_bill_delete.sql in the Supabase SQL Editor, then try again.':`The bill could not be deleted: ${delError.message}`);}}
+ else if(module==='pos_delete'){const p=z.object({id}).strict().parse(input);await deletePosBillSafe(actor,p.id);}
  else if(module==='pos_return'){if(!can(session.profile,'inventory'))throw new Fault(403,'FORBIDDEN');const p=z.object({id,reason:z.string().trim().min(3).max(500),reference:z.string().trim().min(6).max(100),checked:z.literal(true)}).strict().parse(input);await rpc('pos_return',{p_actor:actor,p_sale:p.id,p_reason:p.reason,p_reference:p.reference});}
  else if(module==='labels'){const p=z.object({ids:z.array(z.string().regex(/^[1-9][0-9]*$/)).min(1).max(500)}).strict().parse(input);await rpc('labels_printed',{p_actor:actor,p_ids:p.ids});}
  else if(module==='payroll'){const p=payrollInput.parse(input);result=await rpc('payroll_from_attendance',{p_actor:actor,p_employee:p.employee_id,p_period:p.period,p_bonus:p.bonus_paise,p_allowances:p.allowances,p_deductions:p.deductions});}
  else if(module==='payroll_finalize'){const p=z.object({id,action:z.enum(['approve','reopen','paid']),reference:z.string().trim().max(100).default(''),method:z.enum(['cash','upi','card','bank']).default('bank'),checked:z.boolean().default(false)}).strict().parse(input);await rpc('payroll_finalize',{p_actor:actor,p_run:p.id,p_action:p.action,p_reference:p.reference,p_method:p.method,p_checked:p.checked});}
  else throw new Fault(404,'NOT_FOUND');
- if(['product_categories','catalog_discounts','pos_sale','pos_return','purchase_receive'].includes(module))invalidateStoreCache();
+ if(['product_categories','catalog_discounts','pos_sale','pos_return','pos_delete','purchase_receive'].includes(module))invalidateStoreCache();
  return ok({id:result,message:module==='employee_login'?'Login linked. Confirmation email requested for a newly created account.':module==='expenses'&&session.profile.role!=='superadmin'?'Expense sent to the owner for approval.':module==='expense_review'?'Expense review saved.':module==='expense_status'?'Expense status updated.':'Saved.'});
 }catch(e){return failure(e);}}
 export async function DELETE(req:Request,{params}:{params:Promise<{module:string}>}){try{
