@@ -342,9 +342,10 @@ export async function GET(
 
         const { data: cashierSales } = await db
           .from("pos_sales")
-          .select("id,invoice_no,customer_name,customer_phone,status,items,tenders,subtotal_paise,discount_paise,total_paise,cash_received_paise,change_paise,created_at,business")
+          .select("id,number,invoice_no,customer_name,customer_phone,status,items,tenders,subtotal_paise,discount_paise,total_paise,cash_received_paise,change_paise,created_at,business")
           .eq("cashier_id", s.user.id)
           .gte("created_at", todayStartIso)
+          .order("number", { ascending: false })
           .order("created_at", { ascending: false });
 
         // Returned bills were refunded, so they do not count towards the cashier's takings.

@@ -1759,23 +1759,36 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
     }
   }
 
+  function invoiceSerial(b: Row): number {
+    const n = Number(b.number);
+    if (Number.isFinite(n) && n > 0) return n;
+    const match = String(b.invoice_no || '').match(/(\d+)$/);
+    return match ? Number(match[1]) || 0 : 0;
+  }
+
   function renderBillsTable(onBillOpened?: () => void) {
     const q = billSearch.trim().toLowerCase();
-    const filteredBills = bills.filter((b) => {
-      if (billDateFilter || billMonthFilter) {
-        const istDate = b.created_at
-          ? new Date(b.created_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+    const filteredBills = bills
+      .filter((b) => {
+        if (billDateFilter || billMonthFilter) {
+          const istDate = b.created_at
+            ? new Date(b.created_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+            : '';
+          if (billDateFilter && istDate !== billDateFilter) return false;
+          if (billMonthFilter && !istDate.startsWith(billMonthFilter)) return false;
+        }
+        if (!q) return true;
+        const itemsText = Array.isArray(b.items)
+          ? b.items.map((it: Row) => `${it.name || ''} ${it.sku || ''}`).join(' ')
           : '';
-        if (billDateFilter && istDate !== billDateFilter) return false;
-        if (billMonthFilter && !istDate.startsWith(billMonthFilter)) return false;
-      }
-      if (!q) return true;
-      const itemsText = Array.isArray(b.items)
-        ? b.items.map((it: Row) => `${it.name || ''} ${it.sku || ''}`).join(' ')
-        : '';
-      const hay = `${b.invoice_no || ''} ${b.customer_name || ''} ${b.customer_phone || ''} ${itemsText}`.toLowerCase();
-      return hay.includes(q);
-    });
+        const hay = `${b.invoice_no || ''} ${b.customer_name || ''} ${b.customer_phone || ''} ${itemsText}`.toLowerCase();
+        return hay.includes(q);
+      })
+      .sort((a, b) => {
+        const diff = invoiceSerial(b) - invoiceSerial(a);
+        if (diff !== 0) return diff;
+        return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
+      });
     const hasFilter = Boolean(q || billDateFilter || billMonthFilter);
 
     return (

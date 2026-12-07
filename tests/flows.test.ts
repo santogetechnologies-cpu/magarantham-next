@@ -459,6 +459,26 @@ test("POS bill delete: historical bills whose sarees were deleted from products 
   await invariants("after orphan bill delete");
 });
 
+test("POS invoice numbers remain strictly ordered without gaps after deletions", async () => {
+  const p = await saree({ total: 5 });
+  const beforeMax = Number(await scalar("select coalesce(max(number), 0) from pos_sales"));
+  const s1 = await posSale(cashier, [{ product_id: p, quantity: 1 }]);
+  const s2 = await posSale(cashier, [{ product_id: p, quantity: 1 }]);
+  const n1 = Number(await scalar("select number from pos_sales where id=$1", [s1]));
+  const n2 = Number(await scalar("select number from pos_sales where id=$1", [s2]));
+  assert.equal(n1, beforeMax + 1);
+  assert.equal(n2, beforeMax + 2);
+
+  await scalar("select pos_delete($1,$2)", [owner, s2]);
+  const s2Again = await posSale(cashier, [{ product_id: p, quantity: 1 }]);
+  const n2Again = Number(await scalar("select number from pos_sales where id=$1", [s2Again]));
+  assert.equal(n2Again, beforeMax + 2, "Deleting the newest bill should continue cleanly in order without skipping");
+
+  await scalar("select pos_delete($1,$2)", [owner, s2Again]);
+  await scalar("select pos_delete($1,$2)", [owner, s1]);
+  await invariants("after sequential invoice checks");
+});
+
 test("online order delete: super admin only, held stock is released, taken stock returns unless dispatched", async () => {
   const p = await saree({ total: 4, colours: [{ colour: "Red", quantity: 4 }] });
   const line = [{ product_id: p, colour_id: await colourId(p, "Red"), quantity: 1 }];
