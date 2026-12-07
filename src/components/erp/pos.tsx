@@ -1703,6 +1703,7 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
 <div style="margin: 6px 0;">
   <div class="row"><span>Subtotal</span><b>${esc(money(Number(s.subtotal_paise || 0)))}</b></div>
   ${Number(s.discount_paise || 0) > 0 ? `<div class="row disc"><span>Discount Saved${discLabel}</span><b>−${esc(money(Number(s.discount_paise)))}</b></div>` : ''}
+  ${Number(s.discount_paise || 0) > 0 ? `<div class="row"><span>${taxPaise > 0 || gstPct > 0 ? 'Taxable Amount' : 'After Discount'}</span><b>${esc(money(Math.max(0, Number(s.subtotal_paise || 0) - Number(s.discount_paise || 0))))}</b></div>` : ''}
   ${taxPaise > 0 || gstPct > 0 ? `<div class="row"><span>GST (${gstPct}%)</span><b>+${esc(money(taxPaise))}</b></div>` : ''}
   <div class="grand"><span>GRAND TOTAL</span><span>${esc(money(Number(s.total_paise || 0)))}</span></div>
 </div>
@@ -3446,6 +3447,21 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                           : money(0)}
                       </strong>
                     </div>
+                    {(Number(activeTotals.discount_paise || 0) > 0 || Number(activeTotals.offer_discount_paise || 0) > 0) && (
+                      <div className="pos-summary-line" style={{ fontSize: 13.5, borderTop: '1px dashed #E2D5C4', paddingTop: 6 }}>
+                        <span>{parsedGstPct > 0 ? 'Taxable Amount' : 'After Discount'}</span>
+                        <strong style={{ fontSize: 14 }}>
+                          {money(
+                            Math.max(
+                              0,
+                              Number(activeTotals.subtotal_paise || 0) -
+                                Number(activeTotals.discount_paise || 0) -
+                                Number(activeTotals.offer_discount_paise || 0),
+                            ),
+                          )}
+                        </strong>
+                      </div>
+                    )}
                     <div className="pos-summary-line" style={{ fontSize: 14 }}>
                       <span>Tax / GST ({parsedGstPct}%)</span>
                       <strong style={{ fontSize: 15 }}>{money(Number(activeTotals.tax_paise || 0))}</strong>
@@ -4444,12 +4460,18 @@ export function Receipt({ sale: s }: { sale: Row }) {
         </div>
 
         {Number(s.discount_paise || 0) > 0 && (
-          <div className="pos-receipt-calc-row pos-receipt-disc-row">
-            <span>
-              Discount Saved{s.discount_type_label ? ` (${s.discount_type_label})` : ''}
-            </span>
-            <b>−{money(Number(s.discount_paise))}</b>
-          </div>
+          <>
+            <div className="pos-receipt-calc-row pos-receipt-disc-row">
+              <span>
+                Discount Saved{s.discount_type_label ? ` (${s.discount_type_label})` : ''}
+              </span>
+              <b>−{money(Number(s.discount_paise))}</b>
+            </div>
+            <div className="pos-receipt-calc-row">
+              <span>{taxPaise > 0 || gstPct > 0 ? 'Taxable Amount' : 'After Discount'}</span>
+              <b>{money(Math.max(0, Number(s.subtotal_paise || 0) - Number(s.discount_paise || 0)))}</b>
+            </div>
+          </>
         )}
 
         {(taxPaise > 0 || gstPct > 0) && (
