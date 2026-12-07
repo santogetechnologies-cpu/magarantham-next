@@ -132,7 +132,9 @@ export function POS({ profile }: { profile: Profile }) {
   const [lastScanned, setLastScanned] = useState<LastScanned | null>(null);
   const [quote, setQuote] = useState<Row | null>(null);
   const [quoteError, setQuoteError] = useState('');
-  const [discountType, setDiscountType] = useState<'fixed' | 'percent'>('fixed');
+  // Taking money off the bill by amount (₹) is for admins only; billing staff give percent discounts.
+  const isAdmin = profile.role === 'superadmin';
+  const [discountType, setDiscountType] = useState<'fixed' | 'percent'>(isAdmin ? 'fixed' : 'percent');
   const [discountInput, setDiscountInput] = useState('');
   // Spot (counter) discount per bill line, in percent of that line.
   const [lineSpot, setLineSpot] = useState<Record<string, number>>({});
@@ -627,7 +629,7 @@ export function POS({ profile }: { profile: Profile }) {
     discount > 0
       ? [
         spotTotalPaise > 0 ? 'Spot' : '',
-        rawDiscountPaise > 0 ? (discountType === 'percent' ? `${parsedDiscountNum}%` : 'Fixed ₹') : '',
+        rawDiscountPaise > 0 ? (discountType === 'percent' ? `${parsedDiscountNum}%` : 'Amount ₹') : '',
       ]
         .filter(Boolean)
         .join(' + ')
@@ -1282,7 +1284,7 @@ export function POS({ profile }: { profile: Profile }) {
   function clearBill() {
     setCart([]);
     setDiscountInput('');
-    setDiscountType('fixed');
+    setDiscountType(isAdmin ? 'fixed' : 'percent');
     setLineSpot({});
     setSpotOpen(null);
     setScannedPieces({});
@@ -2928,7 +2930,7 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                     rawDiscountPaise > 0
                       ? discountType === 'percent'
                         ? `Bill ${parsedDiscountNum}% (${money(rawDiscountPaise)})`
-                        : `Bill fixed (${money(rawDiscountPaise)})`
+                        : `Bill amount off (${money(rawDiscountPaise)})`
                       : '',
                   ]
                     .filter(Boolean)
@@ -3025,7 +3027,9 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                         max={discountType === 'percent' ? 100 : undefined}
                         step="1"
                         value={discountInput}
-                        placeholder="0"
+                        placeholder={discountType === 'fixed' ? 'Amount' : '0'}
+                        readOnly={discountType === 'fixed' && !isAdmin}
+                        title={discountType === 'fixed' && !isAdmin ? 'Only an admin can type a discount amount' : undefined}
                         onKeyDown={(e) => {
                           if (e.key === '-' || e.key === 'e' || e.key === 'E' || e.key === '+' || e.key === '.' || e.key === ',') {
                             e.preventDefault();
@@ -3056,16 +3060,19 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                     </div>
 
                     <div className="pos-discount-type-toggle" role="group" aria-label="Discount type">
-                      <button
-                        type="button"
-                        className={`pos-dtype-btn ${discountType === 'fixed' ? 'active' : ''}`}
-                        onClick={() => {
-                          setDiscountType('fixed');
-                          setDiscountInput('');
-                        }}
-                      >
-                        ₹ Fixed
-                      </button>
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          className={`pos-dtype-btn ${discountType === 'fixed' ? 'active' : ''}`}
+                          onClick={() => {
+                            setDiscountType('fixed');
+                            setDiscountInput('');
+                          }}
+                          title="Reduce the bill by a rupee amount (admin only)"
+                        >
+                          ₹ Amount
+                        </button>
+                      )}
                       <button
                         type="button"
                         className={`pos-dtype-btn ${discountType === 'percent' ? 'active' : ''}`}
@@ -3128,6 +3135,11 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                   {discountType === 'percent' && discount > 0 && !discountError && (
                     <span className="pos-discount-hint">
                       {parsedDiscountNum}% of {money(rawSubtotalPaise)} = −{money(discount)}
+                    </span>
+                  )}
+                  {discountType === 'fixed' && rawDiscountPaise > 0 && !discountError && (
+                    <span className="pos-discount-hint">
+                      {money(rawSubtotalPaise)} − {money(rawDiscountPaise)} = {money(rawSubtotalPaise - discount)} before GST
                     </span>
                   )}
 
