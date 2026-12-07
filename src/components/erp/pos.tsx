@@ -195,11 +195,18 @@ export function POS({ profile }: { profile: Profile }) {
   });
   const [cashReceived, setCashReceived] = useState(0);
   const [cashReceivedEdited, setCashReceivedEdited] = useState(false);
+  const [upiRef, setUpiRef] = useState('');
+  const [cardRef, setCardRef] = useState('');
+  const [bankChecked, setBankChecked] = useState(false);
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
-  const [autoPrint, setAutoPrint] = useState(true);
   const [savingGst, setSavingGst] = useState(false);
   const [gstInput, setGstInput] = useState('');
+  const [previewPrintStatus, setPreviewPrintStatus] = useState<'not_printed' | 'dialog_opened'>('not_printed');
+  const [previewPrintAt, setPreviewPrintAt] = useState<string | null>(null);
+  const [confirmingBill, setConfirmingBill] = useState(false);
+  const confirmingRef = useRef(false);
+  const [previewIdempotencyKey, setPreviewIdempotencyKey] = useState<string | null>(null);
 
   // Unified Product Search & Barcode Scanner State
   const [manualDropdownOpen, setManualDropdownOpen] = useState(false);
@@ -256,6 +263,79 @@ export function POS({ profile }: { profile: Profile }) {
   const gstEditingRef = useRef(false);
 
   const HELD_STORAGE_KEY = 'ms_pos_held_bills';
+  const ACTIVE_DRAFT_KEY = 'ms_pos_active_draft_v1';
+  const draftHydratedRef = useRef(false);
+
+  // Restore active billing draft across accidental browser refreshes
+  useEffect(() => {
+    try {
+      const rawDraft = sessionStorage.getItem(ACTIVE_DRAFT_KEY);
+      if (rawDraft) {
+        const d = JSON.parse(rawDraft);
+        if (d && Array.isArray(d.cart) && d.cart.length > 0) {
+          setCart(d.cart.map(normaliseLine));
+          if (d.scannedPieces) setScannedPieces(d.scannedPieces);
+          if (d.lineSpot) setLineSpot(d.lineSpot);
+          if (d.discountType === 'fixed' || d.discountType === 'percent') setDiscountType(d.discountType);
+          if (typeof d.discountInput === 'string') setDiscountInput(d.discountInput);
+          if (typeof d.customerName === 'string') setCustomerName(d.customerName);
+          if (typeof d.customerPhone === 'string') setCustomerPhone(d.customerPhone);
+          if (['cash', 'upi', 'card', 'split'].includes(d.payMode)) setPayMode(d.payMode);
+          if (d.tenders) setTenders(d.tenders);
+          if (typeof d.cashReceived === 'number') setCashReceived(d.cashReceived);
+          if (typeof d.cashReceivedEdited === 'boolean') setCashReceivedEdited(d.cashReceivedEdited);
+          if (typeof d.upiRef === 'string') setUpiRef(d.upiRef);
+          if (typeof d.cardRef === 'string') setCardRef(d.cardRef);
+          if (typeof d.bankChecked === 'boolean') setBankChecked(d.bankChecked);
+        }
+      }
+    } catch {}
+    draftHydratedRef.current = true;
+  }, []);
+
+  useEffect(() => {
+    if (!draftHydratedRef.current) return;
+    try {
+      if (cart.length === 0 && !customerName && !customerPhone && !discountInput) {
+        sessionStorage.removeItem(ACTIVE_DRAFT_KEY);
+        return;
+      }
+      sessionStorage.setItem(
+        ACTIVE_DRAFT_KEY,
+        JSON.stringify({
+          cart,
+          scannedPieces,
+          lineSpot,
+          discountType,
+          discountInput,
+          customerName,
+          customerPhone,
+          payMode,
+          tenders,
+          cashReceived,
+          cashReceivedEdited,
+          upiRef,
+          cardRef,
+          bankChecked,
+        }),
+      );
+    } catch {}
+  }, [
+    cart,
+    scannedPieces,
+    lineSpot,
+    discountType,
+    discountInput,
+    customerName,
+    customerPhone,
+    payMode,
+    tenders,
+    cashReceived,
+    cashReceivedEdited,
+    upiRef,
+    cardRef,
+    bankChecked,
+  ]);
 
   // Load held bills from localStorage on mount & listen to multi-tab storage sync
   useEffect(() => {
@@ -320,7 +400,6 @@ export function POS({ profile }: { profile: Profile }) {
       if (!prefsApplied.current) {
         prefsApplied.current = true;
         if (['cash', 'upi', 'card'].includes(nextSettings.default_pay_mode)) setPayMode(nextSettings.default_pay_mode);
-        if (typeof nextSettings.auto_print === 'boolean') setAutoPrint(nextSettings.auto_print);
       }
       if (!gstEditingRef.current) {
         const rate = Math.round(Number(nextSettings.tax_bps || 0) / 100);
@@ -1143,13 +1222,20 @@ export function POS({ profile }: { profile: Profile }) {
   async function openBill(
     id: string,
     triggerPrint = false,
-    extraMeta?: { discount_type_label?: string; whatsapp?: boolean },
+    extraMeta?: { discount_type_label?: string; whatsapp?: boolean; print_status?: 'not_printed' | 'dialog_opened'; print_at?: string | null },
   ) {
     try {
       const r = await api<Row>(`/api/erp/pos_sale?id=${id}`);
       if (!r.rows[0]) throw new Error('Bill not found.');
       if (extraMeta?.whatsapp && waEnabled.current) {
         setWaPrompt({ phone: String(r.rows[0].customer_phone || ''), text: billWhatsAppText(r.rows[0]) });
+      }
+      if (extraMeta?.print_status) {
+        setPreviewPrintStatus(extraMeta.print_status);
+        setPreviewPrintAt(extraMeta.print_at ?? null);
+      } else {
+        setPreviewPrintStatus('not_printed');
+        setPreviewPrintAt(null);
       }
       setReceipt({
         ...r.rows[0],
@@ -1161,6 +1247,8 @@ export function POS({ profile }: { profile: Profile }) {
       setTimeout(() => {
         receiptRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         if (triggerPrint) {
+          setPreviewPrintStatus('dialog_opened');
+          setPreviewPrintAt(new Date().toISOString());
           window.print();
         }
       }, 120);
@@ -1169,15 +1257,29 @@ export function POS({ profile }: { profile: Profile }) {
     }
   }
 
-  function printDraftBill() {
+  function buildBillPreview(triggerPrint = false) {
     if (!cart.length || !activeTotals) return;
     const draftItems = cart.map((line) => {
       const p = catalog.find((item) => item.id === line.product_id);
       const eachPaise = p ? unitPrice(p as any) : 0;
+      const opts = p ? colourOptions(p) : [];
+      const resolvedColours = Object.entries(line.colours || {})
+        .filter(([, q]) => q > 0)
+        .map(([k, q]) => {
+          const found = k === UNDEF ? null : opts.find((c) => c.key === k);
+          return {
+            colour_id: k === UNDEF ? null : k,
+            colour: found?.label || '',
+            quantity: q,
+          };
+        });
       return {
         product_id: line.product_id,
         name: p?.name || line.product_id,
         sku: p?.sku || '',
+        barcode: p?.barcode || p?.sku || '',
+        colours: resolvedColours,
+        pieces: scannedPieces[line.product_id] || [],
         quantity: line.quantity,
         unit_paise: eachPaise,
         line_paise: eachPaise * line.quantity,
@@ -1185,16 +1287,31 @@ export function POS({ profile }: { profile: Profile }) {
     });
     const activeTenders = (['cash', 'upi', 'card'] as const)
       .filter((m) => Number(tenders[m]) > 0)
-      .map((method) => ({ method, amount_paise: Number(tenders[method]) }));
+      .map((method) => ({
+        method,
+        amount_paise: Number(tenders[method]),
+        reference: method === 'upi' ? upiRef.trim() : method === 'card' ? cardRef.trim() : '',
+      }));
 
+    const maxSerial = bills.reduce((mx, b) => {
+      const n = Number(b.number) || Number(String(b.invoice_no || '').match(/(\d+)$/)?.[1] || 0);
+      return Math.max(mx, n);
+    }, 0);
+    const nextInvoicePreview = `${settings.invoice_prefix || 'MS-POS'}-${String(maxSerial + 1).padStart(6, '0')} (Preview)`;
+
+    setPreviewIdempotencyKey((prev) => prev || crypto.randomUUID());
+    setPreviewPrintStatus('not_printed');
+    setPreviewPrintAt(null);
     setReceipt({
       id: 'DRAFT-PREVIEW',
       isDraft: true,
-      invoice_no: `${settings.invoice_prefix || 'MS-POS'}-PREVIEW`,
+      invoice_no: nextInvoicePreview,
       created_at: new Date().toISOString(),
-      status: 'draft',
+      status: 'pending_confirmation',
       customer_name: customerName.trim(),
       customer_phone: customerPhone.trim(),
+      customer_code: 'Walk-in / Counter',
+      cashier_name: profile.display_name || profile.email || '',
       business: {
         business_name: settings.business_name || 'மகரந்தம் சில்க்ஸ்',
         business_english: settings.business_english || 'MAGARANTHAM SILKS',
@@ -1220,8 +1337,82 @@ export function POS({ profile }: { profile: Profile }) {
     setReturning(false);
     setTimeout(() => {
       receiptRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      window.print();
+      if (triggerPrint) {
+        setPreviewPrintStatus('dialog_opened');
+        setPreviewPrintAt(new Date().toISOString());
+        window.print();
+      }
     }, 120);
+  }
+
+  async function confirmAndCompleteBill() {
+    if (confirmingRef.current || !canComplete) return;
+    confirmingRef.current = true;
+    setConfirmingBill(true);
+    const idempotencyKey = previewIdempotencyKey || crypto.randomUUID();
+    if (!previewIdempotencyKey) setPreviewIdempotencyKey(idempotencyKey);
+
+    try {
+      const paymentLines = (['cash', 'upi', 'card'] as const)
+        .filter((m) => Number(tenders[m]) > 0)
+        .map((method) => ({
+          method,
+          amount_paise: Number(tenders[method]),
+          reference: method === 'upi' ? upiRef.trim() : method === 'card' ? cardRef.trim() : '',
+        }));
+
+      const savedDiscountLabel = [offerInfo.paise > 0 ? 'Offer' : '', discountTypeLabel].filter(Boolean).join(' + ');
+      const serverDiscountReason =
+        discount > 0
+          ? [
+              ...spotLines.map((l) => `Spot ${l.pct}% on ${l.name} (${money(l.paise)})`),
+              rawDiscountPaise > 0
+                ? discountType === 'percent'
+                  ? `Bill ${parsedDiscountNum}% (${money(rawDiscountPaise)})`
+                  : `Bill amount off (${money(rawDiscountPaise)})`
+                : '',
+            ]
+              .filter(Boolean)
+              .join('; ')
+              .slice(0, 300)
+          : '';
+
+      const carriedPrintStatus = previewPrintStatus;
+      const carriedPrintAt = previewPrintAt;
+
+      const result = await api<Row>('/api/erp/pos_sale', {
+        key: idempotencyKey,
+        cart: serverCart(cart),
+        customer: {
+          name: customerName.trim(),
+          phone: customerPhone.trim(),
+          discount_reason: serverDiscountReason,
+        },
+        discount_paise: discount,
+        tenders: paymentLines,
+        cash_received_paise: cashReceived,
+        bank_checked: bankChecked,
+      });
+
+      if (result?.id) {
+        clearBill();
+        formRef.current?.reset();
+        await load();
+        await loadBills();
+        notice('Bill confirmed and completed. Inventory updated.');
+        await openBill(String(result.id), false, {
+          discount_type_label: savedDiscountLabel,
+          whatsapp: true,
+          print_status: carriedPrintStatus,
+          print_at: carriedPrintAt,
+        });
+      }
+    } catch (err) {
+      notice((err as Error).message || 'Could not complete bill. Please verify and try again.');
+    } finally {
+      confirmingRef.current = false;
+      setConfirmingBill(false);
+    }
   }
 
   /** Remove one piece of a colour (or, without a colour, undefined first then the last colour). */
@@ -1294,7 +1485,16 @@ export function POS({ profile }: { profile: Profile }) {
     setTenders({ cash: 0, upi: 0, card: 0 });
     setCashReceived(0);
     setCashReceivedEdited(false);
+    setUpiRef('');
+    setCardRef('');
+    setBankChecked(false);
+    setPreviewIdempotencyKey(null);
+    setPreviewPrintStatus('not_printed');
+    setPreviewPrintAt(null);
     setLastScanned(null);
+    try {
+      sessionStorage.removeItem(ACTIVE_DRAFT_KEY);
+    } catch {}
     scannerRef.current?.focus();
   }
 
@@ -1556,6 +1756,7 @@ export function POS({ profile }: { profile: Profile }) {
 
   const canComplete =
     !busy &&
+    !confirmingBill &&
     !savingGst &&
     !discountError &&
     Boolean(settings.enabled) &&
@@ -2923,58 +3124,10 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
           <form
             ref={formRef}
             className="pos-checkout-form"
-            onSubmit={async (e) => {
+            onSubmit={(e) => {
               e.preventDefault();
-              if (!quote) return;
-              const form = e.currentTarget;
-              const f = new FormData(form);
-              const paymentLines = (['cash', 'upi', 'card'] as const)
-                .filter((m) => Number(tenders[m]) > 0)
-                .map((method) => ({
-                  method,
-                  amount_paise: Number(tenders[method]),
-                  reference: String(f.get(`${method}_reference`) || ''),
-                }));
-
-              const savedDiscountLabel = [offerInfo.paise > 0 ? 'Offer' : '', discountTypeLabel].filter(Boolean).join(' + ');
-              const serverDiscountReason =
-                discount > 0
-                  ? [
-                    ...spotLines.map((l) => `Spot ${l.pct}% on ${l.name} (${money(l.paise)})`),
-                    rawDiscountPaise > 0
-                      ? discountType === 'percent'
-                        ? `Bill ${parsedDiscountNum}% (${money(rawDiscountPaise)})`
-                        : `Bill amount off (${money(rawDiscountPaise)})`
-                      : '',
-                  ]
-                    .filter(Boolean)
-                    .join('; ')
-                    .slice(0, 300)
-                  : '';
-
-              const result = await send('pos_sale', {
-                cart: serverCart(cart),
-                customer: {
-                  name: customerName.trim(),
-                  phone: customerPhone.trim(),
-                  discount_reason: serverDiscountReason,
-                },
-                discount_paise: discount,
-                tenders: paymentLines,
-                cash_received_paise: cashReceived,
-                bank_checked: f.get('bank_checked') === 'on',
-              });
-
-              if (result) {
-                clearBill();
-                form.reset();
-                await load();
-                await loadBills();
-                await openBill(String(result.id), autoPrint, {
-                  discount_type_label: savedDiscountLabel,
-                  whatsapp: true,
-                });
-              }
+              if (!quote || !canComplete) return;
+              buildBillPreview(false);
             }}
           >
             {/* Lower 2-Column Responsive Grid */}
@@ -3258,6 +3411,8 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                         required
                         minLength={6}
                         maxLength={100}
+                        value={upiRef}
+                        onChange={(e) => setUpiRef(e.target.value)}
                         placeholder="Enter UPI Ref / UTR number (min 6 chars)"
                       />
                     </label>
@@ -3272,6 +3427,8 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                         required
                         minLength={6}
                         maxLength={100}
+                        value={cardRef}
+                        onChange={(e) => setCardRef(e.target.value)}
                         placeholder="Enter Card approval / RRN number (min 6 chars)"
                       />
                     </label>
@@ -3279,7 +3436,13 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
 
                   {hasNonCash && (
                     <label className="checkbox-item pos-verify-check" style={{ marginTop: 8 }}>
-                      <input name="bank_checked" type="checkbox" required />
+                      <input
+                        name="bank_checked"
+                        type="checkbox"
+                        required
+                        checked={bankChecked}
+                        onChange={(e) => setBankChecked(e.target.checked)}
+                      />
                       <span>
                         I verified the exact UPI/Card amount on the merchant terminal.
                       </span>
@@ -3483,23 +3646,23 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
               </div>
             </div>
 
-            {/* Bottom Action Row (Complete Bill & Print Controls) */}
+            {/* Bottom Action Row (Complete Bill → Preview) */}
             <div className="pos-bottom-bar">
               <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
                 <button
                   type="button"
                   className="button outline-btn pos-print-draft-btn"
-                  disabled={cart.length === 0 || busy}
-                  onClick={printDraftBill}
-                  style={{ minWidth: 110, height: 42, padding: '0 16px', fontSize: 13.5, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
-                  title="Print quotation or draft slip before completing"
+                  disabled={cart.length === 0 || busy || confirmingBill}
+                  onClick={() => buildBillPreview(false)}
+                  style={{ minWidth: 120, height: 42, padding: '0 16px', fontSize: 13.5, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+                  title="Open Bill Preview before finalizing"
                 >
-                  <Icon name="printer" /> Print Bill
+                  <Icon name="receipt" /> Preview Bill
                 </button>
                 <button
                   type="button"
                   className="button outline-btn"
-                  disabled={cart.length === 0 || busy}
+                  disabled={cart.length === 0 || busy || confirmingBill}
                   onClick={handleOpenHoldModal}
                   style={{
                     minWidth: 110,
@@ -3519,32 +3682,22 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                 >
                   ⏸ Hold Bill (F4)
                 </button>
-                <label className="checkbox-item" style={{ fontSize: 12.5, color: '#555', cursor: 'pointer', marginLeft: 6, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                  <input
-                    type="checkbox"
-                    checked={autoPrint}
-                    onChange={(e) => setAutoPrint(e.target.checked)}
-                  />
-                  <span>Auto-open print dialog</span>
-                </label>
               </div>
 
               <button
                 type="submit"
                 className="pos-complete-full-btn"
                 disabled={!canComplete}
-                title="Complete bill, generate invoice and update stock (Shortcut: F10)"
+                title="Open Bill Preview to verify, print, and confirm bill (Shortcut: F10)"
               >
-                {busy ? (
-                  'Saving Bill & Updating Stock…'
+                {confirmingBill || busy ? (
+                  'Processing…'
                 ) : (
                   <>
                     <span style={{ fontSize: 16 }}>✓</span>
                     <span>
                       {total > 0
-                        ? autoPrint
-                          ? `Complete & Print Bill (F10) · ${money(total)}`
-                          : `Complete Bill (F10) · ${money(total)}`
+                        ? `Complete Bill (F10) · ${money(total)}`
                         : 'Complete Bill (F10)'}
                     </span>
                   </>
@@ -3575,53 +3728,134 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
             <section ref={receiptRef} className="pos-receipt-section" style={{ margin: 0, border: 0, boxShadow: 'none' }}>
           <div className="pos-receipt-controls">
             <div>
-              <span className="modal-eyebrow">✦ GENERATED POS INVOICE</span>
+              <span className="modal-eyebrow">
+                {receipt.isDraft
+                  ? '✦ STEP 2: BILL PREVIEW & VERIFICATION'
+                  : '✦ GENERATED POS INVOICE'}
+              </span>
               <h3 className="pos-panel-title">{receipt.invoice_no}</h3>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
+                <span
+                  style={{
+                    fontSize: 11.5,
+                    fontWeight: 700,
+                    padding: '3px 9px',
+                    borderRadius: 999,
+                    background: receipt.isDraft ? '#FEF3C7' : receipt.status === 'returned' ? '#FEE2E2' : '#DCFCE7',
+                    color: receipt.isDraft ? '#92400E' : receipt.status === 'returned' ? '#991B1B' : '#166534',
+                  }}
+                >
+                  Bill Status: {receipt.isDraft ? 'Pending Confirmation (Not Finalized)' : receipt.status === 'returned' ? 'Returned' : 'Completed & Paid'}
+                </span>
+                <span
+                  style={{
+                    fontSize: 11.5,
+                    fontWeight: 600,
+                    padding: '3px 9px',
+                    borderRadius: 999,
+                    background: previewPrintStatus === 'dialog_opened' ? '#E0F2FE' : '#F3F4F6',
+                    color: previewPrintStatus === 'dialog_opened' ? '#075985' : '#4B5563',
+                  }}
+                >
+                  Print Status: {previewPrintStatus === 'dialog_opened' ? 'Print Dialog Opened' : 'Not Printed'}
+                </span>
+              </div>
             </div>
             <div className="pos-receipt-btns">
-              <button
-                type="button"
-                className="button"
-                onClick={() => window.print()}
-              >
-                <Icon name="printer" /> Print Receipt
-              </button>
-              <button
-                type="button"
-                className="button gold-btn"
-                onClick={() => downloadReceiptPdf(receipt)}
-              >
-                ⬇ Download PDF
-              </button>
-              <button
-                type="button"
-                className="button outline-btn"
-                onClick={() => setWaPrompt({ phone: String(receipt.customer_phone || ''), text: billWhatsAppText(receipt) })}
-              >
-                <Icon name="message" /> Send on WhatsApp
-              </button>
-              {profile.role !== 'billing' &&
-                (profile.role === 'superadmin' ||
-                  profile.permissions.includes('inventory')) &&
-                receipt.status === 'completed' && (
+              {receipt.isDraft ? (
+                <>
                   <button
                     type="button"
                     className="button outline-btn"
-                    onClick={() => setReturning((v) => !v)}
+                    disabled={confirmingBill}
+                    onClick={() => {
+                      setReceipt(null);
+                      setReturning(false);
+                    }}
                   >
-                    {returning ? 'Cancel Return' : 'Record Full Return'}
+                    ← Back to Billing / Edit Bill
                   </button>
-                )}
-              <button
-                type="button"
-                className="button outline-btn"
-                onClick={() => {
-                  setReceipt(null);
-                  setReturning(false);
-                }}
-              >
-                Close
-              </button>
+                  <button
+                    type="button"
+                    className="button outline-btn"
+                    disabled={confirmingBill}
+                    onClick={() => {
+                      setPreviewPrintStatus('dialog_opened');
+                      setPreviewPrintAt(new Date().toISOString());
+                      window.print();
+                    }}
+                  >
+                    <Icon name="printer" /> Print Bill
+                  </button>
+                  <button
+                    type="button"
+                    className="button outline-btn"
+                    disabled={confirmingBill}
+                    onClick={() => downloadReceiptPdf(receipt)}
+                  >
+                    ⬇ Download PDF
+                  </button>
+                  <button
+                    type="button"
+                    className="button"
+                    style={{ background: '#15803D', borderColor: '#15803D', color: '#FFFFFF', fontWeight: 700 }}
+                    disabled={confirmingBill || busy}
+                    onClick={() => void confirmAndCompleteBill()}
+                  >
+                    {confirmingBill ? 'Confirming & Saving…' : '✓ Confirm & Complete'}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="button"
+                    onClick={() => {
+                      setPreviewPrintStatus('dialog_opened');
+                      setPreviewPrintAt(new Date().toISOString());
+                      window.print();
+                    }}
+                  >
+                    <Icon name="printer" /> Print Bill
+                  </button>
+                  <button
+                    type="button"
+                    className="button gold-btn"
+                    onClick={() => downloadReceiptPdf(receipt)}
+                  >
+                    ⬇ Download PDF
+                  </button>
+                  <button
+                    type="button"
+                    className="button outline-btn"
+                    onClick={() => setWaPrompt({ phone: String(receipt.customer_phone || ''), text: billWhatsAppText(receipt) })}
+                  >
+                    <Icon name="message" /> Send on WhatsApp
+                  </button>
+                  {profile.role !== 'billing' &&
+                    (profile.role === 'superadmin' ||
+                      profile.permissions.includes('inventory')) &&
+                    receipt.status === 'completed' && (
+                      <button
+                        type="button"
+                        className="button outline-btn"
+                        onClick={() => setReturning((v) => !v)}
+                      >
+                        {returning ? 'Cancel Return' : 'Record Full Return'}
+                      </button>
+                    )}
+                  <button
+                    type="button"
+                    className="button outline-btn"
+                    onClick={() => {
+                      setReceipt(null);
+                      setReturning(false);
+                    }}
+                  >
+                    Close
+                  </button>
+                </>
+              )}
             </div>
           </div>
 
@@ -4345,6 +4579,11 @@ export function Receipt({ sale: s }: { sale: Row }) {
     >
       {/* 1. Store Header */}
       <div className="pos-receipt-header">
+        <img
+          src="/assets/brand-logo.png"
+          alt="Magarantham Silks"
+          style={{ width: 42, height: 42, objectFit: 'contain', margin: '0 auto 4px', display: 'block', borderRadius: 6 }}
+        />
         <h2 className="pos-receipt-store-tamil">{s.business?.business_name || 'மகரந்தம் சில்க்ஸ்'}</h2>
         <b className="pos-receipt-store-english">{s.business?.business_english || 'MAGARANTHAM SILKS'}</b>
         {s.business?.address ? (
@@ -4359,7 +4598,7 @@ export function Receipt({ sale: s }: { sale: Row }) {
       {/* 2. Document Title Badge */}
       <div className="receipt-doc-title">
         {s.isDraft
-          ? '★ BILL PREVIEW (NOT SAVED) ★'
+          ? '★ BILL PREVIEW (PENDING CONFIRMATION) ★'
           : taxPaise > 0 || gstPct > 0
             ? 'TAX INVOICE (GST)'
             : 'RETAIL CASH MEMO'}
@@ -4381,9 +4620,16 @@ export function Receipt({ sale: s }: { sale: Row }) {
           <span><strong>Customer:</strong> {s.customer_name || 'Walk-in customer'}</span>
           <span><strong>Time:</strong> {timeFormatted}</span>
         </div>
-        {s.customer_phone ? (
+        <div className="pos-receipt-meta-row">
+          {s.customer_phone ? <span><strong>Mobile:</strong> {s.customer_phone}</span> : <span><strong>Customer ID:</strong> {s.customer_code || 'Walk-in'}</span>}
+          <span>
+            <strong>Payment:</strong>{' '}
+            {s.isDraft ? 'Pending' : s.status === 'returned' ? 'Returned' : 'Paid'}
+          </span>
+        </div>
+        {s.customer_phone && s.customer_code ? (
           <div className="pos-receipt-meta-row">
-            <span><strong>Mobile:</strong> {s.customer_phone}</span>
+            <span><strong>Customer ID:</strong> {s.customer_code}</span>
             {s.cashier_name ? <span><strong>Cashier:</strong> {s.cashier_name}</span> : null}
           </div>
         ) : s.cashier_name ? (
