@@ -318,9 +318,12 @@
 .luxury-admin-shell .ms-today-metric:nth-child(4) .ms-today-icon { background: #fdf1df; color: #a35c06; }
 
 /* POS history: the action buttons stay on screen (pinned right) and wrap instead of being cut off */
-.pos-bill-actions { display: flex; flex-wrap: nowrap; justify-content: flex-end; align-items: center; gap: 6px; white-space: nowrap; }
-.pos-bills-table th, .pos-bills-table td { padding: 10px 10px; }
-.pos-bills-table .pos-actions-col { position: static; text-align: right; white-space: nowrap; width: 1%; padding-left: 14px; }
+.pos-bills-table-wrap { overflow-x: hidden; }
+@media (max-width: 960px) { .pos-bills-table-wrap { overflow-x: auto; } }
+.pos-bill-actions { display: flex; flex-wrap: nowrap; justify-content: flex-end; align-items: center; gap: 5px; white-space: nowrap; }
+.pos-bill-actions .mini-btn { padding: 5px 9px; font-size: 12px; }
+.pos-bills-table th, .pos-bills-table td { padding: 10px 8px; }
+.pos-bills-table .pos-actions-col { position: static; text-align: right; white-space: nowrap; width: 1%; padding-left: 10px; }
 .pos-bills-table th.pos-actions-col { background: #faf5ef; text-align: right !important; }
 .pos-bill-actions button[aria-label^="Delete"] { color: #b42318 !important; border-color: #f2a8a0 !important; background: #fff5f4 !important; }
 .luxury-admin-shell .cat-modal-card button.button.outline-btn[data-danger="all"] { background: #b42318 !important; color: #fff !important; border-color: #b42318 !important; }

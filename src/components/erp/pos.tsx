@@ -2060,7 +2060,7 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
             </button>
           )}
         </div>
-        <div className="pos-bills-table-wrap" style={{ width: '100%', overflowX: 'auto' }}>
+        <div className="pos-bills-table-wrap" style={{ width: '100%' }}>
           <table className="luxury-table pos-bills-table" style={{ width: '100%', tableLayout: 'auto' }}>
             <thead>
               <tr>
@@ -2069,7 +2069,7 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                 <th>Sarees Bought</th>
                 <th style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>Total</th>
                 <th style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>Paid</th>
-                <th style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>Change Returned</th>
+                <th style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>Change</th>
                 <th className="pos-actions-col">Action</th>
               </tr>
             </thead>
@@ -4076,8 +4076,8 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
           <div
             className="cat-modal-card"
             style={{
-              maxWidth: 1200,
-              width: '96%',
+              maxWidth: 1380,
+              width: '98%',
               maxHeight: '90vh',
               display: 'flex',
               flexDirection: 'column',
