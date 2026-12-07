@@ -3010,6 +3010,56 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                               <strong className="pos-table-item-name">
                                 {p?.name || line.product_id}
                               </strong>
+                              {(() => {
+                                if (!p || !Array.isArray(p.colours) || p.colours.length === 0) return null;
+                                const opts = colourOptions(p, line);
+                                const chosen = Object.entries(line.colours || {})
+                                  .filter(([, n]) => Number(n) > 0)
+                                  .map(([k, n]) => {
+                                    const found = k === UNDEF ? null : opts.find((o) => o.key === k);
+                                    return {
+                                      key: k,
+                                      label: found ? found.label : k === UNDEF ? 'Colour not set' : k,
+                                      hex: found?.hex || '',
+                                      qty: Number(n),
+                                    };
+                                  });
+                                if (chosen.length === 0) return null;
+                                return (
+                                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
+                                    {chosen.map((c) => (
+                                      <span
+                                        key={c.key}
+                                        style={{
+                                          display: 'inline-flex',
+                                          alignItems: 'center',
+                                          gap: 5,
+                                          fontSize: 11.5,
+                                          fontWeight: 600,
+                                          padding: '2px 8px',
+                                          borderRadius: 999,
+                                          background: '#FAF3EA',
+                                          border: '1px solid #EAD5C0',
+                                          color: '#6B4F47',
+                                        }}
+                                      >
+                                        {c.hex && (
+                                          <i
+                                            style={{
+                                              width: 8,
+                                              height: 8,
+                                              borderRadius: '50%',
+                                              background: c.hex,
+                                              display: 'inline-block',
+                                            }}
+                                          />
+                                        )}
+                                        {c.label}{chosen.length > 1 || c.qty > 1 ? ` × ${c.qty}` : ''}
+                                      </span>
+                                    ))}
+                                  </div>
+                                );
+                              })()}
                               {linePieces.length > 0 && (
                                 <div className="pos-table-piece-chips">
                                   {linePieces.map((code) => (
