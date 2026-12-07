@@ -297,6 +297,7 @@ export const adminNav = [
   ["purchases", "Purchases", "purchases"],
   ["suppliers", "Suppliers", "purchases"],
   ["orders", "Online orders", "orders"],
+  ["customers", "Customer Accounts", "superadmin"],
   ["employees", "All Employees", "superadmin"],
   ["staff-logins", "Staff Logins", "superadmin"],
   ["employee-new", "Add Employee", "superadmin"],

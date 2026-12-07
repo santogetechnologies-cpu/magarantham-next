@@ -14,7 +14,9 @@ import {
   captcha,
 } from "@/lib/server";
 import { indiaDate } from "@/lib/barcode";
-import { supabasePublicKey, supabaseUrl } from "@/lib/env";
+import { resendApiKey, siteBaseUrl, supabasePublicKey, supabaseUrl } from "@/lib/env";
+import { sendPasswordChangedEmail, sendPasswordResetEmail } from "@/lib/email";
+import { ensureCustomerCode, generateRecoveryCallbackUrl, sendAndTrackCustomerWelcomeEmail } from "@/lib/customer-accounts";
 const credentials = z.object({
   email: z.email().max(254),
   password: z.string().min(6).max(128),
@@ -132,12 +134,14 @@ export async function POST(
       await rate(req, "registration", "", 10, 3600);
       await rate(req, "registration-email", email, 5, 3600);
       await captcha(p.captcha_token, req);
-      const { error: createErr } = await service().auth.admin.createUser({
+      const displayName = p.name || email.split("@")[0].slice(0, 80);
+      const reqOrigin = new URL(req.url).origin;
+      const { data: createdUser, error: createErr } = await service().auth.admin.createUser({
         email,
         password: p.password,
         email_confirm: true,
         app_metadata: { store_role: "customer" },
-        user_metadata: { name: p.name || email.split("@")[0].slice(0, 80) },
+        user_metadata: { name: displayName },
       });
       if (createErr) {
         const msg = createErr.message?.toLowerCase().includes("already")
@@ -145,43 +149,147 @@ export async function POST(
           : createErr.message || "Could not create account. Please try again.";
         throw new Fault(400, "REGISTRATION_FAILED", msg);
       }
+      let customerCode = "";
+      let emailSent = false;
+      if (createdUser?.user?.id) {
+        const userId = createdUser.user.id;
+        try {
+          customerCode = await ensureCustomerCode(userId);
+          try {
+            await service()
+              .from("profiles")
+              .update({ customer_code: customerCode })
+              .eq("id", userId);
+          } catch {}
+          const emailRes = await sendAndTrackCustomerWelcomeEmail({
+            userId,
+            email,
+            customerName: displayName,
+            customerCode,
+            includePasswordSetup: false,
+            fallbackOrigin: reqOrigin,
+            idempotencyKey: `welcome-register:${userId}`,
+          });
+          emailSent = emailRes.ok;
+        } catch {}
+      }
       const { error: signInErr } = await auth.auth.signInWithPassword({
         email,
         password: p.password,
       });
       if (signInErr) {
         return ok({
-          message: "Account created successfully! Please log in with your email and password.",
+          customer_code: customerCode,
+          email_status: emailSent ? "sent" : "failed",
+          message: emailSent
+            ? "Account created and welcome email sent! Please log in with your email and password."
+            : "Account created successfully! Please log in with your email and password.",
           redirect: "/login",
         });
       }
       return ok({
-        message: "Account created successfully!",
+        customer_code: customerCode,
+        email_status: emailSent ? "sent" : "failed",
+        message: emailSent
+          ? "Account created successfully! Welcome email sent to your inbox."
+          : "Account created successfully!",
         redirect: "/",
       });
     }
     if (action === "resend") {
       const p = z.object({ email: z.email() }).strict().parse(data);
-      await rate(req, "resend", p.email, 3, 3600);
-      await auth.auth.resend({
-        type: "signup",
-        email: p.email,
-        options: {
-          emailRedirectTo: `${process.env.NEXT_PUBLIC_SITE_URL}/auth/callback`,
-        },
-      });
+      const email = p.email.trim().toLowerCase();
+      await rate(req, "resend", email, 3, 3600);
+      if (resendApiKey()) {
+        try {
+          const db = service();
+          const { data: prof } = await db
+            .from("profiles")
+            .select("*")
+            .ilike("email", email)
+            .eq("role", "customer")
+            .maybeSingle();
+          if (prof?.id) {
+            const customerCode = await ensureCustomerCode(prof.id, prof.customer_code);
+            await sendAndTrackCustomerWelcomeEmail({
+              userId: prof.id,
+              email,
+              customerName: String(prof.display_name || email.split("@")[0]),
+              customerCode,
+              includePasswordSetup: false,
+              fallbackOrigin: new URL(req.url).origin,
+              idempotencyKey: `welcome-self-resend:${prof.id}:${Math.floor(Date.now() / 15000)}`,
+            });
+          }
+        } catch {}
+      } else {
+        await auth.auth.resend({
+          type: "signup",
+          email,
+          options: {
+            emailRedirectTo: `${process.env.NEXT_PUBLIC_SITE_URL}/auth/callback`,
+          },
+        });
+      }
       return ok({
-        message: "If confirmation is needed, an email has been sent.",
+        message: "If an account exists for this email, a welcome email has been sent.",
       });
     }
     if (action === "forgot") {
-      const p = z.object({ email: z.email() }).strict().parse(data);
-      await rate(req, "reset", p.email, 3, 3600);
-      await auth.auth.resetPasswordForEmail(p.email, {
-        redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL}/auth/callback?next=/reset-password`,
-      });
+      const p = z.object({ email: z.email("Enter a valid email address").max(254) }).strict().parse(data);
+      const email = p.email.trim().toLowerCase();
+      const hasClientIp = Boolean(
+        process.env.TRUSTED_IP_HEADER
+          ? req.headers.get(process.env.TRUSTED_IP_HEADER)
+          : req.headers.get("x-vercel-forwarded-for") ||
+              req.headers.get("x-real-ip") ||
+              req.headers.get("x-forwarded-for"),
+      );
+      if (hasClientIp) {
+        await rate(req, "reset-ip", "", 30, 3600);
+      }
+      await rate(req, "reset", email, 5, 900);
+      const reqOrigin = new URL(req.url).origin;
+
+      if (resendApiKey()) {
+        try {
+          const resetUrl = await generateRecoveryCallbackUrl(email, reqOrigin);
+          if (resetUrl) {
+            const { data: prof } = await service()
+              .from("profiles")
+              .select("id,display_name")
+              .ilike("email", email)
+              .maybeSingle();
+            await sendPasswordResetEmail({
+              to: email,
+              customerName: prof?.display_name || "",
+              resetUrl,
+              fallbackOrigin: reqOrigin,
+              idempotencyKey: `pwd-reset:${email}:${Math.floor(Date.now() / 15000)}`,
+            });
+            try {
+              await service().from("audit_log").insert({
+                actor_id: prof?.id || null,
+                action: "auth.password_reset_requested",
+                entity: "profiles",
+                entity_id: prof?.id || null,
+                details: { email },
+              });
+            } catch {}
+          }
+        } catch {
+          // Never reveal whether the email exists or expose tokens/errors.
+        }
+      } else {
+        try {
+          await auth.auth.resetPasswordForEmail(email, {
+            redirectTo: `${siteBaseUrl(reqOrigin)}/auth/callback?next=/reset-password`,
+          });
+        } catch {}
+      }
+
       return ok({
-        message: "If the account exists, a reset email has been sent.",
+        message: "If an account exists for this email, a password reset link has been sent.",
       });
     }
     if (action === "logout") {
@@ -205,14 +313,53 @@ export async function POST(
       return ok({ redirect: "/" });
     }
     if (action === "password") {
-      await identity();
+      const session = await identity();
       const p = z
-        .object({ password: z.string().min(6).max(128) })
+        .object({
+          password: z.string().min(6, "Password must be at least 6 characters").max(128),
+          confirm_password: z.string().min(6).max(128).optional(),
+        })
         .strict()
         .parse(data);
-      const { error } = await auth.auth.updateUser(p);
-      if (error) throw new Fault(400, "PASSWORD_UPDATE_FAILED");
-      return ok({ message: "Password updated." });
+      if (p.confirm_password !== undefined && p.confirm_password !== p.password) {
+        throw new Fault(400, "PASSWORD_MISMATCH", "New Password and Confirm New Password do not match.");
+      }
+      const { error } = await auth.auth.updateUser({ password: p.password });
+      if (error) {
+        throw new Fault(
+          400,
+          "PASSWORD_UPDATE_FAILED",
+          error.message || "Could not update password. Your reset session may have expired.",
+        );
+      }
+
+      const reqOrigin = new URL(req.url).origin;
+      if (session.profile.email && resendApiKey()) {
+        try {
+          await sendPasswordChangedEmail({
+            to: session.profile.email,
+            customerName: session.profile.display_name || "",
+            fallbackOrigin: reqOrigin,
+            idempotencyKey: `pwd-changed:${session.user.id}:${Math.floor(Date.now() / 10000)}`,
+          });
+        } catch {}
+      }
+      try {
+        await service().from("audit_log").insert({
+          actor_id: session.user.id,
+          action: "auth.password_changed",
+          entity: "profiles",
+          entity_id: session.user.id,
+          details: { email: session.profile.email },
+        });
+      } catch {}
+
+      await auth.auth.signOut({ scope: "local" }).catch(() => {});
+
+      return ok({
+        message: "Your password has been updated successfully. Redirecting to login…",
+        redirect: "/login?reset=success",
+      });
     }
     if (action === "staff-password") {
       const session = await staff("superadmin");

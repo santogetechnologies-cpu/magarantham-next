@@ -295,7 +295,11 @@ export async function rate(
   seconds = 300,
 ) {
   const header = process.env.TRUSTED_IP_HEADER;
-  const ip = header ? req.headers.get(header) || "unknown" : "shared";
+  const fallbackIp =
+    req.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
+    req.headers.get("x-real-ip")?.trim() ||
+    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  const ip = (header ? req.headers.get(header) : fallbackIp) || "shared";
   const secret =
     process.env.CRON_SECRET ||
     supabaseServiceKey() ||
@@ -312,16 +316,30 @@ export async function rate(
     if (error) {
       console.warn("[rate] RPC fallback:", error.code, error.message);
       if (!checkMemoryRate(key, limit, seconds)) {
-        throw new Fault(429, "TOO_MANY_REQUESTS");
+        throw new Fault(
+          429,
+          "TOO_MANY_REQUESTS",
+          "Too many requests. Please wait a few minutes before trying again.",
+        );
       }
       return;
     }
-    if (!data) throw new Fault(429, "TOO_MANY_REQUESTS");
+    if (!data) {
+      throw new Fault(
+        429,
+        "TOO_MANY_REQUESTS",
+        "Too many requests. Please wait a few minutes before trying again.",
+      );
+    }
   } catch (err) {
     if (err instanceof Fault) throw err;
     console.warn("[rate] exception fallback:", (err as Error).message);
     if (!checkMemoryRate(key, limit, seconds)) {
-      throw new Fault(429, "TOO_MANY_REQUESTS");
+      throw new Fault(
+        429,
+        "TOO_MANY_REQUESTS",
+        "Too many requests. Please wait a few minutes before trying again.",
+      );
     }
   }
 }

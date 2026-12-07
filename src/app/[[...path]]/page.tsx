@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { getStore } from "@/lib/store";
-import { identity, Fault } from "@/lib/server";
+import { identity, authClient, Fault } from "@/lib/server";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -42,7 +42,23 @@ export default async function Page({
     return <CustomerAuthModal isOpen standalone initialTab={initialTab} />;
   }
   if (route === "mfa") return <Mfa />;
-  if (route === "reset-password") return <AuthForm mode={route} />;
+  if (route === "reset-password") {
+    const q = await searchParams;
+    let hasSession = false;
+    try {
+      const auth = await authClient();
+      const { data } = await auth.auth.getUser();
+      hasSession = Boolean(data?.user);
+    } catch {}
+    const errParam = typeof q.error === "string" ? q.error : "";
+    const initialError =
+      errParam === "invalid_or_expired" || errParam === "expired"
+        ? "This password reset link is invalid or has expired. Reset links expire after 1 hour and can only be used once."
+        : !hasSession
+          ? "Your password reset session is missing or has expired. Please request a new reset link."
+          : "";
+    return <AuthForm mode={route} hasSession={hasSession} initialError={initialError} />;
+  }
   if (route === "install") return <PwaInstallPage />;
 
   const store = await getStore();

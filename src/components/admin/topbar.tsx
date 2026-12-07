@@ -37,6 +37,8 @@ function CommandPalette({ profile, open, onClose }: { profile: Profile; open: bo
       list.push({ key: "products", label: `Search sarees for “${q.trim()}”`, href: `/admin/products?search=${encodeURIComponent(q.trim())}`, icon: "layers", group: "Catalogue" });
     if (term && can(profile, "orders"))
       list.push({ key: "orders", label: `Search customers / orders for “${q.trim()}”`, href: `/admin/orders?search=${encodeURIComponent(q.trim())}`, icon: "bag", group: "Orders" });
+    if (term && can(profile, "superadmin"))
+      list.push({ key: "customers", label: `Search customer accounts for “${q.trim()}”`, href: `/admin/customers?search=${encodeURIComponent(q.trim())}`, icon: "users", group: "Customers" });
     if (term && can(profile, "pos"))
       list.push({ key: "pos", label: `Search saree in POS Billing for “${q.trim()}”`, href: `/admin/pos?search=${encodeURIComponent(q.trim())}`, icon: "pos", group: "POS Billing" });
     return list.slice(0, 12);

@@ -21,6 +21,7 @@ export const adminPages: Record<string, { title: string; subtitle: string }> = {
   banners: { title: "Banners", subtitle: "Offer banners for desktop and mobile, placed where you choose." },
   coupons: { title: "Coupons", subtitle: "Coupon codes customers enter at online checkout." },
   bulk: { title: "Bulk Inquiries", subtitle: "Wholesale and event enquiries from the website." },
+  customers: { title: "Customers", subtitle: "Create customer accounts and monitor welcome email delivery status." },
   employees: { title: "Staff", subtitle: "Profiles, salary setup and logins for your team." },
   "employee-new": { title: "Add Staff Member", subtitle: "Register a new employee." },
   attendance: { title: "Attendance", subtitle: "Mark the daily roll call and review the month." },

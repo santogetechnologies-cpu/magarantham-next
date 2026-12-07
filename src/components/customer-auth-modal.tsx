@@ -56,8 +56,18 @@ export function CustomerAuthModal({
 
   useEffect(() => {
     if (isOpen) {
-      setErrorMsg('');
-      setStatusMsg('');
+      let nextErr = '';
+      let nextStatus = '';
+      if (typeof window !== 'undefined') {
+        const qs = new URLSearchParams(window.location.search);
+        if (qs.get('reset') === 'success') {
+          nextStatus = 'Your password has been updated successfully! Please log in with your new password.';
+        } else if (qs.get('error') === 'confirmation' || qs.get('error') === 'setup') {
+          nextErr = 'The verification or sign-in link has expired or is invalid. Please try again.';
+        }
+      }
+      setErrorMsg(nextErr);
+      setStatusMsg(nextStatus);
       api<{ google?: boolean }>('/api/auth/providers')
         .then((res) => setGoogleEnabled(Boolean(res?.google)))
         .catch(() => setGoogleEnabled(false));

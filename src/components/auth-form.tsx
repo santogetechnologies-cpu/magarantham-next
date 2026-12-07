@@ -69,10 +69,18 @@ function getReturnTo(): string | null {
   return null;
 }
 
-export function AuthForm({ mode }: { mode: string }) {
+export function AuthForm({
+  mode,
+  hasSession = true,
+  initialError = "",
+}: {
+  mode: string;
+  hasSession?: boolean;
+  initialError?: string;
+}) {
   const [busy, setBusy] = useState(false),
-    [message, setMessage] = useState(""),
-    [isError, setIsError] = useState(false),
+    [message, setMessage] = useState(initialError),
+    [isError, setIsError] = useState(Boolean(initialError)),
     [googleEnabled, setGoogleEnabled] = useState(false),
     [token, setToken] = useState(""),
     [showPassword, setShowPassword] = useState(false),
@@ -117,9 +125,13 @@ export function AuthForm({ mode }: { mode: string }) {
     const password = String(f.get("password") || "");
     const confirmPassword = String(f.get("confirm_password") || "");
 
-    if (mode === "register" && password !== confirmPassword) {
+    if ((mode === "register" || mode === "reset-password") && password !== confirmPassword) {
       setIsError(true);
-      setMessage("Passwords do not match. Please re-enter carefully.");
+      setMessage(
+        mode === "reset-password"
+          ? "New Password and Confirm New Password do not match."
+          : "Passwords do not match. Please re-enter carefully.",
+      );
       return;
     }
 
@@ -134,7 +146,7 @@ export function AuthForm({ mode }: { mode: string }) {
             : "login";
     const payload =
       action === "password"
-        ? { password }
+        ? { password, confirm_password: confirmPassword }
         : action === "forgot"
           ? { email: f.get("email") }
           : action === "register"
@@ -151,6 +163,14 @@ export function AuthForm({ mode }: { mode: string }) {
         message?: string;
         redirect?: string;
       }>(`/api/auth/${action}`, payload);
+      if (action === "password" && r.redirect) {
+        setIsError(false);
+        setMessage(r.message || "Your password has been updated! Redirecting to login…");
+        setTimeout(() => {
+          window.location.replace(r.redirect!);
+        }, 1200);
+        return;
+      }
       if (r.redirect) {
         if (r.redirect === "/admin") {
           markAdminSessionActive();
@@ -215,6 +235,32 @@ export function AuthForm({ mode }: { mode: string }) {
         <p className="eyebrow">Customer & Admin Sign In</p>
         <h1>{title}</h1>
 
+        {mode === "reset-password" && !hasSession ? (
+          <div className="form-panel">
+            <p
+              role="alert"
+              style={{
+                marginTop: 0,
+                padding: "12px 14px",
+                borderRadius: "8px",
+                background: "#FEF2F2",
+                border: "1px solid #FECACA",
+                color: "#991B1B",
+                fontSize: "13.5px",
+                lineHeight: 1.55,
+              }}
+            >
+              {message || "This password reset link is invalid or has expired. Please request a new reset link."}
+            </p>
+            <Link
+              href="/forgot-password"
+              className="button"
+              style={{ width: "100%", display: "inline-flex", justifyContent: "center" }}
+            >
+              Request New Reset Link →
+            </Link>
+          </div>
+        ) : (
         <form className="form-panel" onSubmit={submit}>
           {mode === "register" && (
             <label>
@@ -244,7 +290,7 @@ export function AuthForm({ mode }: { mode: string }) {
           )}
           {mode !== "forgot-password" && (
             <label>
-              Password
+              {mode === "reset-password" ? "New Password" : "Password"}
               <div className="password-field-wrapper">
                 <input
                   name="password"
@@ -274,9 +320,9 @@ export function AuthForm({ mode }: { mode: string }) {
               </div>
             </label>
           )}
-          {mode === "register" && (
+          {(mode === "register" || mode === "reset-password") && (
             <label>
-              Confirm Password
+              {mode === "reset-password" ? "Confirm New Password" : "Confirm Password"}
               <div className="password-field-wrapper">
                 <input
                   name="confirm_password"
@@ -405,6 +451,7 @@ export function AuthForm({ mode }: { mode: string }) {
             </p>
           )}
         </form>
+        )}
         <div className="auth-links">
           {mode === "login" ? (
             <>

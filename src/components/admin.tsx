@@ -22,6 +22,7 @@ import { CatalogueHierarchyManager } from "./admin/catalogue-hierarchy";
 import { FestivalOffersManager } from "./admin/festival-offers";
 import { PageHeader } from "./admin/page-header";
 import { BannersManager } from "./admin/banners";
+import { CustomerAccountsManager } from "./admin/customers";
 import { OrdersDashboard } from "./admin/orders-dashboard";
 import { PwaInstallPage } from "./pwa-install-page";
 
@@ -230,7 +231,7 @@ export function Admin({
     "overview";
 
   async function load(page = 0) {
-    if (section === "install-app") {
+    if (section === "install-app" || section === "customers") {
       setLoadError("");
       setBusy(false);
       return;
@@ -1319,6 +1320,9 @@ export function Admin({
 
               {/* ORDERS SECTION */}
               {section === "orders" && <OrdersDashboard canDelete={profile.role === "superadmin"} />}
+
+              {/* CUSTOMER ACCOUNTS SECTION */}
+              {section === "customers" && <CustomerAccountsManager initialSearch={searchQueryParam || ""} />}
 
               {/* STAFF & ACCOUNTS SECTION */}
               {(section === "staff" ||

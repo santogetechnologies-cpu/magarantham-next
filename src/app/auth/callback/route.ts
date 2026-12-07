@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { authClient, service } from "@/lib/server";
 import { safeReturn } from "@/lib/core";
+import { resendApiKey } from "@/lib/env";
+import { ensureCustomerCode, sendAndTrackCustomerWelcomeEmail } from "@/lib/customer-accounts";
 export async function GET(req: Request) {
   const u = new URL(req.url);
   const base = process.env.NEXT_PUBLIC_SITE_URL || u.origin;
@@ -22,6 +24,26 @@ export async function GET(req: Request) {
             app_metadata: { store_role: "customer" },
           });
         } catch {}
+        if (user.email && resendApiKey()) {
+          try {
+            const customerCode = await ensureCustomerCode(user.id);
+            const displayName = String(
+              user.user_metadata?.name ||
+                user.user_metadata?.full_name ||
+                user.email.split("@")[0] ||
+                "Valued Customer",
+            );
+            await sendAndTrackCustomerWelcomeEmail({
+              userId: user.id,
+              email: user.email,
+              customerName: displayName,
+              customerCode,
+              includePasswordSetup: false,
+              fallbackOrigin: u.origin,
+              idempotencyKey: `welcome-oauth:${user.id}`,
+            });
+          } catch {}
+        }
       }
     } else if (
       hash &&
@@ -32,9 +54,17 @@ export async function GET(req: Request) {
         type: type as EmailOtpType,
       }));
     else error = true;
-    if (error)
-      return NextResponse.redirect(new URL("/login?error=confirmation", base));
-    const dest = new URL(safeReturn(u.searchParams.get("next")), base);
+    const nextDest = safeReturn(u.searchParams.get("next"));
+    const isRecovery = type === "recovery" || nextDest === "/reset-password";
+    if (error) {
+      return NextResponse.redirect(
+        new URL(
+          isRecovery ? "/reset-password?error=invalid_or_expired" : "/login?error=confirmation",
+          base,
+        ),
+      );
+    }
+    const dest = new URL(nextDest, base);
     if (code && !dest.pathname.startsWith("/admin")) {
       dest.searchParams.set("pwa_login", "1");
     }

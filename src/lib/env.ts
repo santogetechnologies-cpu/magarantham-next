@@ -22,6 +22,23 @@ export const supabasePublicKey = () =>
 export const supabaseServiceKey = () =>
   clean(process.env.SUPABASE_SERVICE_ROLE_KEY) || clean(process.env.SUPABASE_SECRET_KEY);
 
+/** Server-only Resend API key for transactional & auth emails. */
+export const resendApiKey = () => clean(process.env.RESEND_API_KEY);
+
+/** Sender address for transactional & customer emails. */
+export const emailFromAddress = () =>
+  clean(process.env.ORDER_FROM_EMAIL) ||
+  clean(process.env.RESEND_FROM_EMAIL) ||
+  "Magarantham Silks <noreply@magarantham.com>";
+
+/** Canonical site URL for email links and auth redirects. */
+export function siteBaseUrl(fallbackOrigin?: string): string {
+  const configured = clean(process.env.NEXT_PUBLIC_SITE_URL);
+  if (configured) return configured.replace(/\/+$/, "");
+  if (fallbackOrigin) return fallbackOrigin.replace(/\/+$/, "");
+  return "http://localhost:3000";
+}
+
 /** Names of the settings that are missing, for a clear setup message. */
 export function missingSupabaseEnv(): string[] {
   const missing: string[] = [];

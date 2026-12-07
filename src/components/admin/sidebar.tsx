@@ -34,6 +34,7 @@ export const adminNavGroups: NavGroup[] = [
       { key: "", label: "Dashboard", href: "/admin", icon: "grid" },
       { key: "pos", label: "POS Billing", href: "/admin/pos", cap: "pos", icon: "pos" },
       { key: "orders", label: "Online Orders", href: "/admin/orders", cap: "orders", icon: "bag" },
+      { key: "customers", label: "Customer Accounts", href: "/admin/customers", cap: "superadmin", icon: "users" },
     ],
   },
   {
