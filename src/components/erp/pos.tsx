@@ -3021,17 +3021,18 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                       </span>
                       <input
                         id="pos-manual-discount-input"
-                        type="number"
-                        inputMode="numeric"
+                        type="text"
+                        inputMode="decimal"
                         min={0}
                         max={discountType === 'percent' ? 100 : undefined}
-                        step="1"
+                        step="0.01"
                         value={discountInput}
                         placeholder={discountType === 'fixed' ? 'Amount' : '0'}
                         readOnly={discountType === 'fixed' && !isAdmin}
                         title={discountType === 'fixed' && !isAdmin ? 'Only an admin can type a discount amount' : undefined}
                         onKeyDown={(e) => {
-                          if (e.key === '-' || e.key === 'e' || e.key === 'E' || e.key === '+' || e.key === '.' || e.key === ',') {
+                          // Decimals are allowed (e.g. 12.5% or ₹149.50) so sold sarees can be tallied exactly.
+                          if (e.key === '-' || e.key === 'e' || e.key === 'E' || e.key === '+' || e.key === ',') {
                             e.preventDefault();
                           }
                         }}
@@ -3042,6 +3043,8 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
                             return;
                           }
                           if (Number(val) < 0) return;
+                          // At most 2 decimal places: paise for amounts, hundredths of a percent.
+                          if (!/^\d*\.?\d{0,2}$/.test(val)) return;
                           setDiscountInput(val);
                         }}
                         className="pos-discount-input"
