@@ -1,6 +1,6 @@
 export const POS_BUSINESS_DEFAULTS = {
   businessName: "மகரந்தம் சில்க்ஸ்",
-  ownerName: "Letisha Shajini",
+  ownerName: "",
   addressLines: [
     "NMC, No: 265 A-1, Ground Floor,",
     "Parvathipuram, KP Road,",
@@ -24,8 +24,12 @@ export function resolvePosBusiness(raw?: Record<string, unknown> | null): Resolv
   const b = raw || {};
   const businessName = String(b.business_name || "").trim() || POS_BUSINESS_DEFAULTS.businessName;
   const rawOwner = String(b.owner_name || "").trim();
+  const normalizedOwner = rawOwner.toLowerCase();
   const ownerName =
-    rawOwner && rawOwner.toLowerCase() !== "magarantham silks"
+    rawOwner &&
+    normalizedOwner !== "magarantham silks" &&
+    normalizedOwner !== "letisha shajini" &&
+    normalizedOwner !== "leelisha shajini"
       ? rawOwner
       : POS_BUSINESS_DEFAULTS.ownerName;
 

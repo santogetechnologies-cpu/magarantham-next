@@ -373,15 +373,15 @@ export async function generateThermalPosReceiptPdf(
       const taxPaise = Number(sale.tax_paise || 0);
       const gstPct =
         biz.taxBps > 0
-          ? Math.round(biz.taxBps / 100)
+          ? Number((biz.taxBps / 100).toFixed(2))
           : taxPaise > 0 && Number(sale.subtotal_paise || 0) - discountPaise > 0
-            ? Math.round((taxPaise / (Number(sale.subtotal_paise || 0) - discountPaise)) * 100)
+            ? Number(((taxPaise / (Number(sale.subtotal_paise || 0) - discountPaise)) * 100).toFixed(2))
             : 0;
 
       // Measure dynamic item heights before creating the exact-fit single-page PDF
       const estPageHeight = Math.max(
         340,
-        255 + items.length * 28 + (discountPaise > 0 ? 15 : 0) + (taxPaise > 0 ? 15 : 0) + biz.addressLines.length * 12,
+        285 + items.length * 28 + biz.addressLines.length * 12,
       );
 
       const doc = new PDFDocument({
@@ -420,11 +420,13 @@ export async function generateThermalPosReceiptPdf(
       doc.fillColor(dark).text(biz.businessName, titleX, y, { lineBreak: false });
       y += titleSize + 7;
 
-      // 2. Centered Owner Name
-      doc.font('Helvetica-Bold').fontSize(isCompact ? 9.5 : 10.5).fillColor(dark);
-      const ownerW = doc.widthOfString(biz.ownerName);
-      doc.text(biz.ownerName, Math.max(margin, (pageWidth - ownerW) / 2), y, { lineBreak: false });
-      y += 14;
+      // 2. Optional Centered Owner Name
+      if (biz.ownerName) {
+        doc.font('Helvetica-Bold').fontSize(isCompact ? 9.5 : 10.5).fillColor(dark);
+        const ownerW = doc.widthOfString(biz.ownerName);
+        doc.text(biz.ownerName, Math.max(margin, (pageWidth - ownerW) / 2), y, { lineBreak: false });
+        y += 14;
+      }
 
       // 3. Centered Address Lines & Phone
       doc.font('Helvetica').fontSize(isCompact ? 7.5 : 8.5).fillColor(muted);
@@ -537,12 +539,11 @@ export async function generateThermalPosReceiptPdf(
       };
 
       drawTotalRow('SUBTOTAL', money(Number(sale.subtotal_paise || 0)));
-      if (discountPaise > 0) {
-        drawTotalRow('DISCOUNT', `-${money(discountPaise)}`);
-      }
-      if (taxPaise > 0 || gstPct > 0) {
-        drawTotalRow(gstPct > 0 ? `TAX / GST (${gstPct}%)` : 'TAX / GST', `+${money(taxPaise)}`);
-      }
+      drawTotalRow('DISCOUNT', discountPaise > 0 ? `-${money(discountPaise)}` : money(0));
+      drawTotalRow(
+        gstPct > 0 ? `TAX / GST (${gstPct}%)` : 'TAX / GST',
+        taxPaise > 0 ? `+${money(taxPaise)}` : money(0),
+      );
 
       y += 2;
       doc.moveTo(margin, y).lineTo(pageWidth - margin, y).lineWidth(0.75).strokeColor(sepColor).stroke();

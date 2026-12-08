@@ -1798,12 +1798,14 @@ export function POS({ profile }: { profile: Profile }) {
     const taxPaise = Number(s.tax_paise || 0);
     const gstPct =
       biz.taxBps > 0
-        ? Math.round(biz.taxBps / 100)
+        ? Number((biz.taxBps / 100).toFixed(2))
         : taxPaise > 0 && Number(s.subtotal_paise || 0) - Number(s.discount_paise || 0) > 0
-          ? Math.round(
-            (taxPaise /
-              (Number(s.subtotal_paise || 0) - Number(s.discount_paise || 0))) *
-            100,
+          ? Number(
+            (
+              (taxPaise /
+                (Number(s.subtotal_paise || 0) - Number(s.discount_paise || 0))) *
+              100
+            ).toFixed(2),
           )
           : 0;
     const esc = (v: unknown) =>
@@ -1871,7 +1873,7 @@ td { vertical-align: top; }
 </style></head><body>
 <div class="hdr">
   <h1>${esc(biz.businessName)}</h1>
-  <div class="owner">${esc(biz.ownerName)}</div>
+  ${biz.ownerName ? `<div class="owner">${esc(biz.ownerName)}</div>` : ''}
   ${biz.addressLines.map((l) => `<div class="meta">${esc(l)}</div>`).join('')}
   <div class="meta">${esc(biz.phone)}</div>
   ${biz.gstin ? `<div class="meta">GSTIN: <strong>${esc(biz.gstin)}</strong></div>` : ''}
@@ -1892,8 +1894,8 @@ td { vertical-align: top; }
 </table>
 <div class="sep"></div>
 <div class="row"><span>SUBTOTAL</span><span>${esc(money(Number(s.subtotal_paise || 0)))}</span></div>
-${Number(s.discount_paise || 0) > 0 ? `<div class="row"><span>DISCOUNT</span><span>−${esc(money(Number(s.discount_paise)))}</span></div>` : ''}
-${taxPaise > 0 || gstPct > 0 ? `<div class="row"><span>TAX / GST${gstPct > 0 ? ` (${gstPct}%)` : ''}</span><span>+${esc(money(taxPaise))}</span></div>` : ''}
+<div class="row"><span>DISCOUNT</span><span>${Number(s.discount_paise || 0) > 0 ? `−${esc(money(Number(s.discount_paise)))}` : esc(money(0))}</span></div>
+<div class="row"><span>TAX / GST${gstPct > 0 ? ` (${gstPct}%)` : ''}</span><span>${taxPaise > 0 ? `+${esc(money(taxPaise))}` : esc(money(0))}</span></div>
 <div class="sep"></div>
 <div class="grand"><span>GRAND TOTAL</span><span>${esc(money(Number(s.total_paise || 0)))}</span></div>
 <div class="pay">PAYMENT: ${esc(paymentLabel)}</div>
@@ -4697,12 +4699,14 @@ export function Receipt({ sale: s }: { sale: Row }) {
   const taxPaise = Number(s.tax_paise || 0);
   const gstPct =
     biz.taxBps > 0
-      ? Math.round(biz.taxBps / 100)
+      ? Number((biz.taxBps / 100).toFixed(2))
       : taxPaise > 0 && Number(s.subtotal_paise || 0) - Number(s.discount_paise || 0) > 0
-        ? Math.round(
-          (taxPaise /
-            (Number(s.subtotal_paise || 0) - Number(s.discount_paise || 0))) *
-          100,
+        ? Number(
+          (
+            (taxPaise /
+              (Number(s.subtotal_paise || 0) - Number(s.discount_paise || 0))) *
+            100
+          ).toFixed(2),
         )
         : 0;
 
@@ -4734,7 +4738,7 @@ export function Receipt({ sale: s }: { sale: Row }) {
       {/* 1. Centered Store Header */}
       <div className="pos-receipt-header">
         <h2 className="pos-receipt-store-tamil">{biz.businessName}</h2>
-        <b className="pos-receipt-store-english">{biz.ownerName}</b>
+        {biz.ownerName ? <b className="pos-receipt-store-english">{biz.ownerName}</b> : null}
         {biz.addressLines.map((line, i) => (
           <p key={i} className="pos-receipt-store-meta">{line}</p>
         ))}
@@ -4810,19 +4814,19 @@ export function Receipt({ sale: s }: { sale: Row }) {
           <span>{money(Number(s.subtotal_paise || 0))}</span>
         </div>
 
-        {Number(s.discount_paise || 0) > 0 && (
-          <div className="pos-receipt-calc-row">
-            <span>DISCOUNT</span>
-            <span>−{money(Number(s.discount_paise))}</span>
-          </div>
-        )}
+        <div className="pos-receipt-calc-row">
+          <span>DISCOUNT</span>
+          <span>
+            {Number(s.discount_paise || 0) > 0
+              ? `−${money(Number(s.discount_paise))}`
+              : money(0)}
+          </span>
+        </div>
 
-        {(taxPaise > 0 || gstPct > 0) && (
-          <div className="pos-receipt-calc-row">
-            <span>TAX / GST{gstPct > 0 ? ` (${gstPct}%)` : ''}</span>
-            <span>+{money(taxPaise)}</span>
-          </div>
-        )}
+        <div className="pos-receipt-calc-row">
+          <span>TAX / GST{gstPct > 0 ? ` (${gstPct}%)` : ''}</span>
+          <span>{taxPaise > 0 ? `+${money(taxPaise)}` : money(0)}</span>
+        </div>
 
         <div
           style={{
