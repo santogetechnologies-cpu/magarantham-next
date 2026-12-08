@@ -572,7 +572,8 @@ export function POS({ profile }: { profile: Profile }) {
       return b === q || s === q;
     });
 
-    if (hasExactLocal) {
+    const looksLikeCode = /\d/.test(trimmed) || /^ms/i.test(trimmed) || trimmed.includes('-');
+    if (hasExactLocal || !looksLikeCode) {
       setAsyncBarcodeMatch(null);
       setIsSearchingBarcode(false);
       return;

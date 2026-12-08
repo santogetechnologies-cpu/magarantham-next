@@ -418,7 +418,8 @@ export function RefundsManager({ profile }: { profile: Profile }) {
                               try {
                                 const res = await api<{ message?: string }>(
                                   `/api/erp/refunds?id=${encodeURIComponent(String(r.id))}`,
-                                  { method: 'DELETE' },
+                                  undefined,
+                                  'DELETE',
                                 );
                                 setNoticeMsg(res.message || `Refund ${r.refund_no} deleted.`);
                                 await loadRefunds();
