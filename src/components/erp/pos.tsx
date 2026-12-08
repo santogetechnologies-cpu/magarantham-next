@@ -13,6 +13,7 @@ import { createSupabaseBrowserClient } from '@/lib/supabase-browser';
 import { CameraScannerModal, CameraScanResult } from './camera-scanner';
 import { createWedge } from '@/lib/scanner-wedge';
 import { PosRefundModal } from './pos-refund-modal';
+import { resolvePosBusiness } from '@/lib/pos-business';
 
 type CartLine = {
   product_id: string;
@@ -1785,11 +1786,11 @@ export function POS({ profile }: { profile: Profile }) {
       document.body.removeChild(a);
       return;
     }
+    const biz = resolvePosBusiness(s.business);
     const taxPaise = Number(s.tax_paise || 0);
-    const taxBps = Number(s.business?.tax_bps || 0);
     const gstPct =
-      taxBps > 0
-        ? Math.round(taxBps / 100)
+      biz.taxBps > 0
+        ? Math.round(biz.taxBps / 100)
         : taxPaise > 0 && Number(s.subtotal_paise || 0) - Number(s.discount_paise || 0) > 0
           ? Math.round(
             (taxPaise /
@@ -1803,16 +1804,11 @@ export function POS({ profile }: { profile: Profile }) {
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;');
 
-    const totalPieces = (s.items || []).reduce(
-      (acc: number, item: Row) => acc + Number(item.quantity || 1),
-      0
-    );
-    const totalStyles = (s.items || []).length;
     const createdAt = s.created_at ? new Date(s.created_at) : new Date();
     const dateFormatted = createdAt.toLocaleDateString('en-IN', {
       timeZone: 'Asia/Kolkata',
       day: '2-digit',
-      month: 'short',
+      month: '2-digit',
       year: 'numeric',
     });
     const timeFormatted = createdAt.toLocaleTimeString('en-IN', {
@@ -1823,105 +1819,79 @@ export function POS({ profile }: { profile: Profile }) {
     });
 
     const itemsHtml = (s.items || [])
-      .map((i: Row, idx: number) => {
+      .map((i: Row) => {
         const unitRate = Number(i.unit_paise || 0);
         const qty = Number(i.quantity || 1);
         const lineTotal = Number(i.line_paise ?? unitRate * qty);
+        const colourText = Array.isArray(i.colours)
+          ? i.colours.filter((c: Row) => c?.colour).map((c: Row) => `${c.colour} x${c.quantity || 1}`).join(', ')
+          : '';
         return `<tr>
-          <td style="text-align:center;color:#666;width:20px;padding:5px 2px;">${idx + 1}</td>
-          <td style="padding:5px 2px;"><strong>${esc(i.name)}</strong>${i.sku ? `<br/><small style="color:#666;">SKU: ${esc(i.sku)}</small>` : ''}</td>
-          <td style="text-align:right;white-space:nowrap;padding:5px 2px;">${esc(money(unitRate))}</td>
+          <td style="padding:5px 2px;text-align:left;"><strong>${esc(i.name)}</strong>${colourText ? `<br/><small style="color:#555;">${esc(colourText)}</small>` : ''}</td>
           <td style="text-align:center;font-weight:600;padding:5px 2px;">${qty}</td>
           <td style="text-align:right;font-weight:700;white-space:nowrap;padding:5px 2px;">${esc(money(lineTotal))}</td>
         </tr>`;
       })
       .join('');
 
-    const tendersHtml = (s.tenders || [])
-      .map((t: Row) => {
-        const isCash = String(t.method || '').toLowerCase() === 'cash';
-        const cashRec = Number(s.cash_received_paise || 0);
-        const change = Number(s.change_paise || 0);
-        let extra = '';
-        if (isCash && cashRec > 0) {
-          extra = `<div style="font-size:11px;color:#555;padding-left:4px;margin-top:2px;">Cash Given: ${esc(money(cashRec))}${change > 0 ? ` · Change: ${esc(money(change))}` : ''}</div>`;
-        }
-        return `<div class="row"><span>Paid via <strong>${esc(String(t.method || '').toUpperCase())}</strong></span><b>${esc(money(t.amount_paise))}</b></div>${extra}`;
-      })
-      .join('');
-    const discLabel = s.discount_type_label ? ` (${esc(s.discount_type_label)})` : '';
-    const docTitle = s.isDraft
-      ? '★ BILL PREVIEW (NOT SAVED) ★'
-      : taxPaise > 0 || gstPct > 0
-        ? 'TAX INVOICE (GST)'
-        : 'RETAIL CASH MEMO';
+    const paymentLabel = Array.isArray(s.tenders) && s.tenders.length > 0
+      ? s.tenders.map((t: Row) => String(t.method || 'CASH').toUpperCase()).join(' + ')
+      : 'CASH';
+    const custLabel = String(s.customer_name || '').trim() || 'Walk-in Customer';
+    const custValue = s.customer_phone ? `${custLabel} (${s.customer_phone})` : custLabel;
 
     const html = `<!doctype html><html><head><meta charset="utf-8"/><title>${esc(s.invoice_no || 'POS-Invoice')}</title><style>
-@page { margin: 6mm; size: ${s.business?.paper_mm || 80}mm auto; }
-body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: #111; max-width: 380px; margin: 0 auto; padding: 10px; font-size: 12px; line-height: 1.45; }
+@font-face { font-family: 'Noto Sans Tamil'; src: url('${window.location.origin}/fonts/NotoSansTamil-Regular.ttf') format('truetype'); font-weight: 400; }
+@font-face { font-family: 'Noto Sans Tamil'; src: url('${window.location.origin}/fonts/NotoSansTamil-Bold.ttf') format('truetype'); font-weight: 700; }
+@page { margin: 4mm; size: ${biz.paperMm}mm auto; }
+body { font-family: 'Noto Sans Tamil', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: #111; width: ${biz.paperMm === 58 ? '50mm' : '72mm'}; margin: 0 auto; padding: 6px; font-size: ${biz.paperMm === 58 ? '10.5px' : '11.5px'}; line-height: 1.45; }
 .hdr { text-align: center; margin-bottom: 8px; }
-h1 { font-size: 18px; font-weight: 700; color: #800020; margin: 0 0 2px; }
-.sub { font-size: 13px; font-weight: 700; letter-spacing: 1.5px; margin: 0 0 4px; }
-.meta { font-size: 11px; color: #555; margin: 2px 0; }
-.badge { text-align: center; font-weight: 700; font-size: 11.5px; letter-spacing: 1px; border-top: 1px dashed #555; border-bottom: 1px dashed #555; padding: 4px 0; margin: 8px 0; }
-.meta-box { border-bottom: 1px solid #ddd; padding-bottom: 6px; margin-bottom: 6px; font-size: 11.5px; }
-.meta-row { display: flex; justify-content: space-between; margin: 2px 0; }
-table { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 11.5px; }
-th { border-top: 1px solid #222; border-bottom: 1px solid #222; font-size: 10.5px; font-weight: 700; text-transform: uppercase; background: #fbf9f7; padding: 4px 2px; }
-td { border-bottom: 1px dashed #eee; vertical-align: top; }
-.count-bar { display: flex; justify-content: space-between; font-size: 11px; font-weight: 600; color: #555; padding: 4px 0; border-bottom: 1px dashed #888; }
-.div { border-top: 1px dashed #888; margin: 6px 0; }
-.row { display: flex; justify-content: space-between; padding: 2px 0; font-size: 12px; }
-.grand { display: flex; justify-content: space-between; align-items: center; background: #faf5f3; border: 1px solid #800020; border-radius: 4px; padding: 6px 8px; font-size: 14px; font-weight: 800; color: #800020; margin: 6px 0; }
-.disc { color: #15803D; font-weight: 600; }
-.pay-sec { border-top: 1px dashed #888; padding-top: 6px; margin-top: 6px; }
-.sec-title { font-size: 10.5px; font-weight: 700; color: #666; text-transform: uppercase; margin-bottom: 4px; }
-.foot { text-align: center; margin-top: 12px; padding-top: 8px; border-top: 1px dashed #888; font-size: 11px; color: #555; }
-.thankyou { font-weight: 700; font-size: 12px; color: #800020; margin-bottom: 3px; }
+h1 { font-family: 'Noto Sans Tamil', sans-serif; font-size: ${biz.paperMm === 58 ? '15px' : '18px'}; font-weight: 700; color: #111; margin: 0 0 4px; text-align: center; white-space: nowrap; }
+.owner { font-size: 13px; font-weight: 700; margin: 0 0 3px; text-align: center; }
+.meta { font-size: 11px; color: #222; margin: 1px 0; text-align: center; }
+.sep { border-top: 1px solid #333; margin: 8px 0; }
+.meta-row { display: flex; justify-content: space-between; margin: 2px 0; font-size: 11px; gap: 6px; }
+table { width: 100%; border-collapse: collapse; margin: 4px 0; font-size: 11px; }
+th { border-top: 1px solid #333; border-bottom: 1px solid #333; font-size: 10.5px; font-weight: 700; text-transform: uppercase; padding: 5px 2px; }
+td { vertical-align: top; }
+.row { display: flex; justify-content: space-between; padding: 2px 0; font-size: 11.5px; }
+.grand { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; font-size: 13.5px; font-weight: 800; color: #111; margin: 2px 0; }
+.pay { font-size: 11px; margin: 4px 0 6px; text-align: left; }
+.foot { text-align: center; margin-top: 8px; padding-top: 8px; border-top: 1px solid #333; }
+.thankyou { font-weight: 700; font-size: 12px; color: #111; margin-bottom: 2px; }
+.visit { font-size: 11.5px; color: #222; }
 </style></head><body>
 <div class="hdr">
-  <h1>${esc(s.business?.business_name || 'மகரந்தம் சில்க்ஸ்')}</h1>
-  <div class="sub">${esc(s.business?.business_english || 'MAGARANTHAM SILKS')}</div>
-  ${s.business?.address ? `<div class="meta">${esc(s.business.address)}</div>` : ''}
-  <div class="meta">${s.business?.phone ? `Ph: ${esc(s.business.phone)}` : ''}${s.business?.gstin ? ` · GSTIN: <strong>${esc(s.business.gstin)}</strong>` : ''}</div>
+  <h1>${esc(biz.businessName)}</h1>
+  <div class="owner">${esc(biz.ownerName)}</div>
+  ${biz.addressLines.map((l) => `<div class="meta">${esc(l)}</div>`).join('')}
+  <div class="meta">${esc(biz.phone)}</div>
+  ${biz.gstin ? `<div class="meta">GSTIN: <strong>${esc(biz.gstin)}</strong></div>` : ''}
 </div>
-<div class="badge">${docTitle}</div>
-<div class="meta-box">
-  <div class="meta-row"><span><strong>Bill No:</strong> ${esc(s.invoice_no)}</span><span><strong>Date:</strong> ${esc(dateFormatted)}</span></div>
-  <div class="meta-row"><span><strong>Customer:</strong> ${esc(s.customer_name || 'Walk-in customer')}</span><span><strong>Time:</strong> ${esc(timeFormatted)}</span></div>
-  ${s.customer_phone ? `<div class="meta-row"><span><strong>Mobile:</strong> ${esc(s.customer_phone)}</span></div>` : ''}
-</div>
+<div class="sep"></div>
+<div class="meta-row"><span>INVOICE NO:</span><span>${esc(s.invoice_no)}</span></div>
+<div class="meta-row"><span>DATE:</span><span>${esc(dateFormatted)}, ${esc(timeFormatted)}</span></div>
+<div class="meta-row"><span>CUSTOMER:</span><span>${esc(custValue)}</span></div>
 <table>
   <thead>
     <tr>
-      <th style="width:20px;text-align:center;">#</th>
-      <th style="text-align:left;">Item Description</th>
-      <th style="text-align:right;">Rate</th>
-      <th style="text-align:center;">Qty</th>
-      <th style="text-align:right;">Amount</th>
+      <th style="text-align:left;">ITEM</th>
+      <th style="text-align:center;width:36px;">QTY</th>
+      <th style="text-align:right;width:68px;">AMOUNT</th>
     </tr>
   </thead>
   <tbody>${itemsHtml}</tbody>
 </table>
-<div class="count-bar">
-  <span>Total Items: <strong>${totalStyles}</strong></span>
-  <span>Total Pieces: <strong>${totalPieces}</strong></span>
-</div>
-<div style="margin: 6px 0;">
-  <div class="row"><span>Subtotal</span><b>${esc(money(Number(s.subtotal_paise || 0)))}</b></div>
-  ${Number(s.discount_paise || 0) > 0 ? `<div class="row disc"><span>Discount Saved${discLabel}</span><b>−${esc(money(Number(s.discount_paise)))}</b></div>` : ''}
-  ${Number(s.discount_paise || 0) > 0 ? `<div class="row"><span>${taxPaise > 0 || gstPct > 0 ? 'Taxable Amount' : 'After Discount'}</span><b>${esc(money(Math.max(0, Number(s.subtotal_paise || 0) - Number(s.discount_paise || 0))))}</b></div>` : ''}
-  ${taxPaise > 0 || gstPct > 0 ? `<div class="row"><span>GST (${gstPct}%)</span><b>+${esc(money(taxPaise))}</b></div>` : ''}
-  <div class="grand"><span>GRAND TOTAL</span><span>${esc(money(Number(s.total_paise || 0)))}</span></div>
-</div>
-<div class="pay-sec">
-  <div class="sec-title">Payment Details</div>
-  ${tendersHtml}
-</div>
+<div class="sep"></div>
+<div class="row"><span>SUBTOTAL</span><span>${esc(money(Number(s.subtotal_paise || 0)))}</span></div>
+${Number(s.discount_paise || 0) > 0 ? `<div class="row"><span>DISCOUNT</span><span>−${esc(money(Number(s.discount_paise)))}</span></div>` : ''}
+${taxPaise > 0 || gstPct > 0 ? `<div class="row"><span>TAX / GST${gstPct > 0 ? ` (${gstPct}%)` : ''}</span><span>+${esc(money(taxPaise))}</span></div>` : ''}
+<div class="sep"></div>
+<div class="grand"><span>GRAND TOTAL</span><span>${esc(money(Number(s.total_paise || 0)))}</span></div>
+<div class="pay">PAYMENT: ${esc(paymentLabel)}</div>
 <div class="foot">
-  <div class="thankyou">Thank You! Please Visit Again!</div>
-  ${s.business?.receipt_footer ? `<div>${esc(s.business.receipt_footer)}</div>` : ''}
-  ${!s.isDraft ? `<div style="font-size:9.5px;color:#888;margin-top:4px;">Ref: ${esc(s.id)}</div>` : ''}
+  <div class="thankyou">Thank You for Shopping!</div>
+  <div class="visit">Visit Again</div>
 </div>
 </body></html>`;
 
@@ -1936,7 +1906,7 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
     win.focus();
     setTimeout(() => {
       win.print();
-    }, 180);
+    }, 220);
   }
 
   function openHistoryModal() {
@@ -4603,11 +4573,11 @@ td { border-bottom: 1px dashed #eee; vertical-align: top; }
 }
 
 export function Receipt({ sale: s }: { sale: Row }) {
+  const biz = resolvePosBusiness(s.business);
   const taxPaise = Number(s.tax_paise || 0);
-  const taxBps = Number(s.business?.tax_bps || 0);
   const gstPct =
-    taxBps > 0
-      ? Math.round(taxBps / 100)
+    biz.taxBps > 0
+      ? Math.round(biz.taxBps / 100)
       : taxPaise > 0 && Number(s.subtotal_paise || 0) - Number(s.discount_paise || 0) > 0
         ? Math.round(
           (taxPaise /
@@ -4620,7 +4590,7 @@ export function Receipt({ sale: s }: { sale: Row }) {
   const dateFormatted = createdAt.toLocaleDateString('en-IN', {
     timeZone: 'Asia/Kolkata',
     day: '2-digit',
-    month: 'short',
+    month: '2-digit',
     year: 'numeric',
   });
   const timeFormatted = createdAt.toLocaleTimeString('en-IN', {
@@ -4630,42 +4600,28 @@ export function Receipt({ sale: s }: { sale: Row }) {
     hour12: true,
   });
 
-  const totalPieces = (s.items || []).reduce(
-    (acc: number, item: Row) => acc + Number(item.quantity || 1),
-    0
-  );
-  const totalStyles = (s.items || []).length;
+  const paymentMethodLabel = Array.isArray(s.tenders) && s.tenders.length > 0
+    ? s.tenders.map((t: Row) => String(t.method || 'CASH').toUpperCase()).join(' + ')
+    : 'CASH';
+  const customerDisplay = String(s.customer_name || '').trim() || 'Walk-in Customer';
+  const customerMeta = s.customer_phone ? `${customerDisplay} (${s.customer_phone})` : customerDisplay;
 
   return (
     <article
       className="erp-print pos-receipt"
-      style={{ width: `${s.business?.paper_mm || 80}mm` }}
+      style={{ width: `${biz.paperMm}mm` }}
     >
-      {/* 1. Store Header */}
+      {/* 1. Centered Store Header */}
       <div className="pos-receipt-header">
-        <img
-          src="/assets/brand-logo.png"
-          alt="Magarantham Silks"
-          style={{ width: 42, height: 42, objectFit: 'contain', margin: '0 auto 4px', display: 'block', borderRadius: 6 }}
-        />
-        <h2 className="pos-receipt-store-tamil">{s.business?.business_name || 'மகரந்தம் சில்க்ஸ்'}</h2>
-        <b className="pos-receipt-store-english">{s.business?.business_english || 'MAGARANTHAM SILKS'}</b>
-        {s.business?.address ? (
-          <p className="pos-receipt-store-meta">{s.business.address}</p>
+        <h2 className="pos-receipt-store-tamil">{biz.businessName}</h2>
+        <b className="pos-receipt-store-english">{biz.ownerName}</b>
+        {biz.addressLines.map((line, i) => (
+          <p key={i} className="pos-receipt-store-meta">{line}</p>
+        ))}
+        <p className="pos-receipt-store-meta">{biz.phone}</p>
+        {biz.gstin ? (
+          <p className="pos-receipt-store-meta">GSTIN: <strong>{biz.gstin}</strong></p>
         ) : null}
-        <div className="pos-receipt-contact-row">
-          {s.business?.phone ? <span>Ph: {s.business.phone}</span> : null}
-          {s.business?.gstin ? <span>GSTIN: <strong>{s.business.gstin}</strong></span> : null}
-        </div>
-      </div>
-
-      {/* 2. Document Title Badge */}
-      <div className="receipt-doc-title">
-        {s.isDraft
-          ? '★ BILL PREVIEW (PENDING CONFIRMATION) ★'
-          : taxPaise > 0 || gstPct > 0
-            ? 'TAX INVOICE (GST)'
-            : 'RETAIL CASH MEMO'}
       </div>
 
       {s.status === 'returned' && (
@@ -4674,44 +4630,29 @@ export function Receipt({ sale: s }: { sale: Row }) {
         </div>
       )}
 
-      {/* 3. Bill & Customer Metadata Box */}
-      <div className="pos-receipt-meta-box">
+      {/* 2. Invoice Metadata (Label left, value right) */}
+      <div style={{ borderTop: '1px solid #333', borderBottom: '1px solid #333', padding: '6px 0', marginBottom: 6, fontSize: 11.5 }}>
         <div className="pos-receipt-meta-row">
-          <span><strong>Bill No:</strong> {s.invoice_no}</span>
-          <span><strong>Date:</strong> {dateFormatted}</span>
+          <span>INVOICE NO:</span>
+          <span>{s.invoice_no}</span>
         </div>
         <div className="pos-receipt-meta-row">
-          <span><strong>Customer:</strong> {s.customer_name || 'Walk-in customer'}</span>
-          <span><strong>Time:</strong> {timeFormatted}</span>
+          <span>DATE:</span>
+          <span>{dateFormatted}, {timeFormatted}</span>
         </div>
         <div className="pos-receipt-meta-row">
-          {s.customer_phone ? <span><strong>Mobile:</strong> {s.customer_phone}</span> : <span><strong>Customer ID:</strong> {s.customer_code || 'Walk-in'}</span>}
-          <span>
-            <strong>Payment:</strong>{' '}
-            {s.isDraft ? 'Pending' : s.status === 'returned' ? 'Returned' : 'Paid'}
-          </span>
+          <span>CUSTOMER:</span>
+          <span>{customerMeta}</span>
         </div>
-        {s.customer_phone && s.customer_code ? (
-          <div className="pos-receipt-meta-row">
-            <span><strong>Customer ID:</strong> {s.customer_code}</span>
-            {s.cashier_name ? <span><strong>Cashier:</strong> {s.cashier_name}</span> : null}
-          </div>
-        ) : s.cashier_name ? (
-          <div className="pos-receipt-meta-row">
-            <span><strong>Cashier:</strong> {s.cashier_name}</span>
-          </div>
-        ) : null}
       </div>
 
-      {/* 4. Product Billing Table with Rate & Qty */}
+      {/* 3. Items Table (ITEM left, QTY center, AMOUNT right) */}
       <table className="pos-receipt-table">
         <thead>
           <tr>
-            <th style={{ width: '20px', textAlign: 'center' }}>#</th>
-            <th style={{ textAlign: 'left' }}>Item Description</th>
-            <th style={{ textAlign: 'right', width: '60px' }}>Rate</th>
-            <th style={{ textAlign: 'center', width: '32px' }}>Qty</th>
-            <th style={{ textAlign: 'right', width: '64px' }}>Amount</th>
+            <th style={{ textAlign: 'left', background: 'transparent' }}>ITEM</th>
+            <th style={{ textAlign: 'center', width: '36px', background: 'transparent' }}>QTY</th>
+            <th style={{ textAlign: 'right', width: '72px', background: 'transparent' }}>AMOUNT</th>
           </tr>
         </thead>
         <tbody>
@@ -4721,28 +4662,14 @@ export function Receipt({ sale: s }: { sale: Row }) {
             const linePaise = Number(i.line_paise ?? unitRate * qty);
 
             return (
-              <tr key={i.product_id || idx}>
-                <td style={{ textAlign: 'center', color: '#666', verticalAlign: 'top', padding: '5px 2px' }}>
-                  {idx + 1}
-                </td>
-                <td style={{ verticalAlign: 'top', padding: '5px 2px' }}>
+              <tr key={i.product_id || idx} style={{ borderBottom: 'none' }}>
+                <td style={{ verticalAlign: 'top', padding: '5px 2px', textAlign: 'left' }}>
                   <strong className="pos-receipt-item-title">{i.name}</strong>
-                  {i.sku && (
-                    <span className="pos-receipt-item-sku">SKU: {i.sku}</span>
-                  )}
                   {Array.isArray(i.colours) && i.colours.length > 0 && (
                     <span className="pos-receipt-item-pieces">
-                      Colour: {i.colours.map((c: Row) => `${c.colour || 'Undefined'} × ${c.quantity}`).join(', ')}
+                      {i.colours.map((c: Row) => `${c.colour || 'Undefined'} × ${c.quantity}`).join(', ')}
                     </span>
                   )}
-                  {Array.isArray(i.pieces) && i.pieces.length > 0 && (
-                    <span className="pos-receipt-item-pieces">
-                      Tags: {i.pieces.join(', ')}
-                    </span>
-                  )}
-                </td>
-                <td style={{ textAlign: 'right', verticalAlign: 'top', whiteSpace: 'nowrap', padding: '5px 2px' }}>
-                  {money(unitRate)}
                 </td>
                 <td style={{ textAlign: 'center', verticalAlign: 'top', fontWeight: 600, padding: '5px 2px' }}>
                   {qty}
@@ -4756,83 +4683,58 @@ export function Receipt({ sale: s }: { sale: Row }) {
         </tbody>
       </table>
 
-      {/* 5. Summary Count Strip */}
-      <div className="pos-receipt-count-bar">
-        <span>Total Items: <strong>{totalStyles}</strong></span>
-        <span>Total Pieces: <strong>{totalPieces}</strong></span>
-      </div>
-
-      {/* 6. Financial Breakdown */}
-      <div className="pos-receipt-calc">
+      {/* 4. Totals Block */}
+      <div style={{ borderTop: '1px solid #333', paddingTop: 6, marginTop: 4 }}>
         <div className="pos-receipt-calc-row">
-          <span>Subtotal</span>
-          <b>{money(Number(s.subtotal_paise || 0))}</b>
+          <span>SUBTOTAL</span>
+          <span>{money(Number(s.subtotal_paise || 0))}</span>
         </div>
 
         {Number(s.discount_paise || 0) > 0 && (
-          <>
-            <div className="pos-receipt-calc-row pos-receipt-disc-row">
-              <span>
-                Discount Saved{s.discount_type_label ? ` (${s.discount_type_label})` : ''}
-              </span>
-              <b>−{money(Number(s.discount_paise))}</b>
-            </div>
-            <div className="pos-receipt-calc-row">
-              <span>{taxPaise > 0 || gstPct > 0 ? 'Taxable Amount' : 'After Discount'}</span>
-              <b>{money(Math.max(0, Number(s.subtotal_paise || 0) - Number(s.discount_paise || 0)))}</b>
-            </div>
-          </>
+          <div className="pos-receipt-calc-row">
+            <span>DISCOUNT</span>
+            <span>−{money(Number(s.discount_paise))}</span>
+          </div>
         )}
 
         {(taxPaise > 0 || gstPct > 0) && (
           <div className="pos-receipt-calc-row">
-            <span>GST ({gstPct}%)</span>
-            <b>+{money(taxPaise)}</b>
+            <span>TAX / GST{gstPct > 0 ? ` (${gstPct}%)` : ''}</span>
+            <span>+{money(taxPaise)}</span>
           </div>
         )}
 
-        <div className="pos-receipt-grand-row">
+        <div
+          style={{
+            borderTop: '1px solid #333',
+            marginTop: 6,
+            paddingTop: 6,
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            fontSize: 13.5,
+            fontWeight: 800,
+            color: '#111111',
+          }}
+        >
           <span>GRAND TOTAL</span>
-          <strong>{money(Number(s.total_paise || 0))}</strong>
+          <span>{money(Number(s.total_paise || 0))}</span>
         </div>
       </div>
 
-      {/* 7. Clear Payment Details */}
-      <div className="pos-receipt-payment-section">
-        <div className="pos-receipt-sec-title">PAYMENT DETAILS</div>
-        {(s.tenders || []).map((t: Row) => {
-          const isCash = String(t.method || '').toLowerCase() === 'cash';
-          const cashRec = Number(s.cash_received_paise || 0);
-          const change = Number(s.change_paise || 0);
-
-          return (
-            <div key={t.method} className="pos-receipt-tender-block">
-              <div className="pos-receipt-calc-row">
-                <span>Paid via <strong>{String(t.method || '').toUpperCase()}</strong>:</span>
-                <b>{money(t.amount_paise)}</b>
-              </div>
-              {isCash && cashRec > 0 && (
-                <div className="pos-receipt-cash-sub">
-                  <span>Cash Given: {money(cashRec)}</span>
-                  {change > 0 ? (
-                    <span> · Change Returned: {money(change)}</span>
-                  ) : null}
-                </div>
-              )}
-            </div>
-          );
-        })}
+      {/* 5. Payment Method (Left aligned) */}
+      <div style={{ textAlign: 'left', fontSize: 11.5, marginTop: 4, marginBottom: 8 }}>
+        PAYMENT: {paymentMethodLabel}
       </div>
 
-      {/* 8. Footer */}
-      <div className="pos-receipt-footer">
-        <p className="pos-receipt-thankyou">Thank You! Please Visit Again!</p>
-        {s.business?.receipt_footer && (
-          <p className="pos-receipt-custom-note">{s.business.receipt_footer}</p>
-        )}
-        {!s.isDraft && (
-          <small className="pos-receipt-ref-id">Ref: {s.id}</small>
-        )}
+      {/* 6. Clean Centered Two-Line Footer */}
+      <div style={{ borderTop: '1px solid #333', paddingTop: 8, textAlign: 'center' }}>
+        <p style={{ margin: '0 0 2px', fontSize: 12, fontWeight: 700, color: '#111111' }}>
+          Thank You for Shopping!
+        </p>
+        <p style={{ margin: 0, fontSize: 11.5, color: '#222222' }}>
+          Visit Again
+        </p>
       </div>
     </article>
   );

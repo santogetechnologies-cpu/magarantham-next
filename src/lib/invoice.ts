@@ -1,6 +1,29 @@
 import 'server-only';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import PDFDocument from 'pdfkit';
 import { money } from './core';
+import { resolvePosBusiness } from './pos-business';
+
+const TAMIL_REG_PATH = join(process.cwd(), 'public', 'fonts', 'NotoSansTamil-Regular.ttf');
+const TAMIL_BOLD_PATH = join(process.cwd(), 'public', 'fonts', 'NotoSansTamil-Bold.ttf');
+const HAS_TAMIL_REGEX = /[\u0B80-\u0BFF]/;
+
+function registerTamilFonts(doc: InstanceType<typeof PDFDocument>): { regular: string; bold: string } {
+  let regular = 'Helvetica';
+  let bold = 'Helvetica-Bold';
+  if (existsSync(TAMIL_REG_PATH)) {
+    doc.registerFont('TamilRegular', TAMIL_REG_PATH);
+    regular = 'TamilRegular';
+  }
+  if (existsSync(TAMIL_BOLD_PATH)) {
+    doc.registerFont('TamilBold', TAMIL_BOLD_PATH);
+    bold = 'TamilBold';
+  } else if (regular !== 'Helvetica') {
+    bold = regular;
+  }
+  return { regular, bold };
+}
 
 export interface InvoiceOrderData {
   id: string;
@@ -100,6 +123,8 @@ export async function generateInvoicePdf(
         },
       });
 
+      const tamilFonts = registerTamilFonts(doc);
+
       const chunks: Buffer[] = [];
       doc.on('data', (chunk) => chunks.push(chunk));
       doc.on('end', () => resolve(Buffer.concat(chunks)));
@@ -133,8 +158,10 @@ export async function generateInvoicePdf(
       // Gold top accent strip
       doc.rect(36, 36, 523, 4).fill(gold);
 
-      // Brand Title
-      doc.fillColor(maroon).fontSize(20).font('Helvetica-Bold').text((settings?.brand_name || 'MAGARANTHAM SILKS').toUpperCase(), 50, 48);
+      // Brand Title (uses Tamil font cleanly if brand_name has Tamil script)
+      const brandTitle = settings?.brand_name || 'MAGARANTHAM SILKS';
+      const brandFont = HAS_TAMIL_REGEX.test(brandTitle) ? tamilFonts.bold : 'Helvetica-Bold';
+      doc.fillColor(maroon).fontSize(19).font(brandFont).text(HAS_TAMIL_REGEX.test(brandTitle) ? brandTitle : brandTitle.toUpperCase(), 50, 48);
       doc.fillColor(gold).fontSize(9).font('Helvetica-Bold').text('SILKS · SAREES · CELEBRATIONS', 50, 72);
       doc.fillColor(mutedText).fontSize(8.5).font('Helvetica').text('Exclusive Pure Silk & Handloom Sarees', 50, 86);
 
@@ -289,6 +316,260 @@ export async function generateInvoicePdf(
 
       doc.fillColor(gold).fontSize(7.5).font('Helvetica-Bold')
         .text('MAGARANTHAM SILKS · REGISTERED HANDLOOM SILK HOUSE · COMPUTER GENERATED INVOICE', 50, footerY + 28, { align: 'center', width: 495 });
+
+      doc.end();
+    } catch (err) {
+      reject(err);
+    }
+  });
+}
+
+export interface ThermalPosSaleInput {
+  id: string;
+  invoice_no: string;
+  created_at: string;
+  status?: string;
+  customer_name?: string;
+  customer_phone?: string;
+  subtotal_paise: number;
+  discount_paise?: number;
+  tax_paise?: number;
+  total_paise: number;
+  cash_received_paise?: number;
+  change_paise?: number;
+  tenders?: Array<{ method?: string; amount_paise?: number; reference?: string }>;
+  items: Array<{
+    name?: string;
+    sku?: string;
+    barcode?: string;
+    quantity?: number;
+    unit_paise?: number;
+    line_paise?: number;
+    colours?: Array<{ colour?: string; quantity?: number }>;
+  }>;
+  business?: Record<string, unknown> | null;
+}
+
+/**
+ * Generates an 80mm or 58mm thermal POS invoice PDF with embedded Tamil Unicode
+ * font, exact center alignment using measured string width, and clean layout.
+ */
+export async function generateThermalPosReceiptPdf(
+  sale: ThermalPosSaleInput,
+  posSettings?: Record<string, unknown> | null,
+  overridePaperMm?: 58 | 80,
+): Promise<Buffer> {
+  return new Promise<Buffer>((resolve, reject) => {
+    try {
+      const biz = resolvePosBusiness({ ...(posSettings || {}), ...(sale.business || {}) });
+      const paperMm = overridePaperMm || biz.paperMm;
+      const pageWidth = Math.round((paperMm * 72) / 25.4 * 100) / 100; // 80mm -> 226.77pt, 58mm -> 164.41pt
+      const margin = paperMm === 58 ? 8 : 11;
+      const contentWidth = pageWidth - margin * 2;
+      const isCompact = paperMm === 58;
+
+      const items = Array.isArray(sale.items) ? sale.items : [];
+      const discountPaise = Number(sale.discount_paise || 0);
+      const taxPaise = Number(sale.tax_paise || 0);
+      const gstPct =
+        biz.taxBps > 0
+          ? Math.round(biz.taxBps / 100)
+          : taxPaise > 0 && Number(sale.subtotal_paise || 0) - discountPaise > 0
+            ? Math.round((taxPaise / (Number(sale.subtotal_paise || 0) - discountPaise)) * 100)
+            : 0;
+
+      // Measure dynamic item heights before creating the exact-fit single-page PDF
+      const estPageHeight = Math.max(
+        340,
+        255 + items.length * 28 + (discountPaise > 0 ? 15 : 0) + (taxPaise > 0 ? 15 : 0) + biz.addressLines.length * 12,
+      );
+
+      const doc = new PDFDocument({
+        size: [pageWidth, estPageHeight],
+        margins: { top: 12, bottom: 10, left: margin, right: margin },
+        autoFirstPage: true,
+        info: {
+          Title: sale.invoice_no || 'POS-Invoice',
+          Author: biz.businessName,
+        },
+      });
+
+      const tamilFonts = registerTamilFonts(doc);
+      const chunks: Buffer[] = [];
+      doc.on('data', (chunk) => chunks.push(chunk));
+      doc.on('end', () => resolve(Buffer.concat(chunks)));
+      doc.on('error', reject);
+
+      const dark = '#111111';
+      const muted = '#374151';
+      const sepColor = '#4B5563';
+
+      let y = 14;
+
+      // 1. Centered Tamil Business Name on one single line via exact text measurement
+      const tamilFontName = HAS_TAMIL_REGEX.test(biz.businessName) ? tamilFonts.bold : 'Helvetica-Bold';
+      let titleSize = isCompact ? 12 : 14.5;
+      doc.font(tamilFontName).fontSize(titleSize);
+      let measuredTitleW = doc.widthOfString(biz.businessName);
+      while (measuredTitleW > contentWidth && titleSize > 9) {
+        titleSize -= 0.5;
+        doc.fontSize(titleSize);
+        measuredTitleW = doc.widthOfString(biz.businessName);
+      }
+      const titleX = Math.max(margin, (pageWidth - measuredTitleW) / 2);
+      doc.fillColor(dark).text(biz.businessName, titleX, y, { lineBreak: false });
+      y += titleSize + 7;
+
+      // 2. Centered Owner Name
+      doc.font('Helvetica-Bold').fontSize(isCompact ? 9.5 : 10.5).fillColor(dark);
+      const ownerW = doc.widthOfString(biz.ownerName);
+      doc.text(biz.ownerName, Math.max(margin, (pageWidth - ownerW) / 2), y, { lineBreak: false });
+      y += 14;
+
+      // 3. Centered Address Lines & Phone
+      doc.font('Helvetica').fontSize(isCompact ? 7.5 : 8.5).fillColor(muted);
+      for (const addrLine of biz.addressLines) {
+        const lw = doc.widthOfString(addrLine);
+        doc.text(addrLine, Math.max(margin, (pageWidth - lw) / 2), y, { lineBreak: false });
+        y += 11;
+      }
+      const phoneW = doc.widthOfString(biz.phone);
+      doc.text(biz.phone, Math.max(margin, (pageWidth - phoneW) / 2), y, { lineBreak: false });
+      y += 12;
+
+      if (biz.gstin) {
+        const gstLine = `GSTIN: ${biz.gstin}`;
+        const gw = doc.widthOfString(gstLine);
+        doc.text(gstLine, Math.max(margin, (pageWidth - gw) / 2), y, { lineBreak: false });
+        y += 11;
+      }
+
+      // Separator line
+      y += 3;
+      doc.moveTo(margin, y).lineTo(pageWidth - margin, y).lineWidth(0.75).strokeColor(sepColor).stroke();
+      y += 8;
+
+      // 4. Metadata Block (label left, value right)
+      const createdAt = sale.created_at ? new Date(sale.created_at) : new Date();
+      const dateStr = createdAt.toLocaleDateString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+      });
+      const timeStr = createdAt.toLocaleTimeString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+      });
+
+      const drawMetaRow = (label: string, value: string) => {
+        doc.font('Helvetica').fontSize(isCompact ? 7.5 : 8.5).fillColor(dark);
+        const valW = contentWidth * 0.58;
+        const valH = doc.heightOfString(value, { width: valW });
+        doc.text(label, margin, y, { width: contentWidth * 0.42, align: 'left' });
+        doc.text(value, margin + contentWidth * 0.42, y, { width: valW, align: 'right' });
+        y += Math.max(13, valH + 3);
+      };
+
+      drawMetaRow('INVOICE NO:', String(sale.invoice_no || ''));
+      drawMetaRow('DATE:', `${dateStr}, ${timeStr}`);
+      const custDisplay = sale.customer_name?.trim() || 'Walk-in Customer';
+      drawMetaRow('CUSTOMER:', sale.customer_phone ? `${custDisplay} (${sale.customer_phone})` : custDisplay);
+
+      // Separator line
+      y += 2;
+      doc.moveTo(margin, y).lineTo(pageWidth - margin, y).lineWidth(0.75).strokeColor(sepColor).stroke();
+      y += 7;
+
+      // 5. Items Table Header (ITEM left, QTY center, AMOUNT right)
+      const qtyColW = isCompact ? 26 : 32;
+      const amtColW = isCompact ? 50 : 62;
+      const itemColW = contentWidth - qtyColW - amtColW;
+      const qtyX = margin + itemColW;
+      const amtX = qtyX + qtyColW;
+
+      doc.font('Helvetica-Bold').fontSize(isCompact ? 7.5 : 8.5).fillColor(dark);
+      doc.text('ITEM', margin, y, { width: itemColW, align: 'left' });
+      doc.text('QTY', qtyX, y, { width: qtyColW, align: 'center' });
+      doc.text('AMOUNT', amtX, y, { width: amtColW, align: 'right' });
+      y += 12;
+
+      doc.moveTo(margin, y).lineTo(pageWidth - margin, y).lineWidth(0.75).strokeColor(sepColor).stroke();
+      y += 7;
+
+      // Items Rows
+      for (const it of items) {
+        const raw = it as Record<string, unknown>;
+        const name = String(it.name || 'Saree');
+        const qty = Number(it.quantity || 1);
+        const unitPaise = Number(it.unit_paise ?? raw.unit_price_paise ?? 0);
+        const amtPaise = Number(it.line_paise ?? raw.line_total_paise ?? unitPaise * qty);
+        const colourLabel = Array.isArray(it.colours)
+          ? it.colours
+              .filter((c) => c?.colour)
+              .map((c) => `${c.colour} x${c.quantity || 1}`)
+              .join(', ')
+          : '';
+        const itemText = colourLabel ? `${name} (${colourLabel})` : name;
+        const itemFont = HAS_TAMIL_REGEX.test(itemText) ? tamilFonts.regular : 'Helvetica';
+        doc.font(itemFont).fontSize(isCompact ? 7.5 : 8.5).fillColor(dark);
+
+        const textHeight = doc.heightOfString(itemText, { width: itemColW - 4 });
+        doc.text(itemText, margin, y, { width: itemColW - 4, align: 'left' });
+        doc.font('Helvetica').text(String(qty), qtyX, y, { width: qtyColW, align: 'center' });
+        doc.text(money(amtPaise), amtX, y, { width: amtColW, align: 'right' });
+        y += Math.max(14, textHeight + 5);
+      }
+
+      // Separator line
+      y += 2;
+      doc.moveTo(margin, y).lineTo(pageWidth - margin, y).lineWidth(0.75).strokeColor(sepColor).stroke();
+      y += 8;
+
+      // 6. Totals Block
+      const drawTotalRow = (label: string, val: string, boldRow = false) => {
+        doc.font(boldRow ? 'Helvetica-Bold' : 'Helvetica').fontSize(boldRow ? (isCompact ? 9 : 10) : (isCompact ? 7.5 : 8.5)).fillColor(dark);
+        doc.text(label, margin, y, { width: contentWidth * 0.55, align: 'left' });
+        doc.text(val, margin + contentWidth * 0.55, y, { width: contentWidth * 0.45, align: 'right' });
+        y += boldRow ? 16 : 13;
+      };
+
+      drawTotalRow('SUBTOTAL', money(Number(sale.subtotal_paise || 0)));
+      if (discountPaise > 0) {
+        drawTotalRow('DISCOUNT', `-${money(discountPaise)}`);
+      }
+      if (taxPaise > 0 || gstPct > 0) {
+        drawTotalRow(gstPct > 0 ? `TAX / GST (${gstPct}%)` : 'TAX / GST', `+${money(taxPaise)}`);
+      }
+
+      y += 2;
+      doc.moveTo(margin, y).lineTo(pageWidth - margin, y).lineWidth(0.75).strokeColor(sepColor).stroke();
+      y += 7;
+
+      drawTotalRow('GRAND TOTAL', money(Number(sale.total_paise || 0)), true);
+
+      // 7. Payment Method (left aligned)
+      const tendersList = Array.isArray(sale.tenders) && sale.tenders.length > 0
+        ? sale.tenders.map((t) => String(t.method || 'CASH').toUpperCase()).join(' + ')
+        : 'CASH';
+      doc.font('Helvetica').fontSize(isCompact ? 7.5 : 8.5).fillColor(dark);
+      doc.text(`PAYMENT: ${tendersList}`, margin, y, { width: contentWidth, align: 'left' });
+      y += 16;
+
+      // 8. Centered Two-Line Footer (NO sample disclaimer)
+      doc.moveTo(margin, y).lineTo(pageWidth - margin, y).lineWidth(0.75).strokeColor(sepColor).stroke();
+      y += 9;
+
+      doc.font('Helvetica-Bold').fontSize(isCompact ? 8.5 : 9.5).fillColor(dark);
+      const f1 = 'Thank You for Shopping!';
+      doc.text(f1, Math.max(margin, (pageWidth - doc.widthOfString(f1)) / 2), y, { lineBreak: false });
+      y += 13;
+
+      doc.font('Helvetica').fontSize(isCompact ? 8 : 9).fillColor(muted);
+      const f2 = 'Visit Again';
+      doc.text(f2, Math.max(margin, (pageWidth - doc.widthOfString(f2)) / 2), y, { lineBreak: false });
 
       doc.end();
     } catch (err) {
