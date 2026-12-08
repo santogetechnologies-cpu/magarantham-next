@@ -49,14 +49,14 @@ const colourQty = async (p: string) => Object.fromEntries((await q("select colou
 async function posQuote(actor: string, cart: object[], discount = 0) {
   return scalar("select pos_quote($1,$2,$3)", [actor, JSON.stringify(cart), discount]);
 }
-async function posSale(actor: string, cart: object[], o: { discount?: number; reason?: string; tenders?: object[]; key?: string; bank?: boolean; phone?: string } = {}) {
+async function posSale(actor: string, cart: object[], o: { discount?: number; reason?: string; tenders?: object[]; key?: string; bank?: boolean; phone?: string; customInvoiceNo?: string } = {}) {
   const quote = await posQuote(actor, cart, o.discount || 0);
   const total = Number(quote.total_paise);
   const tenders = o.tenders || [{ method: "cash", amount_paise: total, reference: "" }];
   const cash = (tenders as any[]).filter((t) => t.method === "cash").reduce((s, t) => s + t.amount_paise, 0);
-  return String(await scalar("select pos_checkout($1,$2,$3,$4,$5,$6,$7,$8)", [
+  return String(await scalar("select pos_checkout($1,$2,$3,$4,$5,$6,$7,$8,$9)", [
     actor, o.key || uid(), JSON.stringify(cart), JSON.stringify({ name: "Walk-in", phone: o.phone || "", discount_reason: o.reason || "" }),
-    o.discount || 0, JSON.stringify(tenders), cash, o.bank ?? false,
+    o.discount || 0, JSON.stringify(tenders), cash, o.bank ?? false, o.customInvoiceNo ?? null,
   ]));
 }
 const order = (c: string, lines: object[], coupon: string | null = null, channel = "upi") =>
@@ -432,72 +432,110 @@ test("13 purchase colours: received pieces go into the line's colour; returns co
   assert.equal((await stock(p)).stock_on_hand, 2);
 });
 
-test("POS bill delete: super admin only, stock returns, bill is deleted, audited, and subsequent bills renumber", async () => {
+test("POS bill cancel: super admin only, stock returns, original invoice preserved and audited", async () => {
   const p = await saree({ total: 3 });
   const sale = await posSale(cashier, [{ product_id: p, quantity: 1 }]);
+  const origInv = String(await scalar("select invoice_no from pos_sales where id=$1", [sale]));
   assert.equal(Number((await stock(p)).stock_on_hand), 2);
   await rejects(scalar("select pos_delete($1,$2)", [manager, sale]), "FORBIDDEN");
   await rejects(scalar("select pos_delete($1,$2)", [cashier, sale]), "FORBIDDEN");
   await scalar("select pos_delete($1,$2,$3)", [owner, sale, "Wrong item billed"]);
   assert.equal(Number((await stock(p)).stock_on_hand), 3);
-  assert.equal(Number(await scalar("select count(*) from pos_sales where id=$1", [sale])), 0);
-  assert.equal(Number(await scalar("select count(*) from audit_log where action='pos.deleted' and entity_id=$1", [sale])), 1);
-  await invariants("after bill delete");
+  const row = await one("select status, original_invoice_no, cancel_reason, cancelled_at, cancelled_by from pos_sales where id=$1", [sale]);
+  assert.equal(row.status, "cancelled");
+  assert.equal(row.original_invoice_no, origInv);
+  assert.equal(row.cancel_reason, "Wrong item billed");
+  assert.ok(row.cancelled_at);
+  assert.equal(row.cancelled_by, owner);
+  assert.equal(Number(await scalar("select count(*) from audit_log where action='pos.cancelled' and entity_id=$1", [sale])), 1);
+  await invariants("after bill cancel");
 });
 
-test("POS bill delete: historical bills whose sarees were deleted from products still delete cleanly", async () => {
+test("POS bill cancel: historical bills whose sarees were deleted from products still cancel cleanly", async () => {
   const legacyProduct = await saree({ total: 2 });
   const legacySale = await posSale(cashier, [{ product_id: legacyProduct, quantity: 1 }]);
+  const origInv = String(await scalar("select invoice_no from pos_sales where id=$1", [legacySale]));
   await db.query("update product_units set sale_id = null where sale_id = $1", [legacySale]);
   await db.query("delete from inventory_movements where product_id = $1", [legacyProduct]);
   await db.query("delete from product_units where product_id = $1", [legacyProduct]);
   await db.query("delete from products where id = $1", [legacyProduct]);
 
   await scalar("select pos_delete($1,$2)", [owner, legacySale]);
-  assert.equal(Number(await scalar("select count(*) from pos_sales where id=$1", [legacySale])), 0);
-  assert.equal(Number(await scalar("select count(*) from audit_log where action='pos.deleted' and entity_id=$1", [legacySale])), 1);
-  await invariants("after orphan bill delete");
+  const row = await one("select status, original_invoice_no from pos_sales where id=$1", [legacySale]);
+  assert.equal(row.status, "cancelled");
+  assert.equal(row.original_invoice_no, origInv);
+  assert.equal(Number(await scalar("select count(*) from audit_log where action='pos.cancelled' and entity_id=$1", [legacySale])), 1);
+  await invariants("after orphan bill cancel");
 });
 
-test("POS invoice numbers renumber gaplessly (delete #3 -> #4 becomes #3) and fill button compacts gaps", async () => {
-  const p = await saree({ total: 10 });
-  const beforeMax = Number(await scalar("select coalesce(max(number), 0) from pos_sales"));
-  const s1 = await posSale(cashier, [{ product_id: p, quantity: 1 }]);
-  const s2 = await posSale(cashier, [{ product_id: p, quantity: 1 }]);
-  const s3 = await posSale(cashier, [{ product_id: p, quantity: 1 }]);
-  const s4 = await posSale(cashier, [{ product_id: p, quantity: 1 }]);
-  const n1 = Number(await scalar("select number from pos_sales where id=$1", [s1]));
-  const n2 = Number(await scalar("select number from pos_sales where id=$1", [s2]));
-  const n3 = Number(await scalar("select number from pos_sales where id=$1", [s3]));
-  const n4 = Number(await scalar("select number from pos_sales where id=$1", [s4]));
-  assert.deepEqual([n1, n2, n3, n4], [beforeMax + 1, beforeMax + 2, beforeMax + 3, beforeMax + 4]);
+test("POS invoice sequence: gapless active renumbering, manual entry, duplicate rejection, refund/stock links, and concurrency", async () => {
+  const p = await saree({ total: 20 });
+  const startMax = Number(await scalar("select coalesce(max(number), 0) from pos_sales where status <> 'cancelled' and not invoice_is_manual"));
 
-  // Delete #3 -> #4 automatically shifts to #3
-  await scalar("select pos_delete($1,$2,$3)", [owner, s3, "Test delete #3"]);
-  assert.equal(Number(await scalar("select count(*) from pos_sales where id=$1", [s3])), 0);
-  const n4After = Number(await scalar("select number from pos_sales where id=$1", [s4]));
-  assert.equal(n4After, beforeMax + 3, "Deleting #3 must automatically renumber #4 to #3");
+  // 1. Create five sequential bills
+  const bills: string[] = [];
+  for (let i = 0; i < 5; i++) {
+    bills.push(await posSale(cashier, [{ product_id: p, quantity: 1 }]));
+  }
+  const nums5 = await Promise.all(bills.map((id) => scalar("select number from pos_sales where id=$1", [id]).then(Number)));
+  assert.deepEqual(nums5, [startMax + 1, startMax + 2, startMax + 3, startMax + 4, startMax + 5]);
+  const origInv4 = String(await scalar("select invoice_no from pos_sales where id=$1", [bills[3]]));
+  const origInv5 = String(await scalar("select invoice_no from pos_sales where id=$1", [bills[4]]));
 
-  // Next new bill becomes #4
-  const sNext = await posSale(cashier, [{ product_id: p, quantity: 1 }]);
-  const nNext = Number(await scalar("select number from pos_sales where id=$1", [sNext]));
-  assert.equal(nNext, beforeMax + 4);
-
-  // Linked refund blocks deletion cleanly
-  const saleWithRefund = await posSale(cashier, [{ product_id: p, quantity: 1 }]);
+  // Attach a refund to bill 4 before renumbering so we verify refund + payment links stay tied to bill 4's immutable id
   await scalar(
     "select process_pos_refund($1,$2,$3,'full','Other','','cash','',true,'good',$4)",
-    [cashier, uid(), saleWithRefund, JSON.stringify([{ product_id: p, refund_qty: 1 }])],
+    [cashier, uid(), bills[3], JSON.stringify([{ product_id: p, refund_qty: 1 }])],
   );
-  await rejects(scalar("select pos_delete($1,$2)", [owner, saleWithRefund]), "LINKED_REFUND_EXISTS");
 
-  // Explicit pos_renumber_invoices compacts any gaps 1..N
-  await scalar("select pos_renumber_invoices($1)", [owner]);
-  const totalCount = Number(await scalar("select count(*) from pos_sales"));
-  const maxAfterRenumber = Number(await scalar("select coalesce(max(number), 0) from pos_sales"));
-  assert.equal(maxAfterRenumber, totalCount);
+  // 2. Delete/cancel the 3rd bill: active bills renumber continuously, original_invoice_no & id remain immutable
+  const origInv3 = String(await scalar("select invoice_no from pos_sales where id=$1", [bills[2]]));
+  await scalar("select pos_delete($1,$2,$3)", [owner, bills[2], "Wrong saree billed"]);
+  const row3 = await one("select status, original_invoice_no from pos_sales where id=$1", [bills[2]]);
+  assert.equal(row3.status, "cancelled");
+  assert.equal(row3.original_invoice_no, origInv3);
 
-  await invariants("after gapless renumbering checks");
+  const activeNumsAfter = await Promise.all([bills[0], bills[1], bills[3], bills[4]].map((id) => scalar("select number from pos_sales where id=$1", [id]).then(Number)));
+  assert.deepEqual(activeNumsAfter, [startMax + 1, startMax + 2, startMax + 3, startMax + 4]);
+  assert.equal(await scalar("select original_invoice_no from pos_sales where id=$1", [bills[3]]), origInv4);
+  assert.equal(await scalar("select original_invoice_no from pos_sales where id=$1", [bills[4]]), origInv5);
+  assert.equal(Number(await scalar("select count(*) from pos_refunds where sale_id=$1", [bills[3]])), 1);
+
+  // 3. Create another auto bill and verify it gets startMax + 5
+  const sNext = await posSale(cashier, [{ product_id: p, quantity: 1 }]);
+  assert.equal(Number(await scalar("select number from pos_sales where id=$1", [sNext])), startMax + 5);
+
+  // 4. Enter a custom manual invoice number and verify it is preserved even after another auto bill is cancelled
+  const manualId = await posSale(cashier, [{ product_id: p, quantity: 1 }], { customInvoiceNo: "MS-POS-000025" });
+  assert.equal(await scalar("select invoice_no from pos_sales where id=$1", [manualId]), "MS-POS-000025");
+  assert.equal(await scalar("select invoice_is_manual from pos_sales where id=$1", [manualId]), true);
+
+  // 5. Duplicate manual invoice number (including case-insensitive or existing auto number) is blocked
+  await rejects(
+    posSale(cashier, [{ product_id: p, quantity: 1 }], { customInvoiceNo: "ms-pos-000025" }),
+    "DUPLICATE_INVOICE_NO",
+  );
+  await rejects(
+    posSale(cashier, [{ product_id: p, quantity: 1 }], {
+      customInvoiceNo: String(await scalar("select invoice_no from pos_sales where id=$1", [bills[0]])),
+    }),
+    "DUPLICATE_INVOICE_NO",
+  );
+
+  // Cancelling an auto bill after manual entry never overwrites the manual invoice number
+  await scalar("select pos_delete($1,$2,$3)", [owner, bills[1], "Renumber check"]);
+  assert.equal(await scalar("select invoice_no from pos_sales where id=$1", [manualId]), "MS-POS-000025");
+
+  // 6. Two simultaneous billing sessions creating invoices concurrently produce distinct sequential numbers
+  const [c1, c2] = await Promise.all([
+    posSale(cashier, [{ product_id: p, quantity: 1 }]),
+    posSale(owner, [{ product_id: p, quantity: 1 }]),
+  ]);
+  const cn1 = Number(await scalar("select number from pos_sales where id=$1", [c1]));
+  const cn2 = Number(await scalar("select number from pos_sales where id=$1", [c2]));
+  assert.notEqual(cn1, cn2);
+
+  await invariants("after active renumbering, manual invoice & concurrency checks");
 });
 
 test("refund management: full, partial, quantity-wise, damaged stock, store credit, pending UPI, and idempotency", async () => {

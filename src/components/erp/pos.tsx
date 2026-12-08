@@ -191,8 +191,13 @@ export function POS({ profile }: { profile: Profile }) {
   const [billHistoryView, setBillHistoryView] = useState<'active' | 'cancelled'>('active');
   const [cancelledCount, setCancelledCount] = useState(0);
   const [cancelConfirmBill, setCancelConfirmBill] = useState<Row | null>(null);
-  const [cancelReasonInput, setCancelReasonInput] = useState('Deleted by admin');
-  const [renumberingBills, setRenumberingBills] = useState(false);
+  const [cancelReasonInput, setCancelReasonInput] = useState('Cancelled by admin');
+  const [customInvoiceNo, setCustomInvoiceNo] = useState('');
+  const [suggestedNextInvoice, setSuggestedNextInvoice] = useState('');
+  const [invoiceModalOpen, setInvoiceModalOpen] = useState(false);
+  const [invoiceInputDraft, setInvoiceInputDraft] = useState('');
+  const [invoiceCheckError, setInvoiceCheckError] = useState('');
+  const [invoiceCheckBusy, setInvoiceCheckBusy] = useState(false);
   const [receipt, setReceipt] = useState<Row | null>(null);
   const [returning, setReturning] = useState(false);
   const [payMode, setPayMode] = useState<PayMode>('cash');
@@ -1274,6 +1279,59 @@ export function POS({ profile }: { profile: Profile }) {
     }
   }
 
+  async function openInvoiceNumberModal() {
+    setInvoiceCheckError('');
+    setInvoiceModalOpen(true);
+    const localMax = bills
+      .filter((b) => b.status !== 'cancelled' && !b.invoice_is_manual)
+      .reduce((acc, b) => Math.max(acc, Number(b.number) || 0), 0);
+    const localFallback = `${settings.invoice_prefix || 'MS-POS'}-${String(localMax + 1).padStart(6, '0')}`;
+    setSuggestedNextInvoice(localFallback);
+    setInvoiceInputDraft(customInvoiceNo || localFallback);
+    try {
+      const res = await api<{ next_invoice_no?: string }>('/api/erp/pos_sale?next_invoice=1');
+      if (res?.next_invoice_no) {
+        setSuggestedNextInvoice(res.next_invoice_no);
+        if (!customInvoiceNo) {
+          setInvoiceInputDraft(res.next_invoice_no);
+        }
+      }
+    } catch {}
+  }
+
+  async function saveCustomInvoiceNumber() {
+    const trimmed = invoiceInputDraft.trim();
+    setInvoiceCheckError('');
+    if (!trimmed || (suggestedNextInvoice && trimmed.toLowerCase() === suggestedNextInvoice.toLowerCase())) {
+      setCustomInvoiceNo('');
+      setInvoiceModalOpen(false);
+      notice(`Automatic invoice numbering active${suggestedNextInvoice ? ` (${suggestedNextInvoice})` : ''}.`);
+      return;
+    }
+    if (trimmed.length > 40 || !/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(trimmed)) {
+      setInvoiceCheckError('Use letters, numbers, hyphens (-), or underscores (_) only.');
+      return;
+    }
+    setInvoiceCheckBusy(true);
+    try {
+      const check = await api<{ available: boolean; normalized?: string; reason?: string }>(
+        `/api/erp/pos_sale?check_invoice=${encodeURIComponent(trimmed)}`,
+      );
+      if (!check.available) {
+        setInvoiceCheckError(check.reason || `Invoice number "${trimmed}" is already in use.`);
+        return;
+      }
+      const chosen = check.normalized || trimmed;
+      setCustomInvoiceNo(chosen);
+      setInvoiceModalOpen(false);
+      notice(`Manual invoice number set: ${chosen}`);
+    } catch (err) {
+      setInvoiceCheckError((err as Error).message || 'Could not verify invoice number.');
+    } finally {
+      setInvoiceCheckBusy(false);
+    }
+  }
+
   function buildBillPreview(triggerPrint = false) {
     if (!cart.length || !activeTotals) return;
     const draftItems = cart.map((line) => {
@@ -1310,11 +1368,15 @@ export function POS({ profile }: { profile: Profile }) {
         reference: method === 'upi' ? upiRef.trim() : method === 'card' ? cardRef.trim() : '',
       }));
 
-    const maxSerial = bills.reduce((mx, b) => {
-      const n = Number(b.number) || Number(String(b.invoice_no || '').match(/(\d+)$/)?.[1] || 0);
-      return Math.max(mx, n);
-    }, 0);
-    const nextInvoicePreview = `${settings.invoice_prefix || 'MS-POS'}-${String(maxSerial + 1).padStart(6, '0')} (Preview)`;
+    const maxSerial = bills
+      .filter((b) => b.status !== 'cancelled' && !b.invoice_is_manual)
+      .reduce((mx, b) => {
+        const n = Number(b.number) || Number(String(b.invoice_no || '').match(/(\d+)$/)?.[1] || 0);
+        return Math.max(mx, n);
+      }, 0);
+    const nextInvoicePreview = customInvoiceNo.trim()
+      ? `${customInvoiceNo.trim()} (Manual Preview)`
+      : `${settings.invoice_prefix || 'MS-POS'}-${String(maxSerial + 1).padStart(6, '0')} (Preview)`;
 
     setPreviewIdempotencyKey((prev) => prev || crypto.randomUUID());
     setPreviewPrintStatus('not_printed');
@@ -1409,6 +1471,7 @@ export function POS({ profile }: { profile: Profile }) {
         tenders: paymentLines,
         cash_received_paise: cashReceived,
         bank_checked: bankChecked,
+        ...(customInvoiceNo.trim() ? { custom_invoice_no: customInvoiceNo.trim() } : {}),
       });
 
       if (result?.id) {
@@ -1508,6 +1571,7 @@ export function POS({ profile }: { profile: Profile }) {
     setPreviewIdempotencyKey(null);
     setPreviewPrintStatus('not_printed');
     setPreviewPrintAt(null);
+    setCustomInvoiceNo('');
     setLastScanned(null);
     try {
       sessionStorage.removeItem(ACTIVE_DRAFT_KEY);
@@ -1926,48 +1990,34 @@ td { vertical-align: top; }
     void loadBills();
   }
 
-  // Super admin only: deletes the bill, returns sarees to stock, and renumbers later bills (e.g. 4 -> 3).
+  // Super admin only: cancels/voids the bill, preserves its invoice number, and returns unrefunded sarees to stock.
   const [deletingBill, setDeletingBill] = useState<string | null>(null);
   function deleteBill(b: Row) {
     setCancelConfirmBill(b);
-    setCancelReasonInput('Deleted by admin');
+    setCancelReasonInput('Cancelled by admin');
   }
   async function confirmCancelBill() {
     const b = cancelConfirmBill;
     if (!b) return;
-    const reason = cancelReasonInput.trim() || 'Deleted by admin';
+    const reason = cancelReasonInput.trim() || 'Cancelled by admin';
     setDeletingBill(b.id);
     try {
       await api('/api/erp/pos_delete', { id: b.id, reason });
       setCancelConfirmBill(null);
-      notice(`Bill ${b.invoice_no} deleted and remaining invoices renumbered.`);
-      await Promise.all([load(), loadBills(0, billHistoryView)]);
+      setBills((old) => {
+        const rest = old.filter((x) => x.id !== b.id);
+        if (posBootstrapCache && billHistoryView === 'active') posBootstrapCache.bills = rest;
+        return rest;
+      });
+      setCancelledCount((c) => c + 1);
+      notice(`Bill ${b.invoice_no} cancelled. Invoice number preserved.`);
+      void load();
+      void loadBills(0, billHistoryView);
     } catch (e) {
       notice((e as Error).message);
       window.alert((e as Error).message);
     } finally {
       setDeletingBill(null);
-    }
-  }
-  async function fillInvoiceNumbers() {
-    if (
-      !window.confirm(
-        'Fill invoice number gaps and renumber all POS bills in sequential order (1, 2, 3…)?',
-      )
-    ) {
-      return;
-    }
-    setRenumberingBills(true);
-    try {
-      const res = await api<{ count?: number; message?: string }>('/api/erp/pos_renumber', {});
-      setBillHistoryView('active');
-      await loadBills(0, 'active');
-      notice(res.message || 'Invoice numbers filled sequentially (1, 2, 3…).');
-    } catch (e) {
-      notice((e as Error).message);
-      window.alert((e as Error).message);
-    } finally {
-      setRenumberingBills(false);
     }
   }
 
@@ -2042,18 +2092,6 @@ td { vertical-align: top; }
             >
               Cancelled Bills{cancelledCount > 0 ? ` (${cancelledCount})` : ''}
             </button>
-            {profile.role === 'superadmin' && (
-              <button
-                type="button"
-                className="button outline-btn mini-btn"
-                disabled={renumberingBills}
-                style={{ color: '#800020', borderColor: '#E5C896', fontWeight: 700 }}
-                onClick={() => void fillInvoiceNumbers()}
-                title="Fill any missing gaps so invoice numbers run 1, 2, 3..."
-              >
-                {renumberingBills ? 'Filling…' : 'Fill Invoice Numbers (1, 2, 3…)'}
-              </button>
-            )}
           </div>
           <input
             type="search"
@@ -2139,8 +2177,24 @@ td { vertical-align: top; }
                       <td style={{ whiteSpace: 'nowrap' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                           <strong style={{ color: 'var(--erp-maroon)' }}>
-                            {b.invoice_no}
+                            {b.status === 'cancelled'
+                              ? (b.original_invoice_no || b.invoice_no)
+                              : b.invoice_no}
                           </strong>
+                          {b.invoice_is_manual && b.status !== 'cancelled' && (
+                            <span
+                              style={{
+                                fontSize: 9.5,
+                                padding: '1px 5px',
+                                borderRadius: 4,
+                                background: '#FEF3C7',
+                                color: '#92400E',
+                                fontWeight: 700,
+                              }}
+                            >
+                              MANUAL
+                            </span>
+                          )}
                           <span
                             className={`pill-status ${b.status === 'completed' ? 'status-paid' : 'status-pending'}`}
                             style={{
@@ -2155,6 +2209,11 @@ td { vertical-align: top; }
                             {b.status}
                           </span>
                         </div>
+                        {b.status !== 'cancelled' && b.original_invoice_no && b.original_invoice_no !== b.invoice_no && (
+                          <small style={{ display: 'block', color: '#92400E', fontSize: 10.5, marginTop: 1 }}>
+                            Orig: {b.original_invoice_no}
+                          </small>
+                        )}
                         <small style={{ display: 'block', color: 'var(--erp-text-muted)', marginTop: 2, whiteSpace: 'nowrap' }}>
                           {new Date(b.created_at).toLocaleString('en-IN', {
                             timeZone: 'Asia/Kolkata',
@@ -2941,6 +3000,48 @@ td { vertical-align: top; }
               </p>
             </div>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              {customInvoiceNo ? (
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '5px 10px',
+                    borderRadius: 8,
+                    background: '#FEF3C7',
+                    border: '1px solid #F59E0B',
+                    color: '#92400E',
+                    fontSize: 12,
+                    fontWeight: 700,
+                  }}
+                >
+                  <span>Invoice: {customInvoiceNo} (Manual)</span>
+                  <button
+                    type="button"
+                    onClick={() => setCustomInvoiceNo('')}
+                    aria-label="Reset to automatic invoice number"
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      color: '#92400E',
+                      cursor: 'pointer',
+                      fontWeight: 800,
+                      padding: 0,
+                      lineHeight: 1,
+                    }}
+                  >
+                    ✕
+                  </button>
+                </span>
+              ) : null}
+              <button
+                type="button"
+                className="button outline-btn mini-btn"
+                onClick={() => void openInvoiceNumberModal()}
+                style={{ fontWeight: 700, borderColor: '#C49A52', color: '#800020' }}
+              >
+                Enter Invoice Number
+              </button>
               {/* Always visible: Held Bills button with live count */}
               <button
                 type="button"
@@ -4184,7 +4285,7 @@ td { vertical-align: top; }
         document.body
       )}
 
-      {/* Delete Bill Confirmation Modal */}
+      {/* Cancel / Void Bill Confirmation Modal */}
       {mounted && cancelConfirmBill && typeof document !== 'undefined' && createPortal(
         <div
           className="cat-modal-backdrop luxury-admin-shell"
@@ -4199,20 +4300,22 @@ td { vertical-align: top; }
             onClick={(e) => e.stopPropagation()}
           >
             <h3 style={{ margin: '0 0 8px', color: '#800020' }}>
-              Delete Bill {cancelConfirmBill.invoice_no}?
+              Cancel Invoice {cancelConfirmBill.invoice_no}?
             </h3>
             <p style={{ margin: '0 0 12px', fontSize: 13.5, color: '#4A3632', lineHeight: 1.45 }}>
-              Amount: <strong>{money(cancelConfirmBill.total_paise)}</strong>. Deleting this bill
-              returns its sarees to stock and automatically renumbers later bills (for example,
-              deleting #3 shifts #4 to #3).
+              Amount: <strong>{money(cancelConfirmBill.total_paise)}</strong>. This bill will be marked{' '}
+              <strong>Cancelled</strong> (preserving its immutable transaction ID and original reference{' '}
+              <strong>{cancelConfirmBill.original_invoice_no || cancelConfirmBill.invoice_no}</strong> in audit
+              records). Remaining active auto-numbered bills will be renumbered sequentially without gaps;
+              manually entered invoice numbers stay unchanged, and unrefunded sarees return to stock.
             </p>
             <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, color: '#4A3632', marginBottom: 14 }}>
-              Reason (for Audit Log)
+              Cancellation Reason
               <input
                 type="text"
                 value={cancelReasonInput}
                 onChange={(e) => setCancelReasonInput(e.target.value)}
-                placeholder="Reason for deleting this bill..."
+                placeholder="Reason for cancelling this bill..."
                 maxLength={500}
                 style={{ width: '100%', marginTop: 6, height: 38, padding: '0 10px', fontSize: 13 }}
               />
@@ -4233,7 +4336,7 @@ td { vertical-align: top; }
                 style={{ background: '#991B1B', borderColor: '#991B1B', color: '#fff' }}
                 onClick={() => void confirmCancelBill()}
               >
-                {deletingBill ? 'Deleting…' : 'Confirm Delete'}
+                {deletingBill ? 'Cancelling…' : 'Confirm Cancel Bill'}
               </button>
             </div>
           </div>
@@ -4706,6 +4809,100 @@ td { vertical-align: top; }
         </div>,
         document.body
       )}
+      {/* Enter Invoice Number Modal (Auto / Manual Mode) */}
+      {mounted && invoiceModalOpen && typeof document !== 'undefined' && createPortal(
+        <div
+          className="cat-modal-backdrop luxury-admin-shell"
+          role="dialog"
+          aria-modal="true"
+          style={{ zIndex: 1100 }}
+          onClick={() => !invoiceCheckBusy && setInvoiceModalOpen(false)}
+        >
+          <div
+            className="cat-modal-card"
+            style={{ maxWidth: 440, width: '94%', padding: 22 }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 style={{ margin: '0 0 6px', color: '#800020' }}>Enter Invoice Number</h3>
+            <p style={{ margin: '0 0 12px', fontSize: 13, color: '#5A4642', lineHeight: 1.45 }}>
+              Next automatic sequential number:{' '}
+              <strong>{suggestedNextInvoice || `${settings.invoice_prefix || 'MS-POS'}-000001`}</strong>.
+              Accept the suggested number for Automatic mode, or enter a unique custom number for Manual mode.
+            </p>
+            <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, color: '#4A3632', marginBottom: 8 }}>
+              Invoice Number
+              <input
+                type="text"
+                value={invoiceInputDraft}
+                onChange={(e) => {
+                  setInvoiceInputDraft(e.target.value);
+                  setInvoiceCheckError('');
+                }}
+                placeholder={suggestedNextInvoice || 'MS-POS-000001'}
+                maxLength={40}
+                autoFocus
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    void saveCustomInvoiceNumber();
+                  }
+                }}
+                style={{ width: '100%', marginTop: 6, height: 38, padding: '0 10px', fontSize: 13.5 }}
+              />
+            </label>
+            {invoiceCheckError && (
+              <div
+                role="alert"
+                style={{
+                  marginBottom: 10,
+                  padding: '8px 10px',
+                  borderRadius: 8,
+                  background: '#FEF2F2',
+                  border: '1px solid #FCA5A5',
+                  color: '#991B1B',
+                  fontSize: 12.5,
+                  fontWeight: 600,
+                }}
+              >
+                {invoiceCheckError}
+              </div>
+            )}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginTop: 12 }}>
+              <button
+                type="button"
+                className="button outline-btn mini-btn"
+                disabled={invoiceCheckBusy}
+                onClick={() => {
+                  setCustomInvoiceNo('');
+                  setInvoiceModalOpen(false);
+                }}
+              >
+                Use Auto
+              </button>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button
+                  type="button"
+                  className="button outline-btn mini-btn"
+                  disabled={invoiceCheckBusy}
+                  onClick={() => setInvoiceModalOpen(false)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="button mini-btn"
+                  disabled={invoiceCheckBusy}
+                  onClick={() => void saveCustomInvoiceNumber()}
+                >
+                  {invoiceCheckBusy ? 'Checking…' : 'Save Invoice Number'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
       {refundSaleId && (
         <PosRefundModal
           saleId={refundSaleId}
