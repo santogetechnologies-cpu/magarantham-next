@@ -19,9 +19,29 @@ export async function deletePosBillSafe(actorId: string, saleId: string): Promis
   const isMissingFn =
     delError.code === "PGRST202" ||
     /could not find the function|pos_delete.*does not exist/i.test(delError.message);
+  const isRefundFk =
+    delError.code === "23503" && /pos_refunds/i.test(delError.message);
+
+  if (isRefundFk) {
+    const { data: linkedRefunds } = await db
+      .from("pos_refunds")
+      .select("refund_no")
+      .eq("sale_id", saleId);
+    const refundLabels = (linkedRefunds || [])
+      .map((r: { refund_no?: string }) => r.refund_no)
+      .filter(Boolean)
+      .join(", ");
+    throw new Fault(
+      409,
+      "DELETE_FAILED",
+      refundLabels
+        ? `This bill cannot be deleted because it has a linked refund (${refundLabels}).`
+        : "This bill cannot be deleted because it has a linked refund.",
+    );
+  }
+
   const isDeletedProductFk =
-    delError.code === "23503" ||
-    /inventory_movements.*foreign key|violates foreign key constraint/i.test(delError.message);
+    delError.code === "23503" && /inventory_movements/i.test(delError.message);
 
   if (isMissingFn || isDeletedProductFk) {
     const { data: sale } = await db
