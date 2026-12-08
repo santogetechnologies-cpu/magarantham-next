@@ -37,8 +37,8 @@ export async function GET(req: Request) {
     const people = new Map<string, string>((profilesQ.data || []).map((r: Row) => [r.id, r.display_name || String(r.email || "").split("@")[0] || "Staff"]));
     const inRange = (iso: string) => { const d = day(iso); return d >= from && d <= to; };
 
-    // ---- POS
-    const pos = (salesQ.data || []).filter((r: Row) => inRange(r.created_at));
+    // ---- POS (exclude cancelled bills)
+    const pos = (salesQ.data || []).filter((r: Row) => r.status !== "cancelled" && inRange(r.created_at));
     const posReturned = (salesQ.data || []).filter((r: Row) => r.status === "returned" && r.returned_at && inRange(r.returned_at));
     const daily = new Map<string, { pos: number; online: number; bills: number; orders: number }>();
     for (let d = from; d <= to; d = shift(d, 1)) daily.set(d, { pos: 0, online: 0, bills: 0, orders: 0 });

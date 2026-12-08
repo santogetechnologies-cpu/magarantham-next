@@ -97,6 +97,9 @@ export async function GET(req: Request) {
       if (sErr || !sale) {
         throw new Fault(404, "BILL_NOT_FOUND", "Original invoice not found.");
       }
+      if (sale.status === "cancelled") {
+        throw new Fault(409, "BILL_CANCELLED", "Cancelled invoices cannot be refunded.");
+      }
 
       let customerCode = "";
       let customerId: string | null = null;

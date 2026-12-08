@@ -188,6 +188,10 @@ export function POS({ profile }: { profile: Profile }) {
   const [billSearch, setBillSearch] = useState('');
   const [billDateFilter, setBillDateFilter] = useState('');
   const [billMonthFilter, setBillMonthFilter] = useState('');
+  const [billHistoryView, setBillHistoryView] = useState<'active' | 'cancelled'>('active');
+  const [cancelledCount, setCancelledCount] = useState(0);
+  const [cancelConfirmBill, setCancelConfirmBill] = useState<Row | null>(null);
+  const [cancelReasonInput, setCancelReasonInput] = useState('Cancelled by admin');
   const [receipt, setReceipt] = useState<Row | null>(null);
   const [returning, setReturning] = useState(false);
   const [payMode, setPayMode] = useState<PayMode>('cash');
@@ -417,18 +421,22 @@ export function POS({ profile }: { profile: Profile }) {
     }
   }
 
-  async function loadBills(page = 0) {
+  async function loadBills(page = 0, viewOverride?: 'active' | 'cancelled') {
+    const view = viewOverride ?? billHistoryView;
     try {
-      const data = await api<Row>(`/api/erp/pos_sale?page=${page}`);
+      const data = await api<Row>(`/api/erp/pos_sale?page=${page}&status=${view}`);
       setBills((old) => {
         const merged = page === 0 ? data.rows : [...old, ...data.rows];
-        if (posBootstrapCache) {
+        if (posBootstrapCache && view === 'active') {
           posBootstrapCache.bills = merged;
           posBootstrapCache.next = data.nextPage;
         }
         return merged;
       });
       setNext(data.nextPage);
+      if (typeof data.cancelledCount === 'number') {
+        setCancelledCount(data.cancelledCount);
+      }
     } catch (e) {
       notice((e as Error).message);
     }
@@ -1914,21 +1922,29 @@ ${taxPaise > 0 || gstPct > 0 ? `<div class="row"><span>TAX / GST${gstPct > 0 ? `
     void loadBills();
   }
 
-  // Super admin only: removes the bill and puts its sarees back into stock.
+  // Super admin only: cancels/voids the bill, preserves its invoice number, and returns unrefunded sarees to stock.
   const [deletingBill, setDeletingBill] = useState<string | null>(null);
-  async function deleteBill(b: Row) {
-    const stockNote = b.status === 'returned' ? '' : ' Its sarees go back into stock.';
-    if (!window.confirm(`Delete bill ${b.invoice_no} (${money(b.total_paise)}) permanently?${stockNote} This cannot be undone.`)) return;
+  function deleteBill(b: Row) {
+    setCancelConfirmBill(b);
+    setCancelReasonInput('Cancelled by admin');
+  }
+  async function confirmCancelBill() {
+    const b = cancelConfirmBill;
+    if (!b) return;
+    const reason = cancelReasonInput.trim() || 'Cancelled by admin';
     setDeletingBill(b.id);
     try {
-      await api('/api/erp/pos_delete', { id: b.id });
+      await api('/api/erp/pos_delete', { id: b.id, reason });
+      setCancelConfirmBill(null);
       setBills((old) => {
         const rest = old.filter((x) => x.id !== b.id);
-        if (posBootstrapCache) posBootstrapCache.bills = rest;
+        if (posBootstrapCache && billHistoryView === 'active') posBootstrapCache.bills = rest;
         return rest;
       });
-      notice(`Bill ${b.invoice_no} deleted.`);
+      setCancelledCount((c) => c + 1);
+      notice(`Bill ${b.invoice_no} cancelled. Invoice number preserved.`);
       void load();
+      void loadBills(0, billHistoryView);
     } catch (e) {
       notice((e as Error).message);
       window.alert((e as Error).message);
@@ -1982,6 +1998,33 @@ ${taxPaise > 0 || gstPct > 0 ? `<div class="row"><span>TAX / GST${gstPct > 0 ? `
             background: '#FFFDF9',
           }}
         >
+          <div style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+            <button
+              type="button"
+              className={`button mini-btn ${billHistoryView === 'active' ? '' : 'outline-btn'}`}
+              onClick={() => {
+                setBillHistoryView('active');
+                void loadBills(0, 'active');
+              }}
+            >
+              Active Bills
+            </button>
+            <button
+              type="button"
+              className={`button mini-btn ${billHistoryView === 'cancelled' ? '' : 'outline-btn'}`}
+              style={
+                billHistoryView === 'cancelled'
+                  ? { background: '#991B1B', borderColor: '#991B1B', color: '#fff' }
+                  : { color: '#991B1B', borderColor: '#FCA5A5' }
+              }
+              onClick={() => {
+                setBillHistoryView('cancelled');
+                void loadBills(0, 'cancelled');
+              }}
+            >
+              Cancelled Bills{cancelledCount > 0 ? ` (${cancelledCount})` : ''}
+            </button>
+          </div>
           <input
             type="search"
             value={billSearch}
@@ -2070,7 +2113,14 @@ ${taxPaise > 0 || gstPct > 0 ? `<div class="row"><span>TAX / GST${gstPct > 0 ? `
                           </strong>
                           <span
                             className={`pill-status ${b.status === 'completed' ? 'status-paid' : 'status-pending'}`}
-                            style={{ fontSize: 10, padding: '1px 7px', whiteSpace: 'nowrap' }}
+                            style={{
+                              fontSize: 10,
+                              padding: '1px 7px',
+                              whiteSpace: 'nowrap',
+                              ...(b.status === 'cancelled'
+                                ? { background: '#FEE2E2', color: '#991B1B', border: '1px solid #FCA5A5' }
+                                : {}),
+                            }}
                           >
                             {b.status}
                           </span>
@@ -2082,6 +2132,18 @@ ${taxPaise > 0 || gstPct > 0 ? `<div class="row"><span>TAX / GST${gstPct > 0 ? `
                             timeStyle: 'short',
                           })}
                         </small>
+                        {b.status === 'cancelled' && (
+                          <small style={{ display: 'block', color: '#991B1B', marginTop: 2, fontSize: 11 }}>
+                            {b.cancelled_at
+                              ? `Cancelled: ${new Date(b.cancelled_at).toLocaleString('en-IN', {
+                                  timeZone: 'Asia/Kolkata',
+                                  dateStyle: 'medium',
+                                  timeStyle: 'short',
+                                })}`
+                              : 'Cancelled'}
+                            {b.cancel_reason ? ` · ${b.cancel_reason}` : ''}
+                          </small>
+                        )}
                       </td>
                       <td style={{ minWidth: 145 }}>
                         <strong>{b.customer_name || 'Walk-in Customer'}</strong>
@@ -2219,16 +2281,16 @@ ${taxPaise > 0 || gstPct > 0 ? `<div class="row"><span>TAX / GST${gstPct > 0 ? `
                               Refund
                             </button>
                           )}
-                          {profile.role === 'superadmin' && (
+                          {profile.role === 'superadmin' && b.status !== 'cancelled' && (
                             <button
                               type="button"
                               className="button outline-btn mini-btn"
                               style={{ color: '#B42318', borderColor: '#F2C4BF' }}
                               disabled={deletingBill === b.id}
-                              onClick={() => void deleteBill(b)}
+                              onClick={() => deleteBill(b)}
                               aria-label={`Delete bill ${b.invoice_no}`}
                             >
-                              {deletingBill === b.id ? 'Deleting…' : 'Delete'}
+                              {deletingBill === b.id ? 'Cancelling…' : 'Delete'}
                             </button>
                           )}
                           <button
@@ -4086,6 +4148,64 @@ ${taxPaise > 0 || gstPct > 0 ? `<div class="row"><span>TAX / GST${gstPct > 0 ? `
             </div>
             <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '8px 0' }}>
               {renderBillsTable(() => setHistoryModalOpen(false))}
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* Cancel / Void Bill Confirmation Modal */}
+      {mounted && cancelConfirmBill && typeof document !== 'undefined' && createPortal(
+        <div
+          className="cat-modal-backdrop luxury-admin-shell"
+          role="dialog"
+          aria-modal="true"
+          style={{ zIndex: 1100 }}
+          onClick={() => !deletingBill && setCancelConfirmBill(null)}
+        >
+          <div
+            className="cat-modal-card"
+            style={{ maxWidth: 460, width: '94%', padding: 22 }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 style={{ margin: '0 0 8px', color: '#800020' }}>
+              Cancel Invoice {cancelConfirmBill.invoice_no}?
+            </h3>
+            <p style={{ margin: '0 0 12px', fontSize: 13.5, color: '#4A3632', lineHeight: 1.45 }}>
+              Amount: <strong>{money(cancelConfirmBill.total_paise)}</strong>. This bill will be marked{' '}
+              <strong>Cancelled</strong> (not permanently deleted). Its invoice number{' '}
+              <strong>{cancelConfirmBill.invoice_no}</strong> will remain preserved and will never be reused,
+              and any unrefunded sarees will return to stock.
+            </p>
+            <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, color: '#4A3632', marginBottom: 14 }}>
+              Cancellation Reason
+              <input
+                type="text"
+                value={cancelReasonInput}
+                onChange={(e) => setCancelReasonInput(e.target.value)}
+                placeholder="Reason for cancelling this bill..."
+                maxLength={500}
+                style={{ width: '100%', marginTop: 6, height: 38, padding: '0 10px', fontSize: 13 }}
+              />
+            </label>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <button
+                type="button"
+                className="button outline-btn mini-btn"
+                disabled={Boolean(deletingBill)}
+                onClick={() => setCancelConfirmBill(null)}
+              >
+                Keep Bill
+              </button>
+              <button
+                type="button"
+                className="button mini-btn"
+                disabled={Boolean(deletingBill)}
+                style={{ background: '#991B1B', borderColor: '#991B1B', color: '#fff' }}
+                onClick={() => void confirmCancelBill()}
+              >
+                {deletingBill ? 'Cancelling…' : 'Confirm Cancel Bill'}
+              </button>
             </div>
           </div>
         </div>,
