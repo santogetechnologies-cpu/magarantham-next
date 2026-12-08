@@ -405,3 +405,123 @@ export async function POST(req: Request) {
     return failure(e);
   }
 }
+
+export async function DELETE(req: Request) {
+  try {
+    origin(req);
+    const session = await staff("pos");
+    if (session.profile.role !== "superadmin") {
+      throw new Fault(403, "FORBIDDEN", "Only superadmin can delete refunds.");
+    }
+    await rate(req, "erp-refund-delete", session.user.id, 30);
+
+    const url = new URL(req.url);
+    const refundId = uuid.parse(url.searchParams.get("id"));
+    const db = service();
+
+    const { data: refund, error: fetchErr } = await db
+      .from("pos_refunds")
+      .select("*, pos_refund_items(*)")
+      .eq("id", refundId)
+      .maybeSingle();
+
+    if (fetchErr || !refund) {
+      throw new Fault(404, "REFUND_NOT_FOUND", "Refund record not found.");
+    }
+
+    const refundItems = Array.isArray(refund.pos_refund_items)
+      ? (refund.pos_refund_items as Array<{ product_id?: string; refund_qty?: number }>)
+      : [];
+
+    let stockReversed = false;
+    if (refund.stock_condition === "good" || refund.stock_condition === "damaged") {
+      for (const item of refundItems) {
+        const pid = typeof item.product_id === "string" ? item.product_id : "";
+        const qty = Number(item.refund_qty || 0);
+        if (!pid || qty <= 0) continue;
+
+        const { data: prod } = await db
+          .from("products")
+          .select("id, stock_on_hand, reserved, damaged_stock_on_hand")
+          .eq("id", pid)
+          .maybeSingle();
+
+        if (!prod) continue;
+
+        if (refund.stock_condition === "good") {
+          const available = Math.max(0, Number(prod.stock_on_hand || 0) - Number(prod.reserved || 0));
+          const deduct = Math.min(qty, available);
+          if (deduct > 0) {
+            await db
+              .from("products")
+              .update({
+                stock_on_hand: Number(prod.stock_on_hand || 0) - deduct,
+                updated_at: new Date().toISOString(),
+              })
+              .eq("id", pid);
+            await db.from("inventory_movements").insert({
+              product_id: pid,
+              actor_id: session.user.id,
+              delta: -deduct,
+              reason: `Deleted POS refund ${refund.refund_no} / ${refund.invoice_no}`,
+            });
+            stockReversed = true;
+          }
+        } else if (refund.stock_condition === "damaged") {
+          const damaged = Math.max(0, Number(prod.damaged_stock_on_hand || 0));
+          const deduct = Math.min(qty, damaged);
+          if (deduct > 0) {
+            await db
+              .from("products")
+              .update({
+                damaged_stock_on_hand: damaged - deduct,
+                updated_at: new Date().toISOString(),
+              })
+              .eq("id", pid);
+            await db.from("inventory_movements").insert({
+              product_id: pid,
+              actor_id: session.user.id,
+              delta: 0,
+              reason: `Deleted POS refund (damaged -${deduct}) ${refund.refund_no} / ${refund.invoice_no}`,
+            });
+          }
+        }
+      }
+    }
+
+    if (stockReversed) {
+      invalidateStoreCache();
+    }
+
+    await db.from("store_credits").delete().eq("refund_id", refundId);
+    await db.from("pos_refund_items").delete().eq("refund_id", refundId);
+
+    const { error: delErr } = await db.from("pos_refunds").delete().eq("id", refundId);
+    if (delErr) {
+      throw new Fault(409, "DELETE_FAILED", `Could not delete refund: ${delErr.message}`);
+    }
+
+    try {
+      await db.from("audit_log").insert({
+        actor_id: session.user.id,
+        action: "pos.refund_deleted",
+        entity: "pos_refunds",
+        entity_id: refundId,
+        details: {
+          refund_no: refund.refund_no,
+          invoice_no: refund.invoice_no,
+          total_refund_paise: refund.total_refund_paise,
+          refund,
+        },
+      });
+    } catch {}
+
+    return ok({
+      deleted: true,
+      refund_no: refund.refund_no,
+      message: `Refund ${refund.refund_no} deleted.`,
+    });
+  } catch (e) {
+    return failure(e);
+  }
+}

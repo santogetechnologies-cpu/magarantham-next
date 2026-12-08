@@ -39,6 +39,8 @@ export function RefundsManager({ profile }: { profile: Profile }) {
   const [verifyingRefund, setVerifyingRefund] = useState<Row | null>(null);
   const [verifyRefInput, setVerifyRefInput] = useState('');
   const [verifyBusy, setVerifyBusy] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const isSuperAdmin = profile?.role === 'superadmin';
 
   const loadRefunds = useCallback(async () => {
     setLoading(true);
@@ -287,15 +289,15 @@ export function RefundsManager({ profile }: { profile: Profile }) {
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
           <thead>
             <tr style={{ background: '#FAF3EA', borderBottom: '1px solid #EAD5C0' }}>
-              <th style={{ padding: '10px 12px', textAlign: 'left' }}>Refund ID</th>
-              <th style={{ padding: '10px 12px', textAlign: 'left' }}>Original Invoice</th>
-              <th style={{ padding: '10px 12px', textAlign: 'left' }}>Customer</th>
-              <th style={{ padding: '10px 12px', textAlign: 'left' }}>Refund Date</th>
-              <th style={{ padding: '10px 12px', textAlign: 'right' }}>Refund Amount</th>
-              <th style={{ padding: '10px 12px', textAlign: 'left' }}>Method</th>
-              <th style={{ padding: '10px 12px', textAlign: 'left' }}>Reason</th>
-              <th style={{ padding: '10px 12px', textAlign: 'center' }}>Status</th>
-              <th style={{ padding: '10px 12px', textAlign: 'right' }}>Actions</th>
+              <th style={{ padding: '11px 12px', textAlign: 'left', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>Refund ID</th>
+              <th style={{ padding: '11px 12px', textAlign: 'left', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>Original Invoice</th>
+              <th style={{ padding: '11px 12px', textAlign: 'left', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>Customer</th>
+              <th style={{ padding: '11px 12px', textAlign: 'left', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>Refund Date</th>
+              <th style={{ padding: '11px 12px', textAlign: 'right', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>Refund Amount</th>
+              <th style={{ padding: '11px 12px', textAlign: 'left', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>Method</th>
+              <th style={{ padding: '11px 12px', textAlign: 'left', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>Reason</th>
+              <th style={{ padding: '11px 12px', textAlign: 'center', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>Status</th>
+              <th style={{ padding: '11px 12px', textAlign: 'right', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -323,39 +325,40 @@ export function RefundsManager({ profile }: { profile: Profile }) {
                   : '';
                 return (
                   <tr key={r.id} style={{ borderBottom: '1px solid #F3E8DC' }}>
-                    <td style={{ padding: '10px 12px', fontWeight: 700, color: '#800020', whiteSpace: 'nowrap' }}>
+                    <td style={{ padding: '11px 12px', fontWeight: 700, color: '#800020', whiteSpace: 'nowrap', verticalAlign: 'middle' }}>
                       {r.refund_no}
                     </td>
-                    <td style={{ padding: '10px 12px', fontWeight: 600, whiteSpace: 'nowrap' }}>
+                    <td style={{ padding: '11px 12px', fontWeight: 600, whiteSpace: 'nowrap', verticalAlign: 'middle' }}>
                       {r.invoice_no}
                     </td>
-                    <td style={{ padding: '10px 12px' }}>
+                    <td style={{ padding: '11px 12px', verticalAlign: 'middle', lineHeight: 1.35 }}>
                       <strong>{r.customer_name || 'Walk-in Customer'}</strong>
                       <div style={{ fontSize: 11.5, color: '#7A625E' }}>
                         {r.customer_code || 'Walk-in'}{r.customer_phone ? ` · ${r.customer_phone}` : ''}
                       </div>
                     </td>
-                    <td style={{ padding: '10px 12px', whiteSpace: 'nowrap', fontSize: 12.5 }}>
+                    <td style={{ padding: '11px 12px', whiteSpace: 'nowrap', fontSize: 12.5, verticalAlign: 'middle' }}>
                       {dt}
                     </td>
-                    <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: 700, whiteSpace: 'nowrap' }}>
+                    <td style={{ padding: '11px 12px', textAlign: 'right', fontWeight: 700, whiteSpace: 'nowrap', verticalAlign: 'middle' }}>
                       {money(Number(r.total_refund_paise || 0))}
                     </td>
-                    <td style={{ padding: '10px 12px', whiteSpace: 'nowrap' }}>
+                    <td style={{ padding: '11px 12px', whiteSpace: 'nowrap', verticalAlign: 'middle', lineHeight: 1.35 }}>
                       {String(r.refund_method || '').replace('_', ' ').toUpperCase()}
                       {r.transaction_ref && (
                         <div style={{ fontSize: 11, color: '#7A625E' }}>Ref: {r.transaction_ref}</div>
                       )}
                     </td>
-                    <td style={{ padding: '10px 12px' }}>
+                    <td style={{ padding: '11px 12px', verticalAlign: 'middle', lineHeight: 1.35 }}>
                       <span>{r.refund_reason}</span>
                       <div style={{ fontSize: 11, color: '#7A625E' }}>
                         Stock: {String(r.stock_condition || '').replace('_', ' ')}
                       </div>
                     </td>
-                    <td style={{ padding: '10px 12px', textAlign: 'center' }}>
+                    <td style={{ padding: '11px 12px', textAlign: 'center', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
                       <span
                         style={{
+                          display: 'inline-block',
                           padding: '3px 9px',
                           borderRadius: 999,
                           fontSize: 11.5,
@@ -367,8 +370,8 @@ export function RefundsManager({ profile }: { profile: Profile }) {
                         {isPending ? 'Pending' : 'Completed'}
                       </span>
                     </td>
-                    <td style={{ padding: '10px 12px', textAlign: 'right', whiteSpace: 'nowrap' }}>
-                      <div style={{ display: 'inline-flex', gap: 6 }}>
+                    <td style={{ padding: '11px 12px', textAlign: 'right', whiteSpace: 'nowrap', verticalAlign: 'middle' }}>
+                      <div style={{ display: 'inline-flex', gap: 6, alignItems: 'center', justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
                         <button
                           type="button"
                           className="button outline-btn mini-btn"
@@ -393,6 +396,40 @@ export function RefundsManager({ profile }: { profile: Profile }) {
                             }}
                           >
                             Verify Payout
+                          </button>
+                        )}
+                        {isSuperAdmin && (
+                          <button
+                            type="button"
+                            className="button outline-btn mini-btn"
+                            disabled={deletingId === r.id}
+                            style={{ color: '#991B1B', borderColor: '#FCA5A5' }}
+                            onClick={async () => {
+                              if (
+                                !window.confirm(
+                                  `Delete refund ${r.refund_no} (${money(Number(r.total_refund_paise || 0))} for ${r.invoice_no})? This removes the refund record and reverses any stock adjustment.`,
+                                )
+                              ) {
+                                return;
+                              }
+                              setDeletingId(String(r.id));
+                              setError('');
+                              setNoticeMsg('');
+                              try {
+                                const res = await api<{ message?: string }>(
+                                  `/api/erp/refunds?id=${encodeURIComponent(String(r.id))}`,
+                                  { method: 'DELETE' },
+                                );
+                                setNoticeMsg(res.message || `Refund ${r.refund_no} deleted.`);
+                                await loadRefunds();
+                              } catch (e: unknown) {
+                                setError(e instanceof Error ? e.message : 'Could not delete refund.');
+                              } finally {
+                                setDeletingId(null);
+                              }
+                            }}
+                          >
+                            {deletingId === r.id ? 'Deleting…' : 'Delete'}
                           </button>
                         )}
                       </div>
