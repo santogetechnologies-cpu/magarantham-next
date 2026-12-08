@@ -19,36 +19,7 @@ export async function GET(req:Request,{params}:{params:Promise<{module:string}>}
   return ok(await lookupBarcodeForPos(code));
  }
  if(module==='pos'){const {data:settings,error}=await db.from('pos_settings').select('*').eq('id',true).single();if(error)throw new Fault(503,'ERP_LOAD_FAILED');const {getOffersWithTargets}=await import('@/lib/offers-server');const {isOfferValid}=await import('@/lib/offers');const posOffers=(await getOffersWithTargets().catch(()=>[])).filter(o=>!o.code&&o.apply_in_pos&&isOfferValid(o));return ok({settings,products:(await posProducts()).filter(p=>p.category_visible!==false),offers:posOffers,references:await erpReferences(session.profile)});}
- if(module==='pos_sale'){
-  const checkInv=(url.searchParams.get('check_invoice')||'').trim();
-  if(checkInv){
-   if(checkInv.length>40||!/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(checkInv)){
-    return ok({available:false,normalized:checkInv,reason:'Use letters, numbers, hyphens (-) or underscores (_) only.'});
-   }
-   const {data:allInv}=await db.from('pos_sales').select('invoice_no');
-   const taken=(allInv||[]).some((r:Record<string,unknown>)=>String(r.invoice_no||'').toLowerCase()===checkInv.toLowerCase());
-   return ok({available:!taken,normalized:checkInv,reason:taken?`Invoice number "${checkInv}" is already used.`:undefined});
-  }
-  const wantNext=url.searchParams.get('next_invoice')==='1';
-  if(wantNext){
-   const [{data:settingsRow},{data:salesRows}]=await Promise.all([
-    db.from('pos_settings').select('invoice_prefix').eq('id',true).maybeSingle(),
-    db.from('pos_sales').select('number,invoice_no,status,invoice_is_manual'),
-   ]);
-   const prefix=String(settingsRow?.invoice_prefix||'MS-POS').trim()||'MS-POS';
-   const allRows=(salesRows||[]) as Array<{number?:number;invoice_no?:string;status?:string;invoice_is_manual?:boolean}>;
-   const takenInv=new Set(allRows.map(r=>String(r.invoice_no||'').toLowerCase()));
-   const takenNum=new Set(allRows.map(r=>Number(r.number||0)));
-   let seq=allRows.filter(r=>r.status!=='cancelled'&&!r.invoice_is_manual).reduce((m,r)=>Math.max(m,Number(r.number||0)),0);
-   let nextNo='';
-   do{
-    seq+=1;
-    nextNo=`${prefix}-${String(seq).padStart(6,'0')}`;
-   }while(takenInv.has(nextNo.toLowerCase())||takenNum.has(seq));
-   return ok({next_invoice_no:nextNo});
-  }
-  const saleId=url.searchParams.get('id');const statusView=url.searchParams.get('status')||'active';let q=db.from('pos_sales').select('*').order('number',{ascending:false}).order('created_at',{ascending:false}).order('id');if(session.profile.role==='billing')q=q.eq('cashier_id',session.user.id);if(saleId){q=q.eq('id',id.parse(saleId));}else if(statusView==='cancelled'){q=q.eq('status','cancelled');}else if(statusView!=='all'){q=q.neq('status','cancelled');}let countQ=db.from('pos_sales').select('id',{count:'exact',head:true}).eq('status','cancelled');if(session.profile.role==='billing')countQ=countQ.eq('cashier_id',session.user.id);const [{data,error},{count:cancelledCount}]=await Promise.all([q.range(page*50,page*50+50),countQ]);if(error)throw new Fault(503,'ERP_LOAD_FAILED');return ok({rows:data.slice(0,50).map((row:Record<string,unknown>)=>({...row,pdf_token:signPosInvoiceToken(String(row.id))})),nextPage:data.length>50?page+1:null,cancelledCount:cancelledCount||0});
- }
+ if(module==='pos_sale'){const saleId=url.searchParams.get('id');const statusView=url.searchParams.get('status')||'active';let q=db.from('pos_sales').select('*').order('number',{ascending:false}).order('created_at',{ascending:false}).order('id');if(session.profile.role==='billing')q=q.eq('cashier_id',session.user.id);if(saleId){q=q.eq('id',id.parse(saleId));}else if(statusView==='cancelled'){q=q.eq('status','cancelled');}else if(statusView!=='all'){q=q.neq('status','cancelled');}let countQ=db.from('pos_sales').select('id',{count:'exact',head:true}).eq('status','cancelled');if(session.profile.role==='billing')countQ=countQ.eq('cashier_id',session.user.id);const maxQ=db.from('pos_sales').select('number').order('number',{ascending:false}).limit(1).maybeSingle();const [{data,error},{count:cancelledCount},{data:maxRow}]=await Promise.all([q.range(page*50,page*50+50),countQ,maxQ]);if(error)throw new Fault(503,'ERP_LOAD_FAILED');return ok({rows:data.slice(0,50).map((row:Record<string,unknown>)=>({...row,pdf_token:signPosInvoiceToken(String(row.id))})),nextPage:data.length>50?page+1:null,cancelledCount:cancelledCount||0,maxInvoiceNumber:Number(maxRow?.number||0)});}
  if(module==='labels'){let q=db.from('product_units').select('id,product_id,barcode,purchase_id,printed_at,products!inner(name,sku,price_paise,archived)').eq('state','in_stock').eq('products.archived',false).order('id');const product=url.searchParams.get('product_id'),purchase=url.searchParams.get('purchase_id');if(product)q=q.eq('product_id',id.parse(product));if(purchase)q=q.eq('purchase_id',id.parse(purchase));const quantity=z.coerce.number().int().min(1).max(500).parse(url.searchParams.get('quantity')||100);const after=z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER).parse(url.searchParams.get('after')||0);const {data,error}=await q.gt('id',after).limit(quantity+1);if(error)throw new Fault(503,'ERP_LOAD_FAILED');return ok({rows:data.slice(0,quantity),nextAfter:data.length>quantity?data[quantity-1].id:null});}
  if(module==='payroll_preview'){return ok({calculation:await rpc('payroll_preview',{p_actor:session.user.id,p_employee:id.parse(url.searchParams.get('employee_id')),p_period:z.iso.date().parse(url.searchParams.get('period'))})});}
  if(module==='reports'){return ok(await rpc('erp_report',{p_actor:session.user.id,p_from:z.iso.date().parse(url.searchParams.get('from')),p_to:z.iso.date().parse(url.searchParams.get('to'))}));}
@@ -151,23 +122,7 @@ result=await rpc('purchase_save',{p_actor:actor,p_id:p.id,p_data:p.data,p_lines:
    }catch{}
   }
  else if(module==='pos_quote'){const p=z.object({cart:posCart,discount_paise:z.number().int().min(0).max(100000000)}).strict().parse(input);result=await rpc('pos_quote',{p_actor:actor,p_cart:p.cart,p_discount:p.discount_paise});return ok(result);}
- else if(module==='pos_sale'){
-  const p=posInput.parse(input);
-  const customInv=(p.custom_invoice_no||'').trim();
-  if(customInv&&!/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(customInv)){
-   throw new Fault(400,'INVALID_INVOICE_NO','Invalid invoice number format. Use letters, numbers, hyphens (-) or underscores (_).');
-  }
-  const rpcArgs:Record<string,unknown>={p_actor:actor,p_key:p.key,p_cart:p.cart,p_customer:p.customer,p_discount:p.discount_paise,p_tenders:p.tenders,p_cash_received:p.cash_received_paise,p_bank_checked:p.bank_checked};
-  if(customInv)rpcArgs.p_custom_invoice_no=customInv;
-  try{
-   result=await rpc('pos_checkout',rpcArgs);
-  }catch(err:unknown){
-   const msg=err instanceof Error?err.message:String(err);
-   if(/DUPLICATE_INVOICE_NO/i.test(msg))throw new Fault(409,'DUPLICATE_INVOICE_NO',`Invoice number "${customInv}" is already in use. Please enter a different invoice number.`);
-   if(/INVALID_INVOICE_NO/i.test(msg))throw new Fault(400,'INVALID_INVOICE_NO','Invalid invoice number format. Use letters, numbers, hyphens (-) or underscores (_).');
-   if(customInv&&/PGRST202|pos_checkout/i.test(msg))throw new Fault(503,'SETUP_REQUIRED','Manual invoice numbers need one database update. Run 202612080070_pos_renumber_and_manual_invoice.sql in the Supabase SQL Editor.');
-   throw err;
-  }
+ else if(module==='pos_sale'){const p=posInput.parse(input);result=await rpc('pos_checkout',{p_actor:actor,p_key:p.key,p_cart:p.cart,p_customer:p.customer,p_discount:p.discount_paise,p_tenders:p.tenders,p_cash_received:p.cash_received_paise,p_bank_checked:p.bank_checked});
   // Colour stock is updated inside pos_checkout (same transaction as the stock ledger).
  }
  else if(module==='pos_delete'){const p=z.object({id,reason:z.string().trim().max(500).optional()}).strict().parse(input);await deletePosBillSafe(actor,p.id,p.reason);}
