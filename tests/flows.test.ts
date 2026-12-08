@@ -517,6 +517,73 @@ test("POS invoice numbers remain unique and strictly sequential even after cance
   await invariants("after sequential invoice & cancellation checks");
 });
 
+test("POS checkout accepts a custom edited invoice number, rejects duplicates, and advances sequence", async () => {
+  const p = await saree({ total: 5, price: 100000 });
+  const quote = await scalar("select pos_quote($1,$2,$3)", [
+    cashier,
+    JSON.stringify([{ product_id: p, quantity: 1 }]),
+    0,
+  ]) as { total_paise: number };
+  const total = Number(quote.total_paise);
+  const tenders = JSON.stringify([{ method: "cash", amount_paise: total, reference: "" }]);
+
+  const customSale = await scalar(
+    "select pos_checkout($1,$2,$3,$4,$5,$6,$7,$8)",
+    [
+      cashier,
+      uid(),
+      JSON.stringify([{ product_id: p, quantity: 1 }]),
+      JSON.stringify({ name: "Custom Inv", phone: "", discount_reason: "", invoice_no: "MS-POS-000099" }),
+      0,
+      tenders,
+      total,
+      false,
+    ],
+  );
+  assert.equal(
+    await scalar("select invoice_no from pos_sales where id=$1", [customSale]),
+    "MS-POS-000099",
+  );
+  assert.equal(
+    Number(await scalar("select number from pos_sales where id=$1", [customSale])),
+    99,
+  );
+
+  await rejects(
+    scalar("select pos_checkout($1,$2,$3,$4,$5,$6,$7,$8)", [
+      cashier,
+      uid(),
+      JSON.stringify([{ product_id: p, quantity: 1 }]),
+      JSON.stringify({ name: "", phone: "", discount_reason: "", invoice_no: "MS-POS-000099" }),
+      0,
+      tenders,
+      total,
+      false,
+    ]),
+    "INVOICE_NO_EXISTS",
+  );
+
+  await rejects(
+    scalar("select pos_checkout($1,$2,$3,$4,$5,$6,$7,$8)", [
+      cashier,
+      uid(),
+      JSON.stringify([{ product_id: p, quantity: 1 }]),
+      JSON.stringify({ name: "", phone: "", discount_reason: "", invoice_no: "VOID-MS-POS-000099" }),
+      0,
+      tenders,
+      total,
+      false,
+    ]),
+    "INVALID_INVOICE_NO",
+  );
+
+  const nextAutoSale = await posSale(cashier, [{ product_id: p, quantity: 1 }]);
+  assert.equal(
+    await scalar("select invoice_no from pos_sales where id=$1", [nextAutoSale]),
+    "MS-POS-000100",
+  );
+});
+
 test("refund management: full, partial, quantity-wise, damaged stock, store credit, pending UPI, and idempotency", async () => {
   const p1 = await saree({ name: "Refund Silk One", price: 500000, total: 4 });
   const p2 = await saree({ name: "Refund Cotton Two", price: 200000, total: 3 });

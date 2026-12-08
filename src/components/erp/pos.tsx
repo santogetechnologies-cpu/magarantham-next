@@ -208,6 +208,8 @@ export function POS({ profile }: { profile: Profile }) {
   const [bankChecked, setBankChecked] = useState(false);
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
+  const [customInvoiceNo, setCustomInvoiceNo] = useState('');
+  const [invoiceNoEdited, setInvoiceNoEdited] = useState(false);
   const [savingGst, setSavingGst] = useState(false);
   const [gstInput, setGstInput] = useState('');
   const [previewPrintStatus, setPreviewPrintStatus] = useState<'not_printed' | 'dialog_opened'>('not_printed');
@@ -1320,7 +1322,9 @@ export function POS({ profile }: { profile: Profile }) {
         return Math.max(mx, n);
       }, 0),
     );
-    const nextInvoicePreview = `${settings.invoice_prefix || 'MS-POS'}-${String(maxSerial + 1).padStart(6, '0')} (Preview)`;
+    const autoNextInvoiceNo = `${settings.invoice_prefix || 'MS-POS'}-${String(maxSerial + 1).padStart(6, '0')}`;
+    const effectiveInvoiceNo = (invoiceNoEdited ? customInvoiceNo.trim() : '') || autoNextInvoiceNo;
+    const nextInvoicePreview = `${effectiveInvoiceNo} (Preview)`;
 
     setPreviewIdempotencyKey((prev) => prev || crypto.randomUUID());
     setPreviewPrintStatus('not_printed');
@@ -1410,6 +1414,7 @@ export function POS({ profile }: { profile: Profile }) {
           name: customerName.trim(),
           phone: customerPhone.trim(),
           discount_reason: serverDiscountReason,
+          ...(invoiceNoEdited && customInvoiceNo.trim() ? { invoice_no: customInvoiceNo.trim() } : {}),
         },
         discount_paise: discount,
         tenders: paymentLines,
@@ -1504,6 +1509,8 @@ export function POS({ profile }: { profile: Profile }) {
     setScannedPieces({});
     setCustomerName('');
     setCustomerPhone('');
+    setCustomInvoiceNo('');
+    setInvoiceNoEdited(false);
     setPayMode(['cash', 'upi', 'card'].includes(settings.default_pay_mode) ? settings.default_pay_mode : 'cash');
     setTenders({ cash: 0, upi: 0, card: 0 });
     setCashReceived(0);
@@ -3268,19 +3275,33 @@ td { vertical-align: top; }
                       <span>Invoice Num</span>
                       <input
                         type="text"
-                        readOnly
-                        aria-label="Next Invoice Number"
-                        value={`${settings.invoice_prefix || 'MS-POS'}-${String(
+                        name="invoice_no"
+                        maxLength={60}
+                        aria-label="Invoice Number"
+                        placeholder={`${settings.invoice_prefix || 'MS-POS'}-${String(
                           Math.max(
                             maxInvoiceNumber,
                             bills.reduce((max, b) => Math.max(max, invoiceSerial(b)), 0),
                           ) + 1,
                         ).padStart(6, '0')}`}
+                        value={
+                          invoiceNoEdited
+                            ? customInvoiceNo
+                            : `${settings.invoice_prefix || 'MS-POS'}-${String(
+                                Math.max(
+                                  maxInvoiceNumber,
+                                  bills.reduce((max, b) => Math.max(max, invoiceSerial(b)), 0),
+                                ) + 1,
+                              ).padStart(6, '0')}`
+                        }
+                        onChange={(e) => {
+                          setCustomInvoiceNo(e.target.value);
+                          setInvoiceNoEdited(true);
+                        }}
                         style={{
                           background: '#FAF5EE',
                           color: '#800020',
                           fontWeight: 700,
-                          cursor: 'default',
                         }}
                       />
                     </label>
