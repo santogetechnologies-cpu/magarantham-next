@@ -191,7 +191,8 @@ export function POS({ profile }: { profile: Profile }) {
   const [billHistoryView, setBillHistoryView] = useState<'active' | 'cancelled'>('active');
   const [cancelledCount, setCancelledCount] = useState(0);
   const [cancelConfirmBill, setCancelConfirmBill] = useState<Row | null>(null);
-  const [cancelReasonInput, setCancelReasonInput] = useState('Cancelled by admin');
+  const [cancelReasonInput, setCancelReasonInput] = useState('Deleted by admin');
+  const [renumberingBills, setRenumberingBills] = useState(false);
   const [receipt, setReceipt] = useState<Row | null>(null);
   const [returning, setReturning] = useState(false);
   const [payMode, setPayMode] = useState<PayMode>('cash');
@@ -1925,34 +1926,48 @@ td { vertical-align: top; }
     void loadBills();
   }
 
-  // Super admin only: cancels/voids the bill, preserves its invoice number, and returns unrefunded sarees to stock.
+  // Super admin only: deletes the bill, returns sarees to stock, and renumbers later bills (e.g. 4 -> 3).
   const [deletingBill, setDeletingBill] = useState<string | null>(null);
   function deleteBill(b: Row) {
     setCancelConfirmBill(b);
-    setCancelReasonInput('Cancelled by admin');
+    setCancelReasonInput('Deleted by admin');
   }
   async function confirmCancelBill() {
     const b = cancelConfirmBill;
     if (!b) return;
-    const reason = cancelReasonInput.trim() || 'Cancelled by admin';
+    const reason = cancelReasonInput.trim() || 'Deleted by admin';
     setDeletingBill(b.id);
     try {
       await api('/api/erp/pos_delete', { id: b.id, reason });
       setCancelConfirmBill(null);
-      setBills((old) => {
-        const rest = old.filter((x) => x.id !== b.id);
-        if (posBootstrapCache && billHistoryView === 'active') posBootstrapCache.bills = rest;
-        return rest;
-      });
-      setCancelledCount((c) => c + 1);
-      notice(`Bill ${b.invoice_no} cancelled. Invoice number preserved.`);
-      void load();
-      void loadBills(0, billHistoryView);
+      notice(`Bill ${b.invoice_no} deleted and remaining invoices renumbered.`);
+      await Promise.all([load(), loadBills(0, billHistoryView)]);
     } catch (e) {
       notice((e as Error).message);
       window.alert((e as Error).message);
     } finally {
       setDeletingBill(null);
+    }
+  }
+  async function fillInvoiceNumbers() {
+    if (
+      !window.confirm(
+        'Fill invoice number gaps and renumber all POS bills in sequential order (1, 2, 3…)?',
+      )
+    ) {
+      return;
+    }
+    setRenumberingBills(true);
+    try {
+      const res = await api<{ count?: number; message?: string }>('/api/erp/pos_renumber', {});
+      setBillHistoryView('active');
+      await loadBills(0, 'active');
+      notice(res.message || 'Invoice numbers filled sequentially (1, 2, 3…).');
+    } catch (e) {
+      notice((e as Error).message);
+      window.alert((e as Error).message);
+    } finally {
+      setRenumberingBills(false);
     }
   }
 
@@ -2027,6 +2042,18 @@ td { vertical-align: top; }
             >
               Cancelled Bills{cancelledCount > 0 ? ` (${cancelledCount})` : ''}
             </button>
+            {profile.role === 'superadmin' && (
+              <button
+                type="button"
+                className="button outline-btn mini-btn"
+                disabled={renumberingBills}
+                style={{ color: '#800020', borderColor: '#E5C896', fontWeight: 700 }}
+                onClick={() => void fillInvoiceNumbers()}
+                title="Fill any missing gaps so invoice numbers run 1, 2, 3..."
+              >
+                {renumberingBills ? 'Filling…' : 'Fill Invoice Numbers (1, 2, 3…)'}
+              </button>
+            )}
           </div>
           <input
             type="search"
@@ -4157,7 +4184,7 @@ td { vertical-align: top; }
         document.body
       )}
 
-      {/* Cancel / Void Bill Confirmation Modal */}
+      {/* Delete Bill Confirmation Modal */}
       {mounted && cancelConfirmBill && typeof document !== 'undefined' && createPortal(
         <div
           className="cat-modal-backdrop luxury-admin-shell"
@@ -4172,21 +4199,20 @@ td { vertical-align: top; }
             onClick={(e) => e.stopPropagation()}
           >
             <h3 style={{ margin: '0 0 8px', color: '#800020' }}>
-              Cancel Invoice {cancelConfirmBill.invoice_no}?
+              Delete Bill {cancelConfirmBill.invoice_no}?
             </h3>
             <p style={{ margin: '0 0 12px', fontSize: 13.5, color: '#4A3632', lineHeight: 1.45 }}>
-              Amount: <strong>{money(cancelConfirmBill.total_paise)}</strong>. This bill will be marked{' '}
-              <strong>Cancelled</strong> (not permanently deleted). Its invoice number{' '}
-              <strong>{cancelConfirmBill.invoice_no}</strong> will remain preserved and will never be reused,
-              and any unrefunded sarees will return to stock.
+              Amount: <strong>{money(cancelConfirmBill.total_paise)}</strong>. Deleting this bill
+              returns its sarees to stock and automatically renumbers later bills (for example,
+              deleting #3 shifts #4 to #3).
             </p>
             <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, color: '#4A3632', marginBottom: 14 }}>
-              Cancellation Reason
+              Reason (for Audit Log)
               <input
                 type="text"
                 value={cancelReasonInput}
                 onChange={(e) => setCancelReasonInput(e.target.value)}
-                placeholder="Reason for cancelling this bill..."
+                placeholder="Reason for deleting this bill..."
                 maxLength={500}
                 style={{ width: '100%', marginTop: 6, height: 38, padding: '0 10px', fontSize: 13 }}
               />
@@ -4207,7 +4233,7 @@ td { vertical-align: top; }
                 style={{ background: '#991B1B', borderColor: '#991B1B', color: '#fff' }}
                 onClick={() => void confirmCancelBill()}
               >
-                {deletingBill ? 'Cancelling…' : 'Confirm Cancel Bill'}
+                {deletingBill ? 'Deleting…' : 'Confirm Delete'}
               </button>
             </div>
           </div>

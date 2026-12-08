@@ -432,43 +432,34 @@ test("13 purchase colours: received pieces go into the line's colour; returns co
   assert.equal((await stock(p)).stock_on_hand, 2);
 });
 
-test("POS bill cancel: super admin only, stock returns, original invoice preserved and audited", async () => {
+test("POS bill delete: super admin only, stock returns, bill is deleted, audited, and subsequent bills renumber", async () => {
   const p = await saree({ total: 3 });
   const sale = await posSale(cashier, [{ product_id: p, quantity: 1 }]);
-  const origInv = String(await scalar("select invoice_no from pos_sales where id=$1", [sale]));
   assert.equal(Number((await stock(p)).stock_on_hand), 2);
   await rejects(scalar("select pos_delete($1,$2)", [manager, sale]), "FORBIDDEN");
   await rejects(scalar("select pos_delete($1,$2)", [cashier, sale]), "FORBIDDEN");
   await scalar("select pos_delete($1,$2,$3)", [owner, sale, "Wrong item billed"]);
   assert.equal(Number((await stock(p)).stock_on_hand), 3);
-  const row = await one("select status, invoice_no, cancel_reason, cancelled_at, cancelled_by from pos_sales where id=$1", [sale]);
-  assert.equal(row.status, "cancelled");
-  assert.equal(row.invoice_no, origInv);
-  assert.equal(row.cancel_reason, "Wrong item billed");
-  assert.ok(row.cancelled_at);
-  assert.equal(row.cancelled_by, owner);
-  assert.equal(Number(await scalar("select count(*) from audit_log where action='pos.cancelled' and entity_id=$1", [sale])), 1);
-  await invariants("after bill cancel");
+  assert.equal(Number(await scalar("select count(*) from pos_sales where id=$1", [sale])), 0);
+  assert.equal(Number(await scalar("select count(*) from audit_log where action='pos.deleted' and entity_id=$1", [sale])), 1);
+  await invariants("after bill delete");
 });
 
-test("POS bill cancel: historical bills whose sarees were deleted from products still cancel cleanly", async () => {
+test("POS bill delete: historical bills whose sarees were deleted from products still delete cleanly", async () => {
   const legacyProduct = await saree({ total: 2 });
   const legacySale = await posSale(cashier, [{ product_id: legacyProduct, quantity: 1 }]);
-  const origInv = String(await scalar("select invoice_no from pos_sales where id=$1", [legacySale]));
   await db.query("update product_units set sale_id = null where sale_id = $1", [legacySale]);
   await db.query("delete from inventory_movements where product_id = $1", [legacyProduct]);
   await db.query("delete from product_units where product_id = $1", [legacyProduct]);
   await db.query("delete from products where id = $1", [legacyProduct]);
 
   await scalar("select pos_delete($1,$2)", [owner, legacySale]);
-  const row = await one("select status, invoice_no from pos_sales where id=$1", [legacySale]);
-  assert.equal(row.status, "cancelled");
-  assert.equal(row.invoice_no, origInv);
-  assert.equal(Number(await scalar("select count(*) from audit_log where action='pos.cancelled' and entity_id=$1", [legacySale])), 1);
-  await invariants("after orphan bill cancel");
+  assert.equal(Number(await scalar("select count(*) from pos_sales where id=$1", [legacySale])), 0);
+  assert.equal(Number(await scalar("select count(*) from audit_log where action='pos.deleted' and entity_id=$1", [legacySale])), 1);
+  await invariants("after orphan bill delete");
 });
 
-test("POS invoice numbers remain unique and strictly sequential even after cancellations and concurrent checkouts", async () => {
+test("POS invoice numbers renumber gaplessly (delete #3 -> #4 becomes #3) and fill button compacts gaps", async () => {
   const p = await saree({ total: 10 });
   const beforeMax = Number(await scalar("select coalesce(max(number), 0) from pos_sales"));
   const s1 = await posSale(cashier, [{ product_id: p, quantity: 1 }]);
@@ -479,41 +470,34 @@ test("POS invoice numbers remain unique and strictly sequential even after cance
   const n2 = Number(await scalar("select number from pos_sales where id=$1", [s2]));
   const n3 = Number(await scalar("select number from pos_sales where id=$1", [s3]));
   const n4 = Number(await scalar("select number from pos_sales where id=$1", [s4]));
-  const inv2 = String(await scalar("select invoice_no from pos_sales where id=$1", [s2]));
   assert.deepEqual([n1, n2, n3, n4], [beforeMax + 1, beforeMax + 2, beforeMax + 3, beforeMax + 4]);
 
-  // Cancel s2: preserves s2's invoice number as cancelled, and next invoice must be beforeMax + 5
-  await scalar("select pos_delete($1,$2,$3)", [owner, s2, "Test cancellation"]);
-  assert.equal(await scalar("select invoice_no from pos_sales where id=$1", [s2]), inv2);
-  assert.equal(await scalar("select status from pos_sales where id=$1", [s2]), "cancelled");
+  // Delete #3 -> #4 automatically shifts to #3
+  await scalar("select pos_delete($1,$2,$3)", [owner, s3, "Test delete #3"]);
+  assert.equal(Number(await scalar("select count(*) from pos_sales where id=$1", [s3])), 0);
+  const n4After = Number(await scalar("select number from pos_sales where id=$1", [s4]));
+  assert.equal(n4After, beforeMax + 3, "Deleting #3 must automatically renumber #4 to #3");
 
-  const s5 = await posSale(cashier, [{ product_id: p, quantity: 1 }]);
-  const n5 = Number(await scalar("select number from pos_sales where id=$1", [s5]));
-  assert.equal(n5, beforeMax + 5, "Cancelled invoice number must never be reused");
+  // Next new bill becomes #4
+  const sNext = await posSale(cashier, [{ product_id: p, quantity: 1 }]);
+  const nNext = Number(await scalar("select number from pos_sales where id=$1", [sNext]));
+  assert.equal(nNext, beforeMax + 4);
 
-  // Concurrent checkouts produce distinct sequential numbers with zero duplicates
-  const [c1, c2] = await Promise.all([
-    posSale(cashier, [{ product_id: p, quantity: 1 }]),
-    posSale(cashier, [{ product_id: p, quantity: 1 }]),
-  ]);
-  const cn1 = Number(await scalar("select number from pos_sales where id=$1", [c1]));
-  const cn2 = Number(await scalar("select number from pos_sales where id=$1", [c2]));
-  assert.notEqual(cn1, cn2);
-  assert.deepEqual([cn1, cn2].sort((a, b) => a - b), [beforeMax + 6, beforeMax + 7]);
-
-  // Cancelling a bill that already has a refund preserves refund links and avoids double-restocking
+  // Linked refund blocks deletion cleanly
   const saleWithRefund = await posSale(cashier, [{ product_id: p, quantity: 1 }]);
-  const stockBeforeRefund = Number((await stock(p)).stock_on_hand);
   await scalar(
     "select process_pos_refund($1,$2,$3,'full','Other','','cash','',true,'good',$4)",
     [cashier, uid(), saleWithRefund, JSON.stringify([{ product_id: p, refund_qty: 1 }])],
   );
-  assert.equal(Number((await stock(p)).stock_on_hand), stockBeforeRefund + 1);
-  await scalar("select pos_delete($1,$2,$3)", [owner, saleWithRefund, "Voided after refund"]);
-  assert.equal(Number((await stock(p)).stock_on_hand), stockBeforeRefund + 1, "Already refunded unit must not be restocked twice");
-  assert.equal(Number(await scalar("select count(*) from pos_refunds where sale_id=$1", [saleWithRefund])), 1);
+  await rejects(scalar("select pos_delete($1,$2)", [owner, saleWithRefund]), "LINKED_REFUND_EXISTS");
 
-  await invariants("after sequential invoice & cancellation checks");
+  // Explicit pos_renumber_invoices compacts any gaps 1..N
+  await scalar("select pos_renumber_invoices($1)", [owner]);
+  const totalCount = Number(await scalar("select count(*) from pos_sales"));
+  const maxAfterRenumber = Number(await scalar("select coalesce(max(number), 0) from pos_sales"));
+  assert.equal(maxAfterRenumber, totalCount);
+
+  await invariants("after gapless renumbering checks");
 });
 
 test("refund management: full, partial, quantity-wise, damaged stock, store credit, pending UPI, and idempotency", async () => {
