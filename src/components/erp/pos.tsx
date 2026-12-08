@@ -4165,6 +4165,23 @@ td { vertical-align: top; }
                 </span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                {profile.role === 'superadmin' && (
+                  <button
+                    type="button"
+                    className="button outline-btn mini-btn"
+                    onClick={async () => {
+                      try {
+                        await api('/api/erp/pos_renumber', {});
+                        await loadBills(0, billHistoryView);
+                        notice('Invoice numbers filled in order.');
+                      } catch (e) {
+                        notice((e as Error).message);
+                      }
+                    }}
+                  >
+                    Fill Invoice Numbers
+                  </button>
+                )}
                 <button
                   type="button"
                   className="button outline-btn mini-btn"
