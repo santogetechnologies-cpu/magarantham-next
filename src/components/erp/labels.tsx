@@ -14,6 +14,8 @@ type PrintableLabel = {
   name: string;
   sku: string;
   pricePaise: number;
+  gstEnabled: boolean;
+  gstBps: number;
   isMsu: boolean;
   printedAt?: string | null;
 };
@@ -51,23 +53,41 @@ export function Labels({ refs }: { refs: References }) {
       );
       const unitRows = (r.rows || []) as Row[];
       if (unitRows.length > 0) {
-        const msuLabels: PrintableLabel[] = unitRows.map((u) => ({
-          key: `u-${u.id}`,
-          unitId: String(u.id),
-          barcode: String(u.barcode),
-          name: String(u.products?.name || 'Saree'),
-          sku: String(u.products?.sku || ''),
-          productId: String(u.product_id || ''),
-          pricePaise: Number(u.products?.price_paise || 0),
-          isMsu: true,
-          printedAt: u.printed_at || null,
-        }));
+        const msuLabels: PrintableLabel[] = unitRows.map((u) => {
+          const gstEnabled =
+            u.products?.gst_enabled !== undefined && u.products?.gst_enabled !== null
+              ? Boolean(u.products.gst_enabled)
+              : true;
+          const gstBps = gstEnabled
+            ? Math.min(10000, Math.max(0, Number(u.products?.gst_bps ?? 500)))
+            : 0;
+          return {
+            key: `u-${u.id}`,
+            unitId: String(u.id),
+            barcode: String(u.barcode),
+            name: String(u.products?.name || 'Saree'),
+            sku: String(u.products?.sku || ''),
+            productId: String(u.product_id || ''),
+            pricePaise: Number(u.products?.price_paise || 0),
+            gstEnabled,
+            gstBps,
+            isMsu: true,
+            printedAt: u.printed_at || null,
+          };
+        });
         const explicitCount = qtyVal.trim() !== '' ? clampedQty : 0;
         if (prodId && explicitCount > msuLabels.length) {
           const chosen = products.find((p) => p.id === prodId);
           if (chosen) {
             const code = String(chosen.barcode || chosen.sku || 'MS-001');
             const extraCount = explicitCount - msuLabels.length;
+            const cGstEnabled =
+              chosen.gst_enabled !== undefined && chosen.gst_enabled !== null
+                ? Boolean(chosen.gst_enabled)
+                : true;
+            const cGstBps = cGstEnabled
+              ? Math.min(10000, Math.max(0, Number(chosen.gst_bps ?? 500)))
+              : 0;
             const extraLabels: PrintableLabel[] = Array.from({ length: extraCount }, (_, idx) => ({
               key: `sku-${chosen.id}-${idx}`,
               barcode: code,
@@ -75,6 +95,8 @@ export function Labels({ refs }: { refs: References }) {
               sku: String(chosen.sku || ''),
               productId: String(chosen.id),
               pricePaise: Number(chosen.price_paise || 0),
+              gstEnabled: cGstEnabled,
+              gstBps: cGstBps,
               isMsu: false,
             }));
             msuLabels.push(...extraLabels);
@@ -89,6 +111,13 @@ export function Labels({ refs }: { refs: References }) {
         if (chosen) {
           const code = String(chosen.barcode || chosen.sku || 'MS-001');
           const count = Math.min(100, Math.max(1, clampedQty));
+          const cGstEnabled =
+            chosen.gst_enabled !== undefined && chosen.gst_enabled !== null
+              ? Boolean(chosen.gst_enabled)
+              : true;
+          const cGstBps = cGstEnabled
+            ? Math.min(10000, Math.max(0, Number(chosen.gst_bps ?? 500)))
+            : 0;
           const generated: PrintableLabel[] = Array.from({ length: count }, (_, idx) => ({
             key: `sku-${chosen.id}-${idx}`,
             barcode: code,
@@ -96,6 +125,8 @@ export function Labels({ refs }: { refs: References }) {
             sku: String(chosen.sku || ''),
             productId: String(chosen.id),
             pricePaise: Number(chosen.price_paise || 0),
+            gstEnabled: cGstEnabled,
+            gstBps: cGstBps,
             isMsu: false,
           }));
           setRows(generated);
@@ -340,14 +371,32 @@ export function Labels({ refs }: { refs: References }) {
                 <b>{r.name}</b>
                 <small>{r.sku}</small>
                 {(() => {
-                  // The rate POS charges today: list price less any running discount.
+                  // The rate POS charges today: list price less any running discount, plus product GST.
                   const current = products.find((x) => x.id === r.productId);
                   const list = Number(current?.price_paise ?? r.pricePaise);
                   const now = current ? unitPrice(current as never) : list;
+                  const gstEnabled = current
+                    ? current.gst_enabled !== undefined && current.gst_enabled !== null
+                      ? Boolean(current.gst_enabled)
+                      : true
+                    : r.gstEnabled;
+                  const gstBps = gstEnabled
+                    ? Math.min(10000, Math.max(0, Number(current?.gst_bps ?? r.gstBps ?? 500)))
+                    : 0;
+                  const gstPaise = gstEnabled && gstBps > 0 ? Math.round((now * gstBps) / 10000) : 0;
+                  const listGstPaise = gstEnabled && gstBps > 0 ? Math.round((list * gstBps) / 10000) : 0;
+                  const totalWithGst = now + gstPaise;
+                  const listWithGst = list + listGstPaise;
+                  const gstPct = Number((gstBps / 100).toFixed(2));
                   return list > 0 ? (
                     <strong className="sticker-price">
-                      {now < list && <s>{money(list)}</s>}
-                      Rate: {money(now)}
+                      {now < list && <s>{money(listWithGst)}</s>}
+                      Rate: {money(totalWithGst)}
+                      {gstPaise > 0 && (
+                        <small style={{ fontSize: '9px', fontWeight: 600 }}>
+                          (Incl. {gstPct}% GST)
+                        </small>
+                      )}
                     </strong>
                   ) : (
                     <strong className="sticker-price">Rate: not set</strong>
