@@ -51,9 +51,6 @@ export interface InvoiceOrderData {
     quantity: number;
     unit_price_paise: number;
     line_total_paise?: number;
-    gst_enabled?: boolean;
-    gst_bps?: number;
-    gst_paise?: number;
   }>;
 }
 
@@ -246,16 +243,8 @@ export async function generateInvoicePdf(
         const unitRs = ((item.unit_price_paise || 0) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 });
         const lineTotalRs = ((item.line_total_paise || item.quantity * item.unit_price_paise || 0) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 });
 
-        const gstEnabled = Boolean(item.gst_enabled);
-        const gstBps = Number(item.gst_bps || 0);
-        const gstPaise = Number(item.gst_paise || 0);
-        const gstSuffix =
-          gstEnabled && (gstBps > 0 || gstPaise > 0)
-            ? ` · GST ${Number((gstBps / 100).toFixed(2))}% (₹${(gstPaise / 100).toLocaleString('en-IN', { minimumFractionDigits: gstPaise % 100 === 0 ? 0 : 2 })})`
-            : '';
-
         doc.fillColor(mutedText).fontSize(8.5).font('Helvetica').text(String(index + 1), 46, tableY + 9, { width: 24, align: 'center' });
-        doc.fillColor(darkText).fontSize(9).font('Helvetica-Bold').text(`${item.name || 'Silk Saree'}${(item as { colour?: string }).colour ? ` (${(item as { colour?: string }).colour})` : ''}${gstSuffix}`, 80, tableY + 9, { width: 260, lineBreak: false });
+        doc.fillColor(darkText).fontSize(9).font('Helvetica-Bold').text(`${item.name || 'Silk Saree'}${(item as { colour?: string }).colour ? ` (${(item as { colour?: string }).colour})` : ''}`, 80, tableY + 9, { width: 260, lineBreak: false });
         doc.fillColor(darkText).fontSize(9).font('Helvetica').text(String(item.quantity), 350, tableY + 9, { width: 40, align: 'center' });
         doc.fillColor(darkText).fontSize(9).font('Helvetica').text(unitRs, 400, tableY + 9, { width: 70, align: 'right' });
         doc.fillColor(maroon).fontSize(9).font('Helvetica-Bold').text(lineTotalRs, 480, tableY + 9, { width: 65, align: 'right' });
@@ -274,11 +263,8 @@ export async function generateInvoicePdf(
         : 'FREE (Complimentary)';
       const finalAmountRs = (order.total_paise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 });
 
-      const taxPaiseBox = order.tax_paise || 0;
-      const summaryBoxH = taxPaiseBox > 0 ? 132 : 110;
-
       // Left Box: Amount in words & Bank Seal
-      doc.rect(36, tableY, 300, summaryBoxH).fill('#FAFAF9').stroke(tableBorder);
+      doc.rect(36, tableY, 300, 110).fill('#FAFAF9').stroke(tableBorder);
       doc.fillColor(gold).fontSize(8).font('Helvetica-Bold').text('TOTAL AMOUNT IN WORDS:', 46, tableY + 12);
       doc.fillColor(darkText).fontSize(9.5).font('Helvetica-Bold')
         .text(numberToRupeesWords(order.total_paise / 100), 46, tableY + 26, { width: 280 });
@@ -289,7 +275,7 @@ export async function generateInvoicePdf(
         .text('• Goods once sold may be exchanged within 7 days with tag intact.', 46, tableY + 90);
 
       // Right Box: Detailed Breakdown
-      doc.rect(342, tableY, 217, summaryBoxH).fill('#FFFFFF').stroke(tableBorder);
+      doc.rect(342, tableY, 217, 110).fill('#FFFFFF').stroke(tableBorder);
 
       let sumRowY = tableY + 10;
       doc.fillColor(mutedText).fontSize(8.5).font('Helvetica').text('Subtotal:', 354, sumRowY);
@@ -307,41 +293,13 @@ export async function generateInvoicePdf(
 
       sumRowY += 16;
       const taxPaise = order.tax_paise || 0;
-      const itemTaxRates = Array.from(
-        new Set(
-          (order.order_items || [])
-            .filter((it) => Boolean(it.gst_enabled) && Number(it.gst_bps || 0) > 0)
-            .map((it) => Number(it.gst_bps)),
-        ),
-      );
-      const taxPercent =
-        itemTaxRates.length === 1
-          ? (itemTaxRates[0] / 100).toFixed(2).replace(/\.00$/, '')
-          : itemTaxRates.length > 1
-            ? 'Product-wise'
-            : settings?.tax_bps
-              ? (settings.tax_bps / 100).toFixed(2).replace(/\.00$/, '')
-              : '';
-      const taxLabel = taxPercent
-        ? taxPercent === 'Product-wise'
-          ? 'Tax (Product GST):'
-          : `Tax (GST ${taxPercent}%):`
-        : 'Tax (GST):';
+      const taxPercent = settings?.tax_bps ? (settings.tax_bps / 100).toFixed(2).replace(/\.00$/, '') : '';
+      const taxLabel = taxPercent ? `Tax (GST ${taxPercent}%):` : 'Tax (GST):';
       const taxValue = taxPaise > 0
         ? `₹${(taxPaise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`
         : storeGstin ? 'Included' : 'N/A';
       doc.fillColor(mutedText).fontSize(8.5).font('Helvetica').text(taxLabel, 354, sumRowY);
       doc.fillColor(darkText).fontSize(8.5).font('Helvetica').text(taxValue, 440, sumRowY, { align: 'right', width: 105 });
-
-      if (taxPaise > 0) {
-        const cgstP = Math.floor(taxPaise / 2);
-        const sgstP = taxPaise - cgstP;
-        const cgstRs = (cgstP / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 });
-        const sgstRs = (sgstP / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 });
-        sumRowY += 14;
-        doc.fillColor(mutedText).fontSize(7.5).font('Helvetica').text('CGST / SGST:', 354, sumRowY);
-        doc.fillColor(darkText).fontSize(7.5).font('Helvetica').text(`₹${cgstRs} + ₹${sgstRs}`, 425, sumRowY, { align: 'right', width: 120 });
-      }
 
       // Final Total Box
       sumRowY += 18;
@@ -350,7 +308,7 @@ export async function generateInvoicePdf(
       doc.fillColor('#FDE047').fontSize(12).font('Helvetica-Bold').text(`₹${finalAmountRs}`, 430, sumRowY + 7, { align: 'right', width: 115 });
 
       // 6. Signatures & Footer
-      const footerY = tableY + summaryBoxH + 14;
+      const footerY = tableY + 124;
       doc.rect(36, footerY, 523, 50).fill('#FFFDF9').stroke(tableBorder);
 
       doc.fillColor(mutedText).fontSize(8).font('Helvetica')
@@ -388,9 +346,6 @@ export interface ThermalPosSaleInput {
     unit_paise?: number;
     line_paise?: number;
     colours?: Array<{ colour?: string; quantity?: number }>;
-    gst_enabled?: boolean;
-    gst_bps?: number;
-    gst_paise?: number;
   }>;
   business?: Record<string, unknown> | null;
 }
@@ -416,34 +371,17 @@ export async function generateThermalPosReceiptPdf(
       const items = Array.isArray(sale.items) ? sale.items : [];
       const discountPaise = Number(sale.discount_paise || 0);
       const taxPaise = Number(sale.tax_paise || 0);
-      const cgstPaise = Math.floor(taxPaise / 2);
-      const sgstPaise = taxPaise - cgstPaise;
-      const itemTaxRates = Array.from(
-        new Set(
-          items
-            .filter((it) => Boolean(it.gst_enabled) && Number(it.gst_bps || 0) > 0)
-            .map((it) => Number(it.gst_bps)),
-        ),
-      );
       const gstPct =
-        itemTaxRates.length === 1
-          ? Number((itemTaxRates[0] / 100).toFixed(2))
-          : itemTaxRates.length > 1
-            ? 0
-            : biz.taxBps > 0
-              ? Number((biz.taxBps / 100).toFixed(2))
-              : 0;
-      const gstTotalLabel =
-        itemTaxRates.length > 1
-          ? 'TAX / GST (Product-wise)'
-          : gstPct > 0
-            ? `TAX / GST (${gstPct}%)`
-            : 'TAX / GST';
+        biz.taxBps > 0
+          ? Number((biz.taxBps / 100).toFixed(2))
+          : taxPaise > 0 && Number(sale.subtotal_paise || 0) - discountPaise > 0
+            ? Number(((taxPaise / (Number(sale.subtotal_paise || 0) - discountPaise)) * 100).toFixed(2))
+            : 0;
 
       // Measure dynamic item heights before creating the exact-fit single-page PDF
       const estPageHeight = Math.max(
-        360,
-        320 + items.length * 36 + biz.addressLines.length * 12,
+        340,
+        285 + items.length * 28 + biz.addressLines.length * 12,
       );
 
       const doc = new PDFDocument({
@@ -576,14 +514,7 @@ export async function generateThermalPosReceiptPdf(
               .map((c) => `${c.colour} x${c.quantity || 1}`)
               .join(', ')
           : '';
-        const itemGstBps = Number(it.gst_bps || 0);
-        const itemGstPaise = Number(it.gst_paise || 0);
-        const gstSub =
-          Boolean(it.gst_enabled) && (itemGstBps > 0 || itemGstPaise > 0)
-            ? `GST ${Number((itemGstBps / 100).toFixed(2))}%: ${money(itemGstPaise)}`
-            : '';
-        const metaParts = [colourLabel, gstSub].filter(Boolean).join(' · ');
-        const itemText = metaParts ? `${name}\n${metaParts}` : name;
+        const itemText = colourLabel ? `${name} (${colourLabel})` : name;
         const itemFont = HAS_TAMIL_REGEX.test(itemText) ? tamilFonts.regular : 'Helvetica';
         doc.font(itemFont).fontSize(isCompact ? 7.5 : 8.5).fillColor(dark);
 
@@ -610,13 +541,9 @@ export async function generateThermalPosReceiptPdf(
       drawTotalRow('SUBTOTAL', money(Number(sale.subtotal_paise || 0)));
       drawTotalRow('DISCOUNT', discountPaise > 0 ? `-${money(discountPaise)}` : money(0));
       drawTotalRow(
-        gstTotalLabel,
+        gstPct > 0 ? `TAX / GST (${gstPct}%)` : 'TAX / GST',
         taxPaise > 0 ? `+${money(taxPaise)}` : money(0),
       );
-      if (taxPaise > 0) {
-        drawTotalRow('CGST', `+${money(cgstPaise)}`);
-        drawTotalRow('SGST', `+${money(sgstPaise)}`);
-      }
 
       y += 2;
       doc.moveTo(margin, y).lineTo(pageWidth - margin, y).lineWidth(0.75).strokeColor(sepColor).stroke();
