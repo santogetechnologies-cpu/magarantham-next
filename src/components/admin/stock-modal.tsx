@@ -39,7 +39,8 @@ export function StockModal({
     "stock_in" | "stock_out" | "adjustment" | "transfer" | "damaged" | "returned"
   >("stock_in");
   const [direction, setDirection] = useState<"in" | "out">("in");
-  const [quantity, setQuantity] = useState(1);
+  const [quantityInput, setQuantityInput] = useState("1");
+  const quantity = Math.max(0, Math.floor(Number(quantityInput) || 0));
   const [reason, setReason] = useState("Inward goods from weaver workshop");
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
@@ -361,12 +362,25 @@ export function StockModal({
           <label className="input-group">
             <span>Quantity (Pieces) *</span>
             <input
-              type="number"
-              min="1"
-              max="10000"
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
               required
-              value={quantity}
-              onChange={(e) => setQuantity(Math.max(1, Number(e.target.value)))}
+              value={quantityInput}
+              placeholder="1"
+              onChange={(e) => {
+                const clean = e.target.value.replace(/[^0-9]/g, "");
+                if (clean === "") {
+                  setQuantityInput("");
+                } else {
+                  setQuantityInput(String(Math.min(10000, Number(clean))));
+                }
+              }}
+              onBlur={() => {
+                if (!quantityInput || Number(quantityInput) < 1) {
+                  setQuantityInput("1");
+                }
+              }}
             />
           </label>
 
