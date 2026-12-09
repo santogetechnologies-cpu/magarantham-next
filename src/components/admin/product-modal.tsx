@@ -23,6 +23,8 @@ export type ProductFormData = {
   price_paise: number;
   compare_at_price_paise: number;
   sale_unit?: string;
+  gst_enabled?: boolean;
+  gst_bps?: number;
   discount_percent: number;
   stock_on_hand?: number;
   min_stock_level: number;
@@ -125,6 +127,10 @@ export function ProductModal({
   );
   const [published, setPublished] = useState(product?.published ?? true);
   const [featured, setFeatured] = useState(product?.featured ?? false);
+  const [gstEnabled, setGstEnabled] = useState<boolean>(Boolean(product?.gst_enabled));
+  const [gstPercent, setGstPercent] = useState<number>(
+    product?.gst_bps !== undefined ? Math.min(5, Math.max(0, Number(product.gst_bps) / 100)) : 5,
+  );
   const [mainImage, setMainImage] = useState(product?.image_path || "");
   const [mainUploading, setMainUploading] = useState(false);
 
@@ -143,6 +149,10 @@ export function ProductModal({
       if (product.stock_on_hand !== undefined) setStockInput(product.stock_on_hand);
       if (product.published !== undefined) setPublished(product.published);
       if (product.featured !== undefined) setFeatured(product.featured);
+      setGstEnabled(Boolean(product.gst_enabled));
+      setGstPercent(
+        product.gst_bps !== undefined ? Math.min(5, Math.max(0, Number(product.gst_bps) / 100)) : 5,
+      );
       if (product.image_path) setMainImage(product.image_path);
       if (product.category) setCategory(product.category);
       if (product.subcategory_id) setSubcategoryId(product.subcategory_id);
@@ -153,6 +163,8 @@ export function ProductModal({
       setPurchasePriceRupees("");
       setMinStockLevel(0);
       setStockInput(1);
+      setGstEnabled(false);
+      setGstPercent(5);
       setMainImage("");
       if (mainCategories[0]?.name) setCategory(mainCategories[0].name);
       setSubcategoryId("");
@@ -348,6 +360,8 @@ export function ProductModal({
           purchase_price_paise: Math.round(purchasePriceNum * 100),
           price_paise: pricePaise,
           compare_at_price_paise: Math.round((compareNum || 0) * 100),
+          gst_enabled: Boolean(gstEnabled),
+          gst_bps: Math.min(500, Math.max(0, Math.round((Number(gstPercent) || 0) * 100))),
           ...(saleUnit !== "piece" || (product?.sale_unit && product.sale_unit !== "piece") ? { sale_unit: saleUnit } : {}),
           discount_percent: product?.discount_percent || 0,
           min_stock_level: finalMinStock,
@@ -697,6 +711,91 @@ export function ProductModal({
                 <input type="number" min="0" className="ap-input" value={compareRupees} onWheel={(e) => e.currentTarget.blur()} onChange={(e) => setCompareRupees(e.target.value)} />
               </label>
             </div>
+            {/* Product-level GST setting & live preview */}
+            {(() => {
+              const sellRupees = Math.max(0, Number(String(basePriceRupees || "").replace(/,/g, "")) || 0);
+              const effRate = gstEnabled ? Math.min(5, Math.max(0, Number(gstPercent) || 0)) : 0;
+              const gstPaisePreview = Math.round((Math.round(sellRupees * 100) * Math.round(effRate * 100)) / 10000);
+              const totalPaisePreview = Math.round(sellRupees * 100) + gstPaisePreview;
+              const fmtRs = (paise: number) =>
+                `₹${(paise / 100).toLocaleString("en-IN", { minimumFractionDigits: paise % 100 === 0 ? 0 : 2, maximumFractionDigits: 2 })}`;
+              return (
+                <div
+                  style={{
+                    marginTop: 12,
+                    padding: "12px 14px",
+                    borderRadius: 10,
+                    background: "#FAF5EE",
+                    border: "1px solid #E6D7C3",
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+                    <button
+                      type="button"
+                      onClick={() => setGstEnabled((prev) => !prev)}
+                      aria-pressed={gstEnabled}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 8,
+                        padding: "7px 14px",
+                        borderRadius: 8,
+                        border: gstEnabled ? "1.5px solid #800020" : "1.5px solid #800020",
+                        background: gstEnabled ? "#800020" : "#FFFFFF",
+                        color: gstEnabled ? "#FFFFFF" : "#800020",
+                        fontWeight: 700,
+                        fontSize: 13,
+                        cursor: "pointer",
+                      }}
+                    >
+                      <span>{gstEnabled ? `✓ GST Enabled (${effRate}%)` : "+ Add GST"}</span>
+                    </button>
+                    <label className="ap-field" style={{ display: "inline-flex", flexDirection: "row", alignItems: "center", gap: 8, margin: 0 }}>
+                      <span className="ap-label" style={{ margin: 0 }}>GST % (Max 5%)</span>
+                      <select
+                        className="ap-input"
+                        value={String(gstPercent)}
+                        disabled={!gstEnabled}
+                        onChange={(e) => setGstPercent(Math.min(5, Math.max(0, Number(e.target.value) || 0)))}
+                        style={{ width: 130, minHeight: 34, padding: "4px 8px", opacity: gstEnabled ? 1 : 0.6 }}
+                        aria-label="Product GST percentage"
+                      >
+                        <option value="5">5% (Default)</option>
+                        <option value="4">4%</option>
+                        <option value="3">3%</option>
+                        <option value="2.5">2.5%</option>
+                        <option value="2">2%</option>
+                        <option value="1.5">1.5%</option>
+                        <option value="1">1%</option>
+                        <option value="0.5">0.5%</option>
+                        <option value="0.25">0.25%</option>
+                        <option value="0">0%</option>
+                      </select>
+                    </label>
+                  </div>
+                  <div
+                    style={{
+                      marginTop: 10,
+                      paddingTop: 8,
+                      borderTop: "1px dashed #DFCBB2",
+                      display: "flex",
+                      gap: 16,
+                      flexWrap: "wrap",
+                      fontSize: 12.5,
+                      color: "#3F2B1D",
+                    }}
+                  >
+                    <span>Selling Price: <strong>{fmtRs(Math.round(sellRupees * 100))}</strong></span>
+                    <span>GST: <strong>{gstEnabled ? `${effRate}%` : "Disabled"}</strong></span>
+                    <span>GST Amount: <strong>{fmtRs(gstPaisePreview)}</strong></span>
+                    <span style={{ color: "#800020" }}>Total: <strong>{fmtRs(totalPaisePreview)}</strong></span>
+                  </div>
+                  <p className="cs-help" style={{ margin: "6px 0 0", fontSize: 11.5 }}>
+                    Selling Price stays the base price; GST is calculated separately. 5% is a configurable starting rate—verify applicability per saree.
+                  </p>
+                </div>
+              );
+            })()}
             <div style={{ display: "flex", gap: 14, flexWrap: "wrap", marginTop: 10 }}>
               <label className="ap-field" style={{ flex: "2 1 220px" }}>
                 <span className="ap-label">Barcode (one for all colours of this saree)</span>

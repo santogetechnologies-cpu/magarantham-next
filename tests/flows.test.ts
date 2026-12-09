@@ -584,6 +584,108 @@ test("POS checkout accepts a custom edited invoice number, rejects duplicates, a
   );
 });
 
+test("product-level GST: 5%, reduced rate, disabled, mixed cart, qty changes, discounts, and invoice snapshot immutability", async () => {
+  // 1. Existing/default saree has GST disabled
+  const pDisabled = await saree({ name: "GST Disabled Saree", price: 100000, total: 5 });
+  const catDisabled = await one("select gst_enabled, gst_bps from store_catalogue where id=$1", [pDisabled]);
+  assert.equal(catDisabled.gst_enabled, false);
+  assert.equal(Number(catDisabled.gst_bps), 500);
+
+  // 2. Saree with 5% GST enabled (Rs 5,000 -> GST Rs 250, Total Rs 5,250)
+  const p5 = await saree({ name: "GST 5% Silk", price: 500000, total: 5 });
+  await db.query("update products set gst_enabled=true, gst_bps=500 where id=$1", [p5]);
+
+  // 3. Saree with reduced 2.5% GST enabled (Rs 2,000 -> GST Rs 50, Total Rs 2,050)
+  const p25 = await saree({ name: "GST 2.5% Cotton", price: 200000, total: 5 });
+  await db.query("update products set gst_enabled=true, gst_bps=250 where id=$1", [p25]);
+
+  // Single 5% item quote
+  const q5 = await scalar("select pos_quote($1,$2,0)", [
+    cashier,
+    JSON.stringify([{ product_id: p5, quantity: 1 }]),
+  ]) as { subtotal_paise: number; tax_paise: number; total_paise: number; items: Array<Record<string, unknown>> };
+  assert.equal(Number(q5.subtotal_paise), 500000);
+  assert.equal(Number(q5.tax_paise), 25000);
+  assert.equal(Number(q5.total_paise), 525000);
+  assert.equal(Number(q5.items[0].gst_paise), 25000);
+
+  // Quantity change (qty 2 of 5% item -> GST Rs 500, Total Rs 10,500)
+  const q5Qty2 = await scalar("select pos_quote($1,$2,0)", [
+    cashier,
+    JSON.stringify([{ product_id: p5, quantity: 2 }]),
+  ]) as { subtotal_paise: number; tax_paise: number; total_paise: number };
+  assert.equal(Number(q5Qty2.subtotal_paise), 1000000);
+  assert.equal(Number(q5Qty2.tax_paise), 50000);
+  assert.equal(Number(q5Qty2.total_paise), 1050000);
+
+  // Disabled GST item -> Rs 0 GST even if global pos_settings.tax_bps were non-zero
+  const qDisabled = await scalar("select pos_quote($1,$2,0)", [
+    cashier,
+    JSON.stringify([{ product_id: pDisabled, quantity: 1 }]),
+  ]) as { tax_paise: number; total_paise: number };
+  assert.equal(Number(qDisabled.tax_paise), 0);
+  assert.equal(Number(qDisabled.total_paise), 100000);
+
+  // Mixed cart (5% Rs 5,000 + 2.5% Rs 2,000 + Disabled Rs 1,000) = Subtotal Rs 8,000, GST Rs 300, Total Rs 8,300
+  const qMixed = await scalar("select pos_quote($1,$2,0)", [
+    cashier,
+    JSON.stringify([
+      { product_id: p5, quantity: 1 },
+      { product_id: p25, quantity: 1 },
+      { product_id: pDisabled, quantity: 1 },
+    ]),
+  ]) as { subtotal_paise: number; tax_paise: number; total_paise: number };
+  assert.equal(Number(qMixed.subtotal_paise), 800000);
+  assert.equal(Number(qMixed.tax_paise), 30000);
+  assert.equal(Number(qMixed.total_paise), 830000);
+
+  // Mixed cart with 10% counter discount (Rs 800 off Rs 8,000 -> Rs 500 off p5, Rs 200 off p25, Rs 100 off pDisabled)
+  // Taxable: p5=4500*5%=225, p25=1800*2.5%=45, pDisabled=0 -> Total GST = Rs 270 (27000 paise), Total = 7200 + 270 = Rs 7,470
+  const qMixedDisc = await scalar("select pos_quote($1,$2,80000)", [
+    cashier,
+    JSON.stringify([
+      { product_id: p5, quantity: 1 },
+      { product_id: p25, quantity: 1 },
+      { product_id: pDisabled, quantity: 1 },
+    ]),
+  ]) as { subtotal_paise: number; discount_paise: number; tax_paise: number; total_paise: number };
+  assert.equal(Number(qMixedDisc.discount_paise), 80000);
+  assert.equal(Number(qMixedDisc.tax_paise), 27000);
+  assert.equal(Number(qMixedDisc.total_paise), 747000);
+
+  // Complete checkout for mixed cart with discount and verify snapshot immutability
+  const saleId = await scalar(
+    "select pos_checkout($1,$2,$3,$4,$5,$6,$7,$8)",
+    [
+      cashier,
+      uid(),
+      JSON.stringify([
+        { product_id: p5, quantity: 1 },
+        { product_id: p25, quantity: 1 },
+        { product_id: pDisabled, quantity: 1 },
+      ]),
+      JSON.stringify({ name: "GST Customer", phone: "", discount_reason: "Festival counter off" }),
+      80000,
+      JSON.stringify([{ method: "cash", amount_paise: 747000, reference: "" }]),
+      747000,
+      false,
+    ],
+  );
+  const saleRow = await one("select tax_paise, total_paise, items from pos_sales where id=$1", [saleId]);
+  assert.equal(Number(saleRow.tax_paise), 27000);
+  assert.equal(Number(saleRow.total_paise), 747000);
+
+  // Edit product GST rates after sale: old invoice must remain unchanged
+  await db.query("update products set gst_enabled=false, gst_bps=0 where id=$1", [p5]);
+  await db.query("update products set gst_enabled=true, gst_bps=500 where id=$1", [pDisabled]);
+  const saleAfterEdit = await one("select tax_paise, total_paise, items from pos_sales where id=$1", [saleId]);
+  assert.equal(Number(saleAfterEdit.tax_paise), 27000);
+  assert.equal(Number(saleAfterEdit.total_paise), 747000);
+  const p5ItemAfter = (saleAfterEdit.items as Array<Record<string, unknown>>).find((it) => it.product_id === p5);
+  assert.equal(p5ItemAfter?.gst_bps, 500);
+  assert.equal(p5ItemAfter?.gst_paise, 22500);
+});
+
 test("refund management: full, partial, quantity-wise, damaged stock, store credit, pending UPI, and idempotency", async () => {
   const p1 = await saree({ name: "Refund Silk One", price: 500000, total: 4 });
   const p2 = await saree({ name: "Refund Cotton Two", price: 200000, total: 3 });
