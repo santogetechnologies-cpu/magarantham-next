@@ -2,6 +2,16 @@
 import React, { useState } from "react";
 import { api } from "../api";
 
+type ColourRow = {
+  id?: string | null;
+  colour: string;
+  colour_hex: string;
+  quantity: number;
+  reserved: number;
+  image_path: string;
+  sort_order: number;
+};
+
 export function StockModal({
   productId,
   productName,
@@ -34,11 +44,37 @@ export function StockModal({
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [colours, setColours] = useState<ColourRow[]>([]);
+  const [reduceSource, setReduceSource] = useState<string>("auto");
+
+  React.useEffect(() => {
+    let active = true;
+    if (!selectedProductId) {
+      setColours([]);
+      return;
+    }
+    fetch(`/api/admin/colours?product_id=${encodeURIComponent(selectedProductId)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!active || !d) return;
+        const list = Array.isArray(d.colours) ? (d.colours as ColourRow[]) : [];
+        setColours(list);
+        setReduceSource("auto");
+      })
+      .catch(() => {
+        if (active) setColours([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedProductId]);
 
   const selectedProd = products.find((p) => p.id === selectedProductId);
   const [description, setDescription] = useState(selectedProd?.description || "");
   React.useEffect(() => setDescription(products.find((p) => p.id === selectedProductId)?.description || ""), [selectedProductId, products]);
   const stockBase = selectedProd ? selectedProd.stock_on_hand : currentStock;
+  const totalColoured = colours.reduce((sum, c) => sum + Number(c.quantity || 0), 0);
+  const undefinedQty = Math.max(0, stockBase - totalColoured);
 
   // Compute delta based on direction / adjustment type
   const isNegative =
@@ -68,13 +104,67 @@ export function StockModal({
 
     setSaving(true);
     try {
-      await api("/api/admin/inventory", {
-        product_id: selectedProductId,
-        delta,
-        reason: `${adjustmentType.toUpperCase()}: ${reason}`,
-        notes,
-        adjustment_type: adjustmentType,
-      });
+      const qtyToReduce = Math.abs(delta);
+      const needsColourUpdate =
+        isNegative &&
+        colours.length > 0 &&
+        (reduceSource !== "undefined" && (reduceSource !== "auto" || undefinedQty < qtyToReduce));
+
+      if (needsColourUpdate) {
+        let nextRows = colours.map((c) => ({
+          id: c.id || null,
+          colour: c.colour,
+          colour_hex: c.colour_hex || "",
+          quantity: Number(c.quantity || 0),
+          image_path: c.image_path || "",
+          sort_order: Number(c.sort_order || 0),
+        }));
+
+        if (reduceSource === "auto") {
+          let rem = Math.max(0, qtyToReduce - undefinedQty);
+          nextRows = nextRows.map((row, idx) => {
+            if (rem <= 0) return row;
+            const avail = Math.max(0, row.quantity - Number(colours[idx]?.reserved || 0));
+            const take = Math.min(avail, rem);
+            rem -= take;
+            return { ...row, quantity: row.quantity - take };
+          });
+          if (rem > 0) {
+            setError("Not enough unreserved pieces across colours to reduce that quantity.");
+            setSaving(false);
+            return;
+          }
+        } else {
+          const idx = colours.findIndex((c) => (c.id || c.colour) === reduceSource);
+          if (idx < 0) {
+            setError("Please select a valid colour to reduce stock from.");
+            setSaving(false);
+            return;
+          }
+          const avail = Math.max(0, Number(colours[idx].quantity || 0) - Number(colours[idx].reserved || 0));
+          if (qtyToReduce > avail) {
+            setError(`Only ${avail} unreserved piece(s) available in ${colours[idx].colour}.`);
+            setSaving(false);
+            return;
+          }
+          nextRows[idx] = { ...nextRows[idx], quantity: nextRows[idx].quantity - qtyToReduce };
+        }
+
+        await api("/api/admin/colours", {
+          product_id: selectedProductId,
+          rows: nextRows,
+          total: stockBase + delta,
+          reason: `${adjustmentType.toUpperCase()}: ${reason}`,
+        });
+      } else {
+        await api("/api/admin/inventory", {
+          product_id: selectedProductId,
+          delta,
+          reason: `${adjustmentType.toUpperCase()}: ${reason}`,
+          notes,
+          adjustment_type: adjustmentType,
+        });
+      }
       // Keep the saree's description up to date while adding stock (saved only when changed).
       const original = (selectedProd?.description || "").trim();
       if (description.trim() !== original) {
@@ -239,6 +329,34 @@ export function StockModal({
               <option value="returned">Returned Stock (+ Customer Return Restock)</option>
             </select>
           </label>
+
+          {isNegative && colours.length > 0 && (
+            <label className="input-group">
+              <span>Reduce From Colour / Stock Split</span>
+              <select
+                value={reduceSource}
+                onChange={(e) => setReduceSource(e.target.value)}
+              >
+                <option value="auto">
+                  Auto (Undefined first{undefinedQty > 0 ? `: ${undefinedQty} pcs` : ""}, then colours)
+                </option>
+                {undefinedQty > 0 && (
+                  <option value="undefined">
+                    Undefined / Unassigned ({undefinedQty} pcs available)
+                  </option>
+                )}
+                {colours.map((c) => {
+                  const key = c.id || c.colour;
+                  const avail = Math.max(0, Number(c.quantity || 0) - Number(c.reserved || 0));
+                  return (
+                    <option key={key} value={key} disabled={avail <= 0}>
+                      {c.colour} ({avail} pcs available{Number(c.reserved || 0) > 0 ? `, ${c.reserved} reserved` : ""})
+                    </option>
+                  );
+                })}
+              </select>
+            </label>
+          )}
 
           <label className="input-group">
             <span>Quantity (Pieces) *</span>
