@@ -76,7 +76,7 @@ export const productSchema = z
     min_stock_level: integer(10000).optional().default(0),
     compare_at_price_paise: integer().optional().default(0),
     gst_enabled: z.boolean().optional().default(false),
-    gst_bps: z.number().int().min(0).max(500).optional().default(500),
+    gst_bps: z.number().int().min(0).max(10000).optional().default(500),
     sale_unit: z.enum(["piece", "set", "pair", "metre", "pack", "dozen", "box"]).optional(),
   })
   .strict();

@@ -130,9 +130,12 @@ export function ProductModal({
   const [gstEnabled, setGstEnabled] = useState<boolean>(
     product ? (product.gst_enabled !== undefined ? Boolean(product.gst_enabled) : true) : true,
   );
-  const [gstPercent, setGstPercent] = useState<number>(
-    product?.gst_bps !== undefined ? Math.min(5, Math.max(0, Number(product.gst_bps) / 100)) : 5,
+  const initialGstPct =
+    product?.gst_bps !== undefined ? Math.min(100, Math.max(0, Number(product.gst_bps) / 100)) : 5;
+  const [gstMode, setGstMode] = useState<"default" | "custom">(
+    product?.gst_bps !== undefined && Number(product.gst_bps) !== 500 ? "custom" : "default",
   );
+  const [gstCustomInput, setGstCustomInput] = useState<string>(String(initialGstPct));
   const [mainImage, setMainImage] = useState(product?.image_path || "");
   const [mainUploading, setMainUploading] = useState(false);
 
@@ -152,9 +155,10 @@ export function ProductModal({
       if (product.published !== undefined) setPublished(product.published);
       if (product.featured !== undefined) setFeatured(product.featured);
       setGstEnabled(product.gst_enabled !== undefined ? Boolean(product.gst_enabled) : true);
-      setGstPercent(
-        product.gst_bps !== undefined ? Math.min(5, Math.max(0, Number(product.gst_bps) / 100)) : 5,
-      );
+      const pct =
+        product.gst_bps !== undefined ? Math.min(100, Math.max(0, Number(product.gst_bps) / 100)) : 5;
+      setGstMode(product.gst_bps !== undefined && Number(product.gst_bps) !== 500 ? "custom" : "default");
+      setGstCustomInput(String(pct));
       if (product.image_path) setMainImage(product.image_path);
       if (product.category) setCategory(product.category);
       if (product.subcategory_id) setSubcategoryId(product.subcategory_id);
@@ -166,7 +170,8 @@ export function ProductModal({
       setMinStockLevel(0);
       setStockInput(1);
       setGstEnabled(true);
-      setGstPercent(5);
+      setGstMode("default");
+      setGstCustomInput("5");
       setMainImage("");
       if (mainCategories[0]?.name) setCategory(mainCategories[0].name);
       setSubcategoryId("");
@@ -363,7 +368,15 @@ export function ProductModal({
           price_paise: pricePaise,
           compare_at_price_paise: Math.round((compareNum || 0) * 100),
           gst_enabled: Boolean(gstEnabled),
-          gst_bps: Math.min(500, Math.max(0, Math.round((Number(gstPercent) || 0) * 100))),
+          gst_bps: Math.min(
+            10000,
+            Math.max(
+              0,
+              Math.round(
+                (gstMode === "default" ? 5 : Math.min(100, Math.max(0, Number(gstCustomInput) || 0))) * 100,
+              ),
+            ),
+          ),
           ...(saleUnit !== "piece" || (product?.sale_unit && product.sale_unit !== "piece") ? { sale_unit: saleUnit } : {}),
           discount_percent: product?.discount_percent || 0,
           min_stock_level: finalMinStock,
@@ -716,7 +729,9 @@ export function ProductModal({
             {/* Product-level GST setting & live preview */}
             {(() => {
               const sellRupees = Math.max(0, Number(String(basePriceRupees || "").replace(/,/g, "")) || 0);
-              const effRate = gstEnabled ? Math.min(5, Math.max(0, Number(gstPercent) || 0)) : 0;
+              const selectedRate =
+                gstMode === "default" ? 5 : Math.min(100, Math.max(0, Number(gstCustomInput) || 0));
+              const effRate = gstEnabled ? selectedRate : 0;
               const gstPaisePreview = Math.round((Math.round(sellRupees * 100) * Math.round(effRate * 100)) / 10000);
               const totalPaisePreview = Math.round(sellRupees * 100) + gstPaisePreview;
               const fmtRs = (paise: number) =>
@@ -742,7 +757,7 @@ export function ProductModal({
                         gap: 8,
                         padding: "7px 14px",
                         borderRadius: 8,
-                        border: gstEnabled ? "1.5px solid #800020" : "1.5px solid #800020",
+                        border: "1.5px solid #800020",
                         background: gstEnabled ? "#800020" : "#FFFFFF",
                         color: gstEnabled ? "#FFFFFF" : "#800020",
                         fontWeight: 700,
@@ -752,28 +767,47 @@ export function ProductModal({
                     >
                       <span>{gstEnabled ? `✓ GST Enabled (${effRate}%)` : "+ Add GST"}</span>
                     </button>
-                    <label className="ap-field" style={{ display: "inline-flex", flexDirection: "row", alignItems: "center", gap: 8, margin: 0 }}>
-                      <span className="ap-label" style={{ margin: 0 }}>GST % (Max 5%)</span>
-                      <select
-                        className="ap-input"
-                        value={String(gstPercent)}
-                        disabled={!gstEnabled}
-                        onChange={(e) => setGstPercent(Math.min(5, Math.max(0, Number(e.target.value) || 0)))}
-                        style={{ width: 130, minHeight: 34, padding: "4px 8px", opacity: gstEnabled ? 1 : 0.6 }}
-                        aria-label="Product GST percentage"
-                      >
-                        <option value="5">5% (Default)</option>
-                        <option value="4">4%</option>
-                        <option value="3">3%</option>
-                        <option value="2.5">2.5%</option>
-                        <option value="2">2%</option>
-                        <option value="1.5">1.5%</option>
-                        <option value="1">1%</option>
-                        <option value="0.5">0.5%</option>
-                        <option value="0.25">0.25%</option>
-                        <option value="0">0%</option>
-                      </select>
-                    </label>
+                    <div style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                      <label className="ap-field" style={{ display: "inline-flex", flexDirection: "row", alignItems: "center", gap: 8, margin: 0 }}>
+                        <span className="ap-label" style={{ margin: 0 }}>GST %</span>
+                        <select
+                          className="ap-input"
+                          value={gstMode}
+                          disabled={!gstEnabled}
+                          onChange={(e) => {
+                            const nextMode = e.target.value === "custom" ? "custom" : "default";
+                            setGstMode(nextMode);
+                            if (nextMode === "default") {
+                              setGstCustomInput("5");
+                            }
+                          }}
+                          style={{ width: 135, minHeight: 34, padding: "4px 8px", opacity: gstEnabled ? 1 : 0.6 }}
+                          aria-label="Product GST option"
+                        >
+                          <option value="default">5% (Default)</option>
+                          <option value="custom">Custom</option>
+                        </select>
+                      </label>
+                      {gstMode === "custom" && (
+                        <div style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                          <input
+                            type="number"
+                            min="0"
+                            max="100"
+                            step="0.01"
+                            className="ap-input"
+                            value={gstCustomInput}
+                            disabled={!gstEnabled}
+                            onWheel={(e) => e.currentTarget.blur()}
+                            onChange={(e) => setGstCustomInput(e.target.value)}
+                            placeholder="e.g. 12"
+                            aria-label="Custom GST percentage"
+                            style={{ width: 88, minHeight: 34, padding: "4px 8px", opacity: gstEnabled ? 1 : 0.6 }}
+                          />
+                          <span style={{ fontWeight: 700, color: "#4A0D1D", fontSize: 13 }}>%</span>
+                        </div>
+                      )}
+                    </div>
                   </div>
                   <div
                     style={{

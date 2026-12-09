@@ -1,14 +1,17 @@
 -- Product-level GST management:
 -- 1. Add gst_enabled (default false so existing sarees are unaffected) and
---    gst_bps (0..500, default 500 = 5%) to public.products.
+--    gst_bps (0..10000, default 500 = 5%) to public.products.
 -- 2. Recreate public.store_catalogue view so new columns are exposed.
 -- 3. Update pos_quote and pos_checkout to compute per-product GST on taxable
 --    amounts (after proportional discount allocation) and snapshot GST per item.
 
 alter table public.products
   add column if not exists gst_enabled boolean not null default false,
-  add column if not exists gst_bps integer not null default 500
-    check (gst_bps >= 0 and gst_bps <= 500);
+  add column if not exists gst_bps integer not null default 500;
+
+alter table public.products drop constraint if exists products_gst_bps_check;
+alter table public.products
+  add constraint products_gst_bps_check check (gst_bps >= 0 and gst_bps <= 10000);
 
 drop view if exists public.store_catalogue;
 create view public.store_catalogue with (security_invoker = true) as
@@ -104,7 +107,7 @@ begin
       'line_paise', line_paise,
       'colours', alloc,
       'gst_enabled', coalesce(p.gst_enabled, false),
-      'gst_bps', case when coalesce(p.gst_enabled, false) then greatest(0, least(500, coalesce(p.gst_bps, 500))) else 0 end
+      'gst_bps', case when coalesce(p.gst_enabled, false) then greatest(0, least(10000, coalesce(p.gst_bps, 500))) else 0 end
     ));
   end loop;
 
@@ -272,7 +275,7 @@ begin
       'unit_ids', coalesce(line.units, '[]'),
       'colours', alloc,
       'gst_enabled', coalesce(pr.gst_enabled, false),
-      'gst_bps', case when coalesce(pr.gst_enabled, false) then greatest(0, least(500, coalesce(pr.gst_bps, 500))) else 0 end
+      'gst_bps', case when coalesce(pr.gst_enabled, false) then greatest(0, least(10000, coalesce(pr.gst_bps, 500))) else 0 end
     ));
   end loop;
 
