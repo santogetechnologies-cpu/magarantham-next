@@ -3791,14 +3791,27 @@ ${taxPaise > 0 ? `<div class="row" style="font-size:10.5px;color:#444;"><span>CG
                       const taxVal = Number(activeTotals?.tax_paise || 0);
                       const cgst = Math.floor(taxVal / 2);
                       const sgst = taxVal - cgst;
+                      const rates = Array.from(
+                        new Set(
+                          (Array.isArray(activeTotals?.items) ? activeTotals.items : [])
+                            .filter((it: Row) => Boolean(it.gst_enabled) && Number(it.gst_bps || 0) > 0)
+                            .map((it: Row) => Number((Number(it.gst_bps) / 100).toFixed(2))),
+                        ),
+                      );
+                      const rateLabel =
+                        rates.length === 1
+                          ? `${rates[0]}%`
+                          : rates.length > 1
+                            ? rates.map((r) => `${r}%`).join(', ')
+                            : '0%';
                       return (
                         <span className="pos-meta-chip">
                           {taxVal > 0 ? (
                             <>
-                              CGST: <strong>{money(cgst)}</strong> · SGST: <strong>{money(sgst)}</strong>
+                              <strong>{rateLabel}</strong> · CGST: <strong>{money(cgst)}</strong> · SGST: <strong>{money(sgst)}</strong>
                             </>
                           ) : (
-                            <>Auto from Saree Catalogue (<strong>₹0</strong>)</>
+                            <>0% · Auto from Saree Catalogue (<strong>₹0</strong>)</>
                           )}
                         </span>
                       );
@@ -3851,15 +3864,36 @@ ${taxPaise > 0 ? `<div class="row" style="font-size:10.5px;color:#444;"><span>CG
                       const taxVal = Number(activeTotals.tax_paise || 0);
                       const cgst = Math.floor(taxVal / 2);
                       const sgst = taxVal - cgst;
+                      const rates = Array.from(
+                        new Set(
+                          (Array.isArray(activeTotals.items) ? activeTotals.items : [])
+                            .filter((it: Row) => Boolean(it.gst_enabled) && Number(it.gst_bps || 0) > 0)
+                            .map((it: Row) => Number((Number(it.gst_bps) / 100).toFixed(2))),
+                        ),
+                      );
+                      const rateLabel =
+                        taxVal <= 0
+                          ? '0%'
+                          : rates.length === 1
+                            ? `${rates[0]}%`
+                            : rates.length > 1
+                              ? rates.map((r) => `${r}%`).join(', ')
+                              : 'Product-wise';
+                      const halfRate =
+                        rates.length === 1 ? Number((rates[0] / 2).toFixed(2)) : null;
                       return (
                         <>
                           <div className="pos-summary-line" style={{ fontSize: 14 }}>
-                            <span>Tax / GST (Product-wise)</span>
+                            <span>Tax / GST ({rateLabel})</span>
                             <strong style={{ fontSize: 15 }}>{money(taxVal)}</strong>
                           </div>
                           {taxVal > 0 && (
                             <div className="pos-summary-line" style={{ fontSize: 12, color: '#6B4F47' }}>
-                              <span>CGST + SGST Split</span>
+                              <span>
+                                {halfRate !== null
+                                  ? `CGST (${halfRate}%) + SGST (${halfRate}%)`
+                                  : 'CGST + SGST Split'}
+                              </span>
                               <span>{money(cgst)} + {money(sgst)}</span>
                             </div>
                           )}
