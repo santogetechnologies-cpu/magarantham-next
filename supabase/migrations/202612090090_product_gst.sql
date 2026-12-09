@@ -6,8 +6,10 @@
 --    amounts (after proportional discount allocation) and snapshot GST per item.
 
 alter table public.products
-  add column if not exists gst_enabled boolean not null default false,
+  add column if not exists gst_enabled boolean not null default true,
   add column if not exists gst_bps integer not null default 500;
+
+alter table public.products alter column gst_enabled set default true;
 
 alter table public.products drop constraint if exists products_gst_bps_check;
 alter table public.products
@@ -106,8 +108,8 @@ begin
       'unit_paise', unit,
       'line_paise', line_paise,
       'colours', alloc,
-      'gst_enabled', coalesce(p.gst_enabled, false),
-      'gst_bps', case when coalesce(p.gst_enabled, false) then greatest(0, least(10000, coalesce(p.gst_bps, 500))) else 0 end
+      'gst_enabled', coalesce(p.gst_enabled, true),
+      'gst_bps', case when coalesce(p.gst_enabled, true) then greatest(0, least(10000, coalesce(p.gst_bps, 500))) else 0 end
     ));
   end loop;
 
@@ -274,8 +276,8 @@ begin
       'line_paise', line_paise,
       'unit_ids', coalesce(line.units, '[]'),
       'colours', alloc,
-      'gst_enabled', coalesce(pr.gst_enabled, false),
-      'gst_bps', case when coalesce(pr.gst_enabled, false) then greatest(0, least(10000, coalesce(pr.gst_bps, 500))) else 0 end
+      'gst_enabled', coalesce(pr.gst_enabled, true),
+      'gst_bps', case when coalesce(pr.gst_enabled, true) then greatest(0, least(10000, coalesce(pr.gst_bps, 500))) else 0 end
     ));
   end loop;
 

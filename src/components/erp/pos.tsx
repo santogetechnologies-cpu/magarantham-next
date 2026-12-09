@@ -759,8 +759,9 @@ export function POS({ profile }: { profile: Profile }) {
         }
       }
       const lineTaxable = Math.max(0, linePaise - lineDisc);
-      const gstEnabled = Boolean(prod?.gst_enabled);
-      const gstBps = gstEnabled ? Math.min(500, Math.max(0, Number(prod?.gst_bps ?? 500))) : 0;
+      const gstEnabled =
+        prod?.gst_enabled !== undefined && prod?.gst_enabled !== null ? Boolean(prod.gst_enabled) : true;
+      const gstBps = gstEnabled ? Math.min(10000, Math.max(0, Number(prod?.gst_bps ?? 500))) : 0;
       const gstPaise = gstEnabled && gstBps > 0 ? Math.round((lineTaxable * gstBps) / 10000) : 0;
       totalTax += gstPaise;
       return {
@@ -1329,11 +1330,15 @@ export function POS({ profile }: { profile: Profile }) {
       const estLine = (Array.isArray(activeTotals.items) ? activeTotals.items : []).find(
         (it: Row) => it.product_id === line.product_id,
       );
-      const gstEnabled = estLine ? Boolean(estLine.gst_enabled) : Boolean(p?.gst_enabled);
+      const gstEnabled = estLine
+        ? Boolean(estLine.gst_enabled)
+        : p?.gst_enabled !== undefined && p?.gst_enabled !== null
+          ? Boolean(p.gst_enabled)
+          : true;
       const gstBps = estLine
         ? Number(estLine.gst_bps || 0)
         : gstEnabled
-          ? Math.min(500, Math.max(0, Number(p?.gst_bps ?? 500)))
+          ? Math.min(10000, Math.max(0, Number(p?.gst_bps ?? 500)))
           : 0;
       const linePaise = eachPaise * line.quantity;
       const lineTaxable = estLine ? Number(estLine.taxable_paise ?? linePaise) : linePaise;
@@ -3257,11 +3262,15 @@ ${taxPaise > 0 ? `<div class="row" style="font-size:10.5px;color:#444;"><span>CG
                             const estLine = (Array.isArray(activeTotals?.items) ? activeTotals.items : []).find(
                               (it: Row) => it.product_id === line.product_id,
                             );
-                            const gstEnabled = estLine ? Boolean(estLine.gst_enabled) : Boolean(p?.gst_enabled);
+                            const gstEnabled = estLine
+                              ? Boolean(estLine.gst_enabled)
+                              : p?.gst_enabled !== undefined && p?.gst_enabled !== null
+                                ? Boolean(p.gst_enabled)
+                                : true;
                             const gstBps = estLine
                               ? Number(estLine.gst_bps || 0)
                               : gstEnabled
-                                ? Math.min(500, Math.max(0, Number(p?.gst_bps ?? 500)))
+                                ? Math.min(10000, Math.max(0, Number(p?.gst_bps ?? 500)))
                                 : 0;
                             const gstPct = Number((gstBps / 100).toFixed(2));
                             const gstPaise = estLine

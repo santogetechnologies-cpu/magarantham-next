@@ -29,12 +29,13 @@ const sub = async (main: string, name: string) =>
   String(await scalar("select s.id from product_categories s join product_categories m on m.id=s.parent_id where m.slug=$1 and s.name=$2", [main, name]));
 
 /** A saree created the way the admin screen does it: admin_save, then pieces + colours. */
-async function saree(opts: { name?: string; price?: number; total?: number; colours?: { colour: string; quantity: number; image_path?: string }[]; sub?: string | null } = {}) {
+async function saree(opts: { name?: string; price?: number; total?: number; colours?: { colour: string; quantity: number; image_path?: string }[]; sub?: string | null; gst_enabled?: boolean } = {}) {
   const id = uid();
   const sku = `FT-${id.slice(0, 8).toUpperCase()}`;
   await scalar("select admin_save($1,'products',$2,$3)", [owner, id, JSON.stringify({
     sku, barcode: sku, slug: sku.toLowerCase(), name: opts.name || "Flow Kanchipuram Silk Saree", category: "x", colour: "",
     image_path: "", price_paise: opts.price ?? 500000, discount_percent: 0, published: true, archived: false, featured: false,
+    gst_enabled: opts.gst_enabled ?? false,
     subcategory_id: opts.sub === undefined ? await sub("heritage-traditional-sarees", "Kanchipuram Silk Sarees") : opts.sub,
   })]);
   await scalar("select colour_stock_save($1,$2,$3,$4,'Opening')", [owner, id,
@@ -585,8 +586,19 @@ test("POS checkout accepts a custom edited invoice number, rejects duplicates, a
 });
 
 test("product-level GST: 5%, reduced rate, disabled, mixed cart, qty changes, discounts, and invoice snapshot immutability", async () => {
-  // 1. Existing/default saree has GST disabled
-  const pDisabled = await saree({ name: "GST Disabled Saree", price: 100000, total: 5 });
+  // 1. Default product (without explicit gst_enabled) auto-applies 5% GST; admin can explicitly disable GST on a saree
+  const pDefaultId = uid();
+  const pDefaultSku = `FT-${pDefaultId.slice(0, 8).toUpperCase()}`;
+  await scalar("select admin_save($1,'products',$2,$3)", [owner, pDefaultId, JSON.stringify({
+    sku: pDefaultSku, barcode: pDefaultSku, slug: pDefaultSku.toLowerCase(), name: "GST Default Saree", category: "x", colour: "",
+    image_path: "", price_paise: 100000, discount_percent: 0, published: true, archived: false, featured: false,
+    subcategory_id: await sub("heritage-traditional-sarees", "Kanchipuram Silk Sarees"),
+  })]);
+  const catDefault = await one("select gst_enabled, gst_bps from store_catalogue where id=$1", [pDefaultId]);
+  assert.equal(catDefault.gst_enabled, true);
+  assert.equal(Number(catDefault.gst_bps), 500);
+
+  const pDisabled = await saree({ name: "GST Disabled Saree", price: 100000, total: 5, gst_enabled: false });
   const catDisabled = await one("select gst_enabled, gst_bps from store_catalogue where id=$1", [pDisabled]);
   assert.equal(catDisabled.gst_enabled, false);
   assert.equal(Number(catDisabled.gst_bps), 500);
