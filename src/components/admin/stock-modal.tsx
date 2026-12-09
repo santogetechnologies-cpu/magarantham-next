@@ -28,6 +28,7 @@ export function StockModal({
   const [adjustmentType, setAdjustmentType] = useState<
     "stock_in" | "stock_out" | "adjustment" | "transfer" | "damaged" | "returned"
   >("stock_in");
+  const [direction, setDirection] = useState<"in" | "out">("in");
   const [quantity, setQuantity] = useState(1);
   const [reason, setReason] = useState("Inward goods from weaver workshop");
   const [notes, setNotes] = useState("");
@@ -39,11 +40,12 @@ export function StockModal({
   React.useEffect(() => setDescription(products.find((p) => p.id === selectedProductId)?.description || ""), [selectedProductId, products]);
   const stockBase = selectedProd ? selectedProd.stock_on_hand : currentStock;
 
-  // Compute delta based on adjustment type
+  // Compute delta based on direction / adjustment type
   const isNegative =
     adjustmentType === "stock_out" ||
     adjustmentType === "damaged" ||
-    adjustmentType === "transfer";
+    adjustmentType === "transfer" ||
+    (adjustmentType === "adjustment" && direction === "out");
   const delta = isNegative ? -Math.abs(quantity) : Math.abs(quantity);
   const newStock = Math.max(0, stockBase + delta);
 
@@ -148,6 +150,55 @@ export function StockModal({
             </div>
           </div>
 
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+            <button
+              type="button"
+              onClick={() => {
+                setDirection("in");
+                if (adjustmentType === "stock_out" || adjustmentType === "transfer" || adjustmentType === "damaged") {
+                  setAdjustmentType("stock_in");
+                  setReason("Inward goods from weaver workshop");
+                }
+              }}
+              aria-pressed={!isNegative}
+              style={{
+                padding: "9px 12px",
+                borderRadius: 8,
+                border: !isNegative ? "1.5px solid #15803D" : "1px solid #E2D5C5",
+                background: !isNegative ? "#ECFDF5" : "#FAF5EE",
+                color: !isNegative ? "#166534" : "#6B4F47",
+                fontWeight: 700,
+                fontSize: 13,
+                cursor: "pointer",
+              }}
+            >
+              + Add Stock
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDirection("out");
+                if (adjustmentType === "stock_in" || adjustmentType === "returned") {
+                  setAdjustmentType("stock_out");
+                  setReason("Manual stock reduction / floor dispense");
+                }
+              }}
+              aria-pressed={isNegative}
+              style={{
+                padding: "9px 12px",
+                borderRadius: 8,
+                border: isNegative ? "1.5px solid #991B1B" : "1px solid #E2D5C5",
+                background: isNegative ? "#FEF2F2" : "#FAF5EE",
+                color: isNegative ? "#991B1B" : "#6B4F47",
+                fontWeight: 700,
+                fontSize: 13,
+                cursor: "pointer",
+              }}
+            >
+              − Reduce Stock
+            </button>
+          </div>
+
           <label className="input-group">
             <span>Operation Type</span>
             <select
@@ -155,12 +206,29 @@ export function StockModal({
               onChange={(e) => {
                 const val = e.target.value as any;
                 setAdjustmentType(val);
-                if (val === "stock_in") setReason("Inward goods from weaver workshop");
-                if (val === "stock_out") setReason("Store floor allocation or sample issue");
-                if (val === "damaged") setReason("Defective fabric / zari damage quarantine");
-                if (val === "returned") setReason("Customer return verification accepted");
-                if (val === "transfer") setReason("Showroom branch stock transfer");
-                if (val === "adjustment") setReason("Quarterly physical audit discrepancy");
+                if (val === "stock_in") {
+                  setDirection("in");
+                  setReason("Inward goods from weaver workshop");
+                }
+                if (val === "stock_out") {
+                  setDirection("out");
+                  setReason("Manual stock reduction / floor dispense");
+                }
+                if (val === "damaged") {
+                  setDirection("out");
+                  setReason("Defective fabric / zari damage quarantine");
+                }
+                if (val === "returned") {
+                  setDirection("in");
+                  setReason("Customer return verification accepted");
+                }
+                if (val === "transfer") {
+                  setDirection("out");
+                  setReason("Showroom branch stock transfer");
+                }
+                if (val === "adjustment") {
+                  setReason("Quarterly physical audit discrepancy");
+                }
               }}
             >
               <option value="stock_in">Stock In (+ Inward Receiving)</option>
