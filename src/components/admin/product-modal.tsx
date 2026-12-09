@@ -127,7 +127,9 @@ export function ProductModal({
   );
   const [published, setPublished] = useState(product?.published ?? true);
   const [featured, setFeatured] = useState(product?.featured ?? false);
-  const [gstEnabled, setGstEnabled] = useState<boolean>(Boolean(product?.gst_enabled));
+  const [gstEnabled, setGstEnabled] = useState<boolean>(
+    product ? (product.gst_enabled !== undefined ? Boolean(product.gst_enabled) : true) : true,
+  );
   const [gstPercent, setGstPercent] = useState<number>(
     product?.gst_bps !== undefined ? Math.min(5, Math.max(0, Number(product.gst_bps) / 100)) : 5,
   );
@@ -149,7 +151,7 @@ export function ProductModal({
       if (product.stock_on_hand !== undefined) setStockInput(product.stock_on_hand);
       if (product.published !== undefined) setPublished(product.published);
       if (product.featured !== undefined) setFeatured(product.featured);
-      setGstEnabled(Boolean(product.gst_enabled));
+      setGstEnabled(product.gst_enabled !== undefined ? Boolean(product.gst_enabled) : true);
       setGstPercent(
         product.gst_bps !== undefined ? Math.min(5, Math.max(0, Number(product.gst_bps) / 100)) : 5,
       );
@@ -163,7 +165,7 @@ export function ProductModal({
       setPurchasePriceRupees("");
       setMinStockLevel(0);
       setStockInput(1);
-      setGstEnabled(false);
+      setGstEnabled(true);
       setGstPercent(5);
       setMainImage("");
       if (mainCategories[0]?.name) setCategory(mainCategories[0].name);
