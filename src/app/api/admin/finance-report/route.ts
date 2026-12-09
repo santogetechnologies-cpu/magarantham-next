@@ -27,11 +27,12 @@ export async function GET(req: Request) {
     const lo = `${shift(pFrom, -1)}T00:00:00Z`;
     const hi = `${shift(to, 1)}T23:59:59Z`;
 
-    const [salesQ, ordersQ, productsQ, profilesQ] = await Promise.all([
-      allRows(() => db.from("pos_sales").select("id,cashier_id,status,items,tenders,subtotal_paise,discount_paise,tax_paise,total_paise,created_at,returned_at,customer_phone").gte("created_at", lo).lte("created_at", hi).order("id")),
+    const [salesQ, ordersQ, productsQ, profilesQ, refundsQ] = await Promise.all([
+      allRows(() => db.from("pos_sales").select("id,invoice_no,cashier_id,status,items,tenders,subtotal_paise,discount_paise,tax_paise,total_paise,created_at,returned_at,customer_name,customer_phone").gte("created_at", lo).lte("created_at", hi).order("id")),
       allRows(() => db.from("orders").select("id,number,channel,status,payment_status,subtotal_paise,discount_paise,shipping_paise,tax_paise,total_paise,created_at,customer_id").gte("created_at", lo).lte("created_at", hi).order("id")),
-      allRows(() => db.from("products").select("id,name,sku,category,stock_on_hand,price_paise,purchase_price_paise,archived").order("id")),
+      allRows(() => db.from("products").select("id,name,sku,category,stock_on_hand,reserved,price_paise,purchase_price_paise,archived").order("id")),
       db.from("profiles").select("id,display_name,email"),
+      allRows(() => db.from("pos_refunds").select("id,refund_no,invoice_no,customer_name,customer_phone,refund_type,refund_reason,refund_method,status,total_refund_paise,created_at").gte("created_at", lo).lte("created_at", hi).order("created_at", { ascending: false })).catch(() => ({ data: [] as Row[] })),
     ]);
     const products = new Map<string, Row>((productsQ.data || []).map((r: Row) => [r.id, r]));
     const people = new Map<string, string>((profilesQ.data || []).map((r: Row) => [r.id, r.display_name || String(r.email || "").split("@")[0] || "Staff"]));
@@ -50,6 +51,7 @@ export async function GET(req: Request) {
     const weekdays: number[] = new Array(7).fill(0);
     let posTotal = 0, posDiscount = 0, posTax = 0, cogs = 0, units = 0;
     const customers = new Map<string, number>();
+    const customerDetailsMap = new Map<string, { name: string; phone: string; bills: number; total: number }>();
     for (const r of pos) {
       const kept = r.status !== "returned";
       const d = daily.get(day(r.created_at));
@@ -60,7 +62,23 @@ export async function GET(req: Request) {
       const c = cashiers.get(r.cashier_id) || { bills: 0, total: 0, discount: 0 };
       c.bills++; c.total += Number(r.total_paise); c.discount += Number(r.discount_paise); cashiers.set(r.cashier_id, c);
       for (const t of (r.tenders || []) as Row[]) add(tenders, String(t.method), Number(t.amount_paise));
-      if (r.customer_phone) add(customers, r.customer_phone, Number(r.total_paise));
+      if (r.customer_phone) {
+        add(customers, r.customer_phone, Number(r.total_paise));
+        const key = String(r.customer_phone).trim();
+        const prevC = customerDetailsMap.get(key) || {
+          name: String(r.customer_name || "").trim() || "Walk-in Customer",
+          phone: key,
+          bills: 0,
+          total: 0,
+        };
+        if (!prevC.name || prevC.name === "Walk-in Customer") {
+          const nm = String(r.customer_name || "").trim();
+          if (nm) prevC.name = nm;
+        }
+        prevC.bills += 1;
+        prevC.total += Number(r.total_paise);
+        customerDetailsMap.set(key, prevC);
+      }
       if (!kept) continue;
       for (const it of (r.items || []) as Row[]) {
         const pr = products.get(it.product_id);
@@ -155,22 +173,37 @@ export async function GET(req: Request) {
     // ---- Stock value
     let stock: Row | null = null;
     if (can(p, "inventory")) {
-      let atCost = 0, atRetail = 0, pieces = 0, noCost = 0;
+      let atCost = 0, atRetail = 0, pieces = 0, availablePieces = 0, noCost = 0;
       const cat = new Map<string, number>();
+      const stockItems: { name: string; sku: string; category: string; qty: number; available: number; cost: number; price: number; value: number }[] = [];
       for (const r of products.values()) {
         if (r.archived) continue;
         const c = Number(r.stock_on_hand);
-        pieces += c; atCost += c * Number(r.purchase_price_paise || 0); atRetail += c * Number(r.price_paise || 0);
+        const avail = Math.max(0, c - Number(r.reserved || 0));
+        pieces += c; availablePieces += avail; atCost += c * Number(r.purchase_price_paise || 0); atRetail += c * Number(r.price_paise || 0);
         if (c > 0 && !Number(r.purchase_price_paise)) noCost++;
         add(cat, r.category || "Other", c * Number(r.price_paise || 0));
+        if (c > 0) {
+          stockItems.push({
+            name: String(r.name || ""),
+            sku: String(r.sku || ""),
+            category: String(r.category || "Other"),
+            qty: c,
+            available: avail,
+            cost: Number(r.purchase_price_paise || 0),
+            price: Number(r.price_paise || 0),
+            value: c * Number(r.price_paise || 0),
+          });
+        }
       }
+      stockItems.sort((a, b) => b.value - a.value);
       const sold = new Set(byProduct.keys());
       const slow = [...products.values()]
         .filter((r) => !r.archived && Number(r.stock_on_hand) > 0 && !sold.has(r.id))
         .sort((a, b) => Number(b.stock_on_hand) * Number(b.price_paise) - Number(a.stock_on_hand) * Number(a.price_paise))
         .slice(0, 15)
         .map((r) => ({ name: r.name, sku: r.sku, qty: Number(r.stock_on_hand), value: Number(r.stock_on_hand) * Number(r.price_paise) }));
-      stock = { pieces, atCost, atRetail, noCost, byCategory: top(cat, 12), slowMovers: slow };
+      stock = { pieces, availablePieces, atCost, atRetail, noCost, byCategory: top(cat, 12), slowMovers: slow, items: stockItems };
     }
 
     // ---- Previous period of the same length, for comparison
@@ -198,6 +231,8 @@ export async function GET(req: Request) {
       topProfit: [...productRows].sort((a, b) => b.profit - a.profit).slice(0, 10),
       categories: top(byCategory, 15),
       topCustomers: top(customers, 10),
+      customerDetails: [...customerDetailsMap.values()].sort((a, b) => b.total - a.total),
+      refundsList: (refundsQ.data || []).filter((r: Row) => inRange(r.created_at)),
       expenses, purchasing, stock,
     });
   } catch (e) {

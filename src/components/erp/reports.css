@@ -1,0 +1,307 @@
+/* Clean, simple Magarantham Silks Business Reports Dashboard */
+.rp-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.rp-card {
+  background: #fffdf9;
+  border: 1px solid #eadfd2;
+  border-radius: 16px;
+  padding: 20px 22px;
+}
+
+.rp-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.rp-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: #5e0c24;
+}
+
+.rp-sub {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: #6b5853;
+}
+
+.rp-range-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #faf5ee;
+  border: 1px solid #e2d5c5;
+  color: #5e0c24;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.rp-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+
+.rp-filter-btn {
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid #e2d5c5;
+  background: #faf5ee;
+  color: #4a0d1d;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rp-filter-btn.on {
+  background: #800020;
+  border-color: #800020;
+  color: #ffffff;
+}
+
+.rp-custom-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px dashed #e2d5c5;
+}
+
+/* 2-column desktop, 1-column mobile */
+.rp-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 768px) {
+  .rp-grid-2 {
+    grid-template-columns: 1fr;
+  }
+  .rp-card {
+    padding: 16px;
+  }
+}
+
+.rp-kpi-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  background: #fffdf9;
+  border: 1px solid #eadfd2;
+  border-radius: 16px;
+  padding: 20px 22px;
+}
+
+.rp-kpi-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #faf5ee;
+  border: 1px solid #e6d7c3;
+  color: #800020;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 20px;
+}
+
+.rp-kpi-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  color: #6b5853;
+}
+
+.rp-kpi-value {
+  display: block;
+  margin-top: 4px;
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: #2b0a14;
+  font-variant-numeric: tabular-nums;
+}
+
+.rp-kpi-note {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: #7a625e;
+}
+
+/* Sales Summary list */
+.rp-summary-list {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #efe5d8;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.rp-summary-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 16px;
+  border-bottom: 1px solid #f3ece3;
+  font-size: 14.5px;
+}
+
+.rp-summary-row:last-child {
+  border-bottom: none;
+}
+
+.rp-summary-row.highlight {
+  background: #faf5ee;
+  font-weight: 800;
+  color: #5e0c24;
+  font-size: 15.5px;
+}
+
+.rp-summary-row small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  color: #7a625e;
+}
+
+.rp-summary-val {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Quick Reports clickable cards */
+.rp-quick-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+  text-align: left;
+  background: #fffdf9;
+  border: 1px solid #eadfd2;
+  border-radius: 14px;
+  padding: 16px 18px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.rp-quick-card:hover {
+  border-color: #800020;
+  background: #faf5ee;
+}
+
+.rp-quick-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.rp-quick-title {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+  color: #4a0d1d;
+}
+
+.rp-quick-desc {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: #6b5853;
+}
+
+.rp-quick-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.rp-quick-metric {
+  font-size: 14px;
+  font-weight: 700;
+  color: #800020;
+  font-variant-numeric: tabular-nums;
+}
+
+.rp-quick-arrow {
+  font-size: 16px;
+  color: #800020;
+  font-weight: 700;
+}
+
+.rp-table-wrap {
+  overflow-x: auto;
+  margin-top: 14px;
+  border: 1px solid #efe5d8;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.rp-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+.rp-table th {
+  text-align: left;
+  padding: 11px 14px;
+  background: #faf5ee;
+  color: #5e0c24;
+  font-weight: 700;
+  border-bottom: 1px solid #eadfd2;
+  white-space: nowrap;
+}
+
+.rp-table td {
+  padding: 10px 14px;
+  border-bottom: 1px solid #f4ede4;
+  color: #2b1d19;
+}
+
+.rp-table tr:last-child td {
+  border-bottom: none;
+}
+
+.rp-table th.r,
+.rp-table td.r {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.rp-empty {
+  padding: 24px;
+  text-align: center;
+  color: #7a625e;
+  font-size: 13.5px;
+}
+
+.rp-note {
+  margin: 0;
+  font-size: 12.5px;
+  color: #7a625e;
+  line-height: 1.5;
+}
