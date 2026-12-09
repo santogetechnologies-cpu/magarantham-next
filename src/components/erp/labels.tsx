@@ -1,6 +1,6 @@
 'use client';
 import { Icon } from "@/components/icon";
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { code128Barcode } from '@/lib/barcode';
 import { money, unitPrice } from '@/lib/core';
 import { api } from '../api';
@@ -23,6 +23,8 @@ type PrintableLabel = {
 export function Labels({ refs }: { refs: References }) {
   const [product, setProduct] = useState('');
   const [productSearch, setProductSearch] = useState('');
+  const [productMenuOpen, setProductMenuOpen] = useState(false);
+  const productBoxRef = useRef<HTMLDivElement | null>(null);
   const [purchase, setPurchase] = useState('');
   const [quantity, setQuantity] = useState('');
   const [after, setAfter] = useState(0);
@@ -38,17 +40,31 @@ export function Labels({ refs }: { refs: References }) {
   const { busy, send, notice } = useERP();
 
   const products = refs.products || [];
+  const selectedProductObj = products.find((p) => p.id === product);
+  const selectedProductLabel = selectedProductObj
+    ? `${selectedProductObj.sku} · ${selectedProductObj.name}`
+    : 'All products (in-stock MSU stickers)';
   const filteredProducts = (() => {
     const q = productSearch.trim().toLowerCase();
     if (!q) return products;
     return products.filter(
       (p) =>
-        p.id === product ||
         String(p.name || '').toLowerCase().includes(q) ||
         String(p.sku || '').toLowerCase().includes(q) ||
         String(p.barcode || '').toLowerCase().includes(q),
     );
   })();
+
+  useEffect(() => {
+    function onDocClick(e: MouseEvent) {
+      if (productBoxRef.current && !productBoxRef.current.contains(e.target as Node)) {
+        setProductMenuOpen(false);
+        setProductSearch('');
+      }
+    }
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, []);
 
   useEffect(() => {
     const pur = new URLSearchParams(window.location.search).get('purchase_id') || '';
@@ -195,49 +211,158 @@ export function Labels({ refs }: { refs: References }) {
         </p>
 
         <div className="form-grid">
-          <label>
-            Product
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div ref={productBoxRef} style={{ position: 'relative' }}>
+            <label style={{ display: 'block' }}>
+              Product
               <div style={{ position: 'relative' }}>
                 <input
-                  type="search"
-                  value={productSearch}
-                  onChange={(e) => setProductSearch(e.target.value)}
+                  type="text"
+                  role="combobox"
+                  aria-expanded={productMenuOpen}
+                  aria-label="Product (All products or search saree)"
+                  value={productMenuOpen ? productSearch : selectedProductLabel}
+                  placeholder="Search saree by name, SKU or barcode..."
+                  onFocus={() => {
+                    setProductMenuOpen(true);
+                    setProductSearch('');
+                  }}
+                  onClick={() => setProductMenuOpen(true)}
+                  onChange={(e) => {
+                    setProductSearch(e.target.value);
+                    if (!productMenuOpen) setProductMenuOpen(true);
+                  }}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
+                    if (e.key === 'Escape') {
+                      setProductMenuOpen(false);
+                      setProductSearch('');
+                    } else if (e.key === 'Enter' && productMenuOpen) {
                       e.preventDefault();
-                      const first = filteredProducts.find((p) => p.id !== product) || filteredProducts[0];
-                      if (first && productSearch.trim()) {
+                      const first = filteredProducts[0];
+                      if (productSearch.trim() && first) {
                         setProduct(first.id);
+                        setProductMenuOpen(false);
+                        setProductSearch('');
                         void load(0, first.id, purchase);
+                      } else if (!productSearch.trim()) {
+                        setProduct('');
+                        setProductMenuOpen(false);
+                        void load(0, '', purchase);
                       }
                     }
                   }}
-                  placeholder="Search saree by name, SKU or barcode..."
-                  aria-label="Search saree in barcode labels"
+                  style={{ paddingRight: 36, cursor: 'pointer' }}
                 />
+                <button
+                  type="button"
+                  aria-label="Toggle product list"
+                  onClick={() => {
+                    setProductMenuOpen((open) => {
+                      if (open) setProductSearch('');
+                      return !open;
+                    });
+                  }}
+                  style={{
+                    position: 'absolute',
+                    right: 8,
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    border: 'none',
+                    background: 'transparent',
+                    color: '#6B4F47',
+                    fontSize: 13,
+                    cursor: 'pointer',
+                    padding: '4px 6px',
+                  }}
+                >
+                  {productMenuOpen ? '▲' : '▼'}
+                </button>
               </div>
-              <select
-                value={product}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setProduct(val);
-                  void load(0, val, purchase);
+            </label>
+            {productMenuOpen && (
+              <div
+                role="listbox"
+                style={{
+                  position: 'absolute',
+                  top: '100%',
+                  left: 0,
+                  right: 0,
+                  zIndex: 40,
+                  marginTop: 4,
+                  maxHeight: 280,
+                  overflowY: 'auto',
+                  background: '#FFFFFF',
+                  border: '1px solid #DFCBB2',
+                  borderRadius: 10,
+                  boxShadow: '0 10px 26px rgba(43, 10, 20, 0.14)',
                 }}
               >
-                <option value="">
-                  {productSearch.trim()
-                    ? `All matching products (${filteredProducts.length})`
-                    : 'All products (in-stock MSU stickers)'}
-                </option>
-                {filteredProducts.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.sku} · {p.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </label>
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={product === ''}
+                  onClick={() => {
+                    setProduct('');
+                    setProductMenuOpen(false);
+                    setProductSearch('');
+                    void load(0, '', purchase);
+                  }}
+                  style={{
+                    display: 'block',
+                    width: '100%',
+                    textAlign: 'left',
+                    padding: '10px 12px',
+                    border: 'none',
+                    borderBottom: '1px solid #F3ECE3',
+                    background: product === '' ? '#FAF5EE' : '#FFFFFF',
+                    color: '#800020',
+                    fontWeight: 700,
+                    fontSize: 13.5,
+                    cursor: 'pointer',
+                  }}
+                >
+                  All products (in-stock MSU stickers)
+                </button>
+                {filteredProducts.length === 0 ? (
+                  <div style={{ padding: '12px', fontSize: 13, color: '#7A625E' }}>
+                    No matching sarees found.
+                  </div>
+                ) : (
+                  filteredProducts.map((p) => {
+                    const active = p.id === product;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        role="option"
+                        aria-selected={active}
+                        onClick={() => {
+                          setProduct(p.id);
+                          setProductMenuOpen(false);
+                          setProductSearch('');
+                          void load(0, p.id, purchase);
+                        }}
+                        style={{
+                          display: 'block',
+                          width: '100%',
+                          textAlign: 'left',
+                          padding: '9px 12px',
+                          border: 'none',
+                          borderBottom: '1px solid #F8F3EC',
+                          background: active ? '#800020' : '#FFFFFF',
+                          color: active ? '#FFFFFF' : '#2B1D19',
+                          fontWeight: active ? 700 : 500,
+                          fontSize: 13,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {p.sku} · {p.name}
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            )}
+          </div>
           <label>
             Purchase ID (optional)
             <input
