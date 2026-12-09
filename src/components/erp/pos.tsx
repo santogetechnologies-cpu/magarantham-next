@@ -741,18 +741,50 @@ export function POS({ profile }: { profile: Profile }) {
     const subtotal = rawSubtotalPaise;
     const cappedDiscount = Math.min(discount, subtotal);
     const offerPaise = Math.max(0, Math.min(offerInfo.paise, subtotal - cappedDiscount));
-    const afterDiscount = Math.max(0, subtotal - cappedDiscount - offerPaise);
-    const taxBps = parsedGstPct * 100;
-    const tax = Math.round((afterDiscount * taxBps) / 10000);
+    const totalBillDiscount = cappedDiscount + offerPaise;
+    let remDisc = totalBillDiscount;
+    let totalTax = 0;
+
+    const lineDetails = cart.map((line, idx) => {
+      const prod = catalog.find((p) => p.id === line.product_id);
+      const eachPaise = prod ? unitPrice(prod as any) : 0;
+      const linePaise = eachPaise * line.quantity;
+      let lineDisc = 0;
+      if (totalBillDiscount > 0 && subtotal > 0) {
+        if (idx < cart.length - 1) {
+          lineDisc = Math.floor((totalBillDiscount * linePaise) / subtotal);
+          remDisc -= lineDisc;
+        } else {
+          lineDisc = remDisc;
+        }
+      }
+      const lineTaxable = Math.max(0, linePaise - lineDisc);
+      const gstEnabled = Boolean(prod?.gst_enabled);
+      const gstBps = gstEnabled ? Math.min(500, Math.max(0, Number(prod?.gst_bps ?? 500))) : 0;
+      const gstPaise = gstEnabled && gstBps > 0 ? Math.round((lineTaxable * gstBps) / 10000) : 0;
+      totalTax += gstPaise;
+      return {
+        product_id: line.product_id,
+        line_paise: linePaise,
+        discount_paise: lineDisc,
+        taxable_paise: lineTaxable,
+        gst_enabled: gstEnabled,
+        gst_bps: gstBps,
+        gst_paise: gstPaise,
+      };
+    });
+
+    const afterDiscount = Math.max(0, subtotal - totalBillDiscount);
     return {
+      items: lineDetails,
       subtotal_paise: subtotal,
       discount_paise: cappedDiscount,
       offer_discount_paise: offerPaise,
       offer_title: offerInfo.title,
-      tax_paise: tax,
-      total_paise: afterDiscount + tax,
+      tax_paise: totalTax,
+      total_paise: afterDiscount + totalTax,
     };
-  }, [rawSubtotalPaise, discount, parsedGstPct, offerInfo]);
+  }, [cart, catalog, rawSubtotalPaise, discount, offerInfo]);
 
   useEffect(() => {
     const v = ++quoteVersion.current;
@@ -869,7 +901,6 @@ export function POS({ profile }: { profile: Profile }) {
   const activeTotals =
     quote &&
       !discountError &&
-      Number(settings.tax_bps || 0) === parsedGstPct * 100 &&
       Number(quote.discount_paise || 0) === discount
       ? quote
       : cart.length
@@ -1295,6 +1326,22 @@ export function POS({ profile }: { profile: Profile }) {
             quantity: q,
           };
         });
+      const estLine = (Array.isArray(activeTotals.items) ? activeTotals.items : []).find(
+        (it: Row) => it.product_id === line.product_id,
+      );
+      const gstEnabled = estLine ? Boolean(estLine.gst_enabled) : Boolean(p?.gst_enabled);
+      const gstBps = estLine
+        ? Number(estLine.gst_bps || 0)
+        : gstEnabled
+          ? Math.min(500, Math.max(0, Number(p?.gst_bps ?? 500)))
+          : 0;
+      const linePaise = eachPaise * line.quantity;
+      const lineTaxable = estLine ? Number(estLine.taxable_paise ?? linePaise) : linePaise;
+      const lineGstPaise = estLine
+        ? Number(estLine.gst_paise || 0)
+        : gstEnabled && gstBps > 0
+          ? Math.round((lineTaxable * gstBps) / 10000)
+          : 0;
       return {
         product_id: line.product_id,
         name: p?.name || line.product_id,
@@ -1304,7 +1351,11 @@ export function POS({ profile }: { profile: Profile }) {
         pieces: scannedPieces[line.product_id] || [],
         quantity: line.quantity,
         unit_paise: eachPaise,
-        line_paise: eachPaise * line.quantity,
+        line_paise: linePaise,
+        gst_enabled: gstEnabled,
+        gst_bps: gstBps,
+        taxable_paise: lineTaxable,
+        gst_paise: lineGstPaise,
       };
     });
     const activeTenders = (['cash', 'upi', 'card'] as const)
@@ -1811,18 +1862,29 @@ export function POS({ profile }: { profile: Profile }) {
     }
     const biz = resolvePosBusiness(s.business);
     const taxPaise = Number(s.tax_paise || 0);
+    const cgstPaise = Math.floor(taxPaise / 2);
+    const sgstPaise = taxPaise - cgstPaise;
+    const itemRates = Array.from(
+      new Set<number>(
+        (Array.isArray(s.items) ? s.items : [])
+          .filter((it: Row) => Boolean(it.gst_enabled) && Number(it.gst_bps || 0) > 0)
+          .map((it: Row) => Number(it.gst_bps)),
+      ),
+    );
     const gstPct =
-      biz.taxBps > 0
-        ? Number((biz.taxBps / 100).toFixed(2))
-        : taxPaise > 0 && Number(s.subtotal_paise || 0) - Number(s.discount_paise || 0) > 0
-          ? Number(
-            (
-              (taxPaise /
-                (Number(s.subtotal_paise || 0) - Number(s.discount_paise || 0))) *
-              100
-            ).toFixed(2),
-          )
-          : 0;
+      itemRates.length === 1
+        ? Number((itemRates[0] / 100).toFixed(2))
+        : itemRates.length > 1
+          ? 0
+          : biz.taxBps > 0
+            ? Number((biz.taxBps / 100).toFixed(2))
+            : 0;
+    const gstLabel =
+      itemRates.length > 1
+        ? 'TAX / GST (Product-wise)'
+        : gstPct > 0
+          ? `TAX / GST (${gstPct}%)`
+          : 'TAX / GST';
     const esc = (v: unknown) =>
       String(v ?? '')
         .replace(/&/g, '&amp;')
@@ -1851,8 +1913,15 @@ export function POS({ profile }: { profile: Profile }) {
         const colourText = Array.isArray(i.colours)
           ? i.colours.filter((c: Row) => c?.colour).map((c: Row) => `${c.colour} x${c.quantity || 1}`).join(', ')
           : '';
+        const itemGstBps = Number(i.gst_bps || 0);
+        const itemGstPaise = Number(i.gst_paise || 0);
+        const gstLineText =
+          Boolean(i.gst_enabled) && (itemGstBps > 0 || itemGstPaise > 0)
+            ? `GST ${Number((itemGstBps / 100).toFixed(2))}%: ${money(itemGstPaise)}`
+            : '';
+        const subMeta = [colourText, gstLineText].filter(Boolean).join(' · ');
         return `<tr>
-          <td style="padding:5px 2px;text-align:left;"><strong>${esc(i.name)}</strong>${colourText ? `<br/><small style="color:#555;">${esc(colourText)}</small>` : ''}</td>
+          <td style="padding:5px 2px;text-align:left;"><strong>${esc(i.name)}</strong>${subMeta ? `<br/><small style="color:#555;">${esc(subMeta)}</small>` : ''}</td>
           <td style="text-align:center;font-weight:600;padding:5px 2px;">${qty}</td>
           <td style="text-align:right;font-weight:700;white-space:nowrap;padding:5px 2px;">${esc(money(lineTotal))}</td>
         </tr>`;
@@ -1910,7 +1979,8 @@ td { vertical-align: top; }
 <div class="sep"></div>
 <div class="row"><span>SUBTOTAL</span><span>${esc(money(Number(s.subtotal_paise || 0)))}</span></div>
 <div class="row"><span>DISCOUNT</span><span>${Number(s.discount_paise || 0) > 0 ? `−${esc(money(Number(s.discount_paise)))}` : esc(money(0))}</span></div>
-<div class="row"><span>TAX / GST${gstPct > 0 ? ` (${gstPct}%)` : ''}</span><span>${taxPaise > 0 ? `+${esc(money(taxPaise))}` : esc(money(0))}</span></div>
+<div class="row"><span>${esc(gstLabel)}</span><span>${taxPaise > 0 ? `+${esc(money(taxPaise))}` : esc(money(0))}</span></div>
+${taxPaise > 0 ? `<div class="row" style="font-size:10.5px;color:#444;"><span>CGST</span><span>+${esc(money(cgstPaise))}</span></div><div class="row" style="font-size:10.5px;color:#444;"><span>SGST</span><span>+${esc(money(sgstPaise))}</span></div>` : ''}
 <div class="sep"></div>
 <div class="grand"><span>GRAND TOTAL</span><span>${esc(money(Number(s.total_paise || 0)))}</span></div>
 <div class="pay">PAYMENT: ${esc(paymentLabel)}</div>
@@ -3183,15 +3253,49 @@ td { vertical-align: top; }
                           )}
                         </td>
                         <td style={{ textAlign: 'right' }}>
-                          {spotPaise > 0 ? (
-                            <div>
-                              <s style={{ fontSize: 11, color: '#888', display: 'block' }}>{money(lineTotalPaise)}</s>
-                              <strong style={{ color: '#800020', fontSize: 15 }}>{money(finalLineTotalPaise)}</strong>
-                              <span style={{ fontSize: 10, color: '#15803D', display: 'block', fontWeight: 600 }}>−{spotPct}% spot</span>
-                            </div>
-                          ) : (
-                            <strong style={{ color: '#800020', fontSize: 15 }}>{money(lineTotalPaise)}</strong>
-                          )}
+                          {(() => {
+                            const estLine = (Array.isArray(activeTotals?.items) ? activeTotals.items : []).find(
+                              (it: Row) => it.product_id === line.product_id,
+                            );
+                            const gstEnabled = estLine ? Boolean(estLine.gst_enabled) : Boolean(p?.gst_enabled);
+                            const gstBps = estLine
+                              ? Number(estLine.gst_bps || 0)
+                              : gstEnabled
+                                ? Math.min(500, Math.max(0, Number(p?.gst_bps ?? 500)))
+                                : 0;
+                            const gstPct = Number((gstBps / 100).toFixed(2));
+                            const gstPaise = estLine
+                              ? Number(estLine.gst_paise || 0)
+                              : gstEnabled && gstBps > 0
+                                ? Math.round((finalLineTotalPaise * gstBps) / 10000)
+                                : 0;
+                            return (
+                              <div>
+                                {spotPaise > 0 ? (
+                                  <>
+                                    <s style={{ fontSize: 11, color: '#888', display: 'block' }}>{money(lineTotalPaise)}</s>
+                                    <strong style={{ color: '#800020', fontSize: 15 }}>{money(finalLineTotalPaise)}</strong>
+                                    <span style={{ fontSize: 10, color: '#15803D', display: 'block', fontWeight: 600 }}>−{spotPct}% spot</span>
+                                  </>
+                                ) : (
+                                  <strong style={{ color: '#800020', fontSize: 15 }}>{money(lineTotalPaise)}</strong>
+                                )}
+                                <span
+                                  style={{
+                                    display: 'block',
+                                    fontSize: 11,
+                                    marginTop: 2,
+                                    color: gstEnabled && gstBps > 0 ? '#6B4F47' : '#888',
+                                    fontWeight: gstEnabled && gstBps > 0 ? 600 : 400,
+                                  }}
+                                >
+                                  {gstEnabled
+                                    ? `GST ${gstPct}%: +${money(gstPaise)}`
+                                    : 'GST: Disabled'}
+                                </span>
+                              </div>
+                            );
+                          })()}
                         </td>
                         <td style={{ textAlign: 'center' }}>
                           <button
@@ -3668,61 +3772,28 @@ td { vertical-align: top; }
                   </div>
                 )}
 
-                {/* GST Rate Setting Bar */}
+                {/* Product-Level GST Info Bar */}
                 <div className="pos-card-box" style={{ padding: '12px 18px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <label htmlFor="pos-gst-pct-input" className="pos-block-title" style={{ margin: 0 }}>
-                      GST Rate (%)
-                    </label>
-                    {profile.role === 'superadmin' ? (
-                      <div className="pos-gst-input-wrap">
-                        <input
-                          id="pos-gst-pct-input"
-                          type="text"
-                          inputMode="numeric"
-                          pattern="[0-9]*"
-                          maxLength={3}
-                          value={gstInput === '0' ? '' : gstInput}
-                          placeholder="0"
-                          onFocus={() => {
-                            gstEditingRef.current = true;
-                          }}
-                          onBlur={() => {
-                            gstEditingRef.current = false;
-                            const normalized = Math.min(
-                              100,
-                              Math.max(0, parseInt(gstInput || '0', 10) || 0),
-                            );
-                            setGstInput(normalized > 0 ? String(normalized) : '');
-                            if (gstTimerRef.current) clearTimeout(gstTimerRef.current);
-                            void updateGstRate(normalized * 100, true);
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === '.' || e.key === ',' || e.key === '-' || e.key === 'e' || e.key === 'E') {
-                              e.preventDefault();
-                            }
-                          }}
-                          onChange={(e) => handleGstInputChange(e.target.value)}
-                          className="pos-gst-input"
-                          aria-label="GST percentage whole number"
-                          style={{
-                            border: 'none',
-                            outline: 'none',
-                            boxShadow: 'none',
-                            background: 'transparent',
-                            padding: 0,
-                            minHeight: 'auto',
-                            height: 'auto',
-                            borderRadius: 0,
-                          }}
-                        />
-                        <span className="pos-gst-suffix">%</span>
-                      </div>
-                    ) : (
-                      <span className="pos-meta-chip">
-                        GST: <strong>{Math.round(Number(settings.tax_bps || 0) / 100)}%</strong>
-                      </span>
-                    )}
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+                    <span className="pos-block-title" style={{ margin: 0 }}>
+                      Product GST
+                    </span>
+                    {(() => {
+                      const taxVal = Number(activeTotals?.tax_paise || 0);
+                      const cgst = Math.floor(taxVal / 2);
+                      const sgst = taxVal - cgst;
+                      return (
+                        <span className="pos-meta-chip">
+                          {taxVal > 0 ? (
+                            <>
+                              CGST: <strong>{money(cgst)}</strong> · SGST: <strong>{money(sgst)}</strong>
+                            </>
+                          ) : (
+                            <>Auto from Saree Catalogue (<strong>₹0</strong>)</>
+                          )}
+                        </span>
+                      );
+                    })()}
                   </div>
                 </div>
 
@@ -3754,7 +3825,7 @@ td { vertical-align: top; }
                     </div>
                     {(Number(activeTotals.discount_paise || 0) > 0 || Number(activeTotals.offer_discount_paise || 0) > 0) && (
                       <div className="pos-summary-line" style={{ fontSize: 13.5, borderTop: '1px dashed #E2D5C4', paddingTop: 6 }}>
-                        <span>{parsedGstPct > 0 ? 'Taxable Amount' : 'After Discount'}</span>
+                        <span>{Number(activeTotals.tax_paise || 0) > 0 ? 'Taxable Amount' : 'After Discount'}</span>
                         <strong style={{ fontSize: 14 }}>
                           {money(
                             Math.max(
@@ -3767,10 +3838,25 @@ td { vertical-align: top; }
                         </strong>
                       </div>
                     )}
-                    <div className="pos-summary-line" style={{ fontSize: 14 }}>
-                      <span>Tax / GST ({parsedGstPct}%)</span>
-                      <strong style={{ fontSize: 15 }}>{money(Number(activeTotals.tax_paise || 0))}</strong>
-                    </div>
+                    {(() => {
+                      const taxVal = Number(activeTotals.tax_paise || 0);
+                      const cgst = Math.floor(taxVal / 2);
+                      const sgst = taxVal - cgst;
+                      return (
+                        <>
+                          <div className="pos-summary-line" style={{ fontSize: 14 }}>
+                            <span>Tax / GST (Product-wise)</span>
+                            <strong style={{ fontSize: 15 }}>{money(taxVal)}</strong>
+                          </div>
+                          {taxVal > 0 && (
+                            <div className="pos-summary-line" style={{ fontSize: 12, color: '#6B4F47' }}>
+                              <span>CGST + SGST Split</span>
+                              <span>{money(cgst)} + {money(sgst)}</span>
+                            </div>
+                          )}
+                        </>
+                      );
+                    })()}
                     <div className="pos-summary-grand" style={{ marginTop: 10, paddingTop: 14, borderTop: '2px dashed #C49A52' }}>
                       <span style={{ fontSize: 16, fontWeight: 700, color: '#800020' }}>TOTAL AMOUNT</span>
                       <strong style={{ fontSize: 32, color: '#800020', fontFamily: 'var(--serif, Georgia, serif)', lineHeight: 1.1 }}>
@@ -4769,18 +4855,29 @@ td { vertical-align: top; }
 export function Receipt({ sale: s }: { sale: Row }) {
   const biz = resolvePosBusiness(s.business);
   const taxPaise = Number(s.tax_paise || 0);
+  const cgstPaise = Math.floor(taxPaise / 2);
+  const sgstPaise = taxPaise - cgstPaise;
+  const itemRates = Array.from(
+    new Set<number>(
+      (Array.isArray(s.items) ? s.items : [])
+        .filter((it: Row) => Boolean(it.gst_enabled) && Number(it.gst_bps || 0) > 0)
+        .map((it: Row) => Number(it.gst_bps)),
+    ),
+  );
   const gstPct =
-    biz.taxBps > 0
-      ? Number((biz.taxBps / 100).toFixed(2))
-      : taxPaise > 0 && Number(s.subtotal_paise || 0) - Number(s.discount_paise || 0) > 0
-        ? Number(
-          (
-            (taxPaise /
-              (Number(s.subtotal_paise || 0) - Number(s.discount_paise || 0))) *
-            100
-          ).toFixed(2),
-        )
-        : 0;
+    itemRates.length === 1
+      ? Number((itemRates[0] / 100).toFixed(2))
+      : itemRates.length > 1
+        ? 0
+        : biz.taxBps > 0
+          ? Number((biz.taxBps / 100).toFixed(2))
+          : 0;
+  const gstLabel =
+    itemRates.length > 1
+      ? 'TAX / GST (Product-wise)'
+      : gstPct > 0
+        ? `TAX / GST (${gstPct}%)`
+        : 'TAX / GST';
 
   const createdAt = s.created_at ? new Date(s.created_at) : new Date();
   const dateFormatted = createdAt.toLocaleDateString('en-IN', {
@@ -4866,6 +4963,11 @@ export function Receipt({ sale: s }: { sale: Row }) {
                       {i.colours.map((c: Row) => `${c.colour || 'Undefined'} × ${c.quantity}`).join(', ')}
                     </span>
                   )}
+                  {Boolean(i.gst_enabled) && (Number(i.gst_bps || 0) > 0 || Number(i.gst_paise || 0) > 0) && (
+                    <span className="pos-receipt-item-pieces" style={{ color: '#555' }}>
+                      GST {Number((Number(i.gst_bps || 0) / 100).toFixed(2))}%: {money(Number(i.gst_paise || 0))}
+                    </span>
+                  )}
                 </td>
                 <td style={{ textAlign: 'center', verticalAlign: 'top', fontWeight: 600, padding: '5px 2px' }}>
                   {qty}
@@ -4896,9 +4998,21 @@ export function Receipt({ sale: s }: { sale: Row }) {
         </div>
 
         <div className="pos-receipt-calc-row">
-          <span>TAX / GST{gstPct > 0 ? ` (${gstPct}%)` : ''}</span>
+          <span>{gstLabel}</span>
           <span>{taxPaise > 0 ? `+${money(taxPaise)}` : money(0)}</span>
         </div>
+        {taxPaise > 0 && (
+          <>
+            <div className="pos-receipt-calc-row" style={{ fontSize: 10.5, color: '#444' }}>
+              <span>CGST</span>
+              <span>+{money(cgstPaise)}</span>
+            </div>
+            <div className="pos-receipt-calc-row" style={{ fontSize: 10.5, color: '#444' }}>
+              <span>SGST</span>
+              <span>+{money(sgstPaise)}</span>
+            </div>
+          </>
+        )}
 
         <div
           style={{

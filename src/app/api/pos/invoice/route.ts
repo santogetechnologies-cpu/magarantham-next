@@ -30,8 +30,11 @@ export async function GET(req: Request) {
       ? sale.items.map((it: Record<string, unknown>) => ({
           name: String(it.name || 'Saree'),
           quantity: Number(it.quantity || 1),
-          unit_price_paise: Number(it.unit_price_paise || 0),
-          line_total_paise: Number(it.line_total_paise ?? Number(it.unit_price_paise || 0) * Number(it.quantity || 1)),
+          unit_price_paise: Number(it.unit_paise ?? it.unit_price_paise ?? 0),
+          line_total_paise: Number(it.line_paise ?? it.line_total_paise ?? Number(it.unit_paise ?? it.unit_price_paise ?? 0) * Number(it.quantity || 1)),
+          gst_enabled: Boolean(it.gst_enabled),
+          gst_bps: Number(it.gst_bps || 0),
+          gst_paise: Number(it.gst_paise || 0),
         }))
       : [];
 
