@@ -591,9 +591,21 @@ test("product-level GST: 5%, reduced rate, disabled, mixed cart, qty changes, di
   assert.equal(catDisabled.gst_enabled, false);
   assert.equal(Number(catDisabled.gst_bps), 500);
 
-  // 2. Saree with 5% GST enabled (Rs 5,000 -> GST Rs 250, Total Rs 5,250)
+  // 2. Saree with 5% GST enabled via admin_save (plus custom 12% check)
   const p5 = await saree({ name: "GST 5% Silk", price: 500000, total: 5 });
-  await db.query("update products set gst_enabled=true, gst_bps=500 where id=$1", [p5]);
+  await scalar("select admin_save($1,'products',$2,$3)", [
+    owner,
+    p5,
+    JSON.stringify({ gst_enabled: true, gst_bps: 1200 }),
+  ]);
+  const saved12 = await one("select gst_enabled, gst_bps from products where id=$1", [p5]);
+  assert.equal(saved12.gst_enabled, true);
+  assert.equal(Number(saved12.gst_bps), 1200);
+  await scalar("select admin_save($1,'products',$2,$3)", [
+    owner,
+    p5,
+    JSON.stringify({ gst_enabled: true, gst_bps: 500 }),
+  ]);
 
   // 3. Saree with reduced 2.5% GST enabled (Rs 2,000 -> GST Rs 50, Total Rs 2,050)
   const p25 = await saree({ name: "GST 2.5% Cotton", price: 200000, total: 5 });

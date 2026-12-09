@@ -444,3 +444,49 @@ begin
   perform private.audit(p_actor, 'pos.completed', 'pos_sales', key::text, jsonb_build_object('invoice', inv, 'total_paise', total, 'tax_paise', tax));
   return key;
 end $$;
+
+create or replace function public.admin_save(p_actor uuid,p_entity text,p_id uuid,p_data jsonb) returns uuid language plpgsql security definer set search_path='' as $$
+declare cap text; key uuid:=coalesce(p_id,gen_random_uuid()); oldrow jsonb; stmt text; col text; vals text:=''; cols text:=''; allowed text[];
+begin
+ cap:=case p_entity
+   when 'products' then 'catalogue'
+   when 'banners' then 'content'
+   when 'offers' then 'offers'
+   when 'coupons' then 'offers'
+   when 'employee_leaves' then 'attendance'
+   when 'tracking_providers' then 'shipping'
+   when 'bulk_inquiries' then 'bulk'
+   when 'store_settings' then '__super'
+   else null end;
+ if cap is null or not private.can_actor(p_actor,cap) then raise exception 'FORBIDDEN'; end if;
+ allowed:=case p_entity
+ when 'products' then array['barcode','subcategory_id','sku','slug','name','category','colour','description','image_path','price_paise','discount_percent','published','archived','featured','saree_type','fabric','design','purchase_price_paise','min_stock_level','compare_at_price_paise','sale_unit','gst_enabled','gst_bps']
+ when 'banners' then array['title','subtitle','image_path','mobile_image_path','button_label','link_path','position','category_id','text_align','show_text','theme','sort_order','published','starts_at','ends_at']
+ when 'offers' then array['title','code','kind','value','min_subtotal_paise','max_discount_paise','max_uses','per_customer_limit','active','starts_at','ends_at']
+ when 'coupons' then array['code','description','discount_type','discount_value','min_purchase_paise','max_discount_paise','max_uses','per_customer_limit','starts_at','expires_at','active']
+ when 'employee_leaves' then array['employee_id','leave_type','start_date','end_date','days','reason','status']
+ when 'tracking_providers' then array['name','url_template','enabled']
+ when 'bulk_inquiries' then array['status']
+ when 'store_settings' then array['brand_name','tagline','support_email','support_phone','bulk_phone','bulk_min_quantity','whatsapp_phone','checkout_mode','online_method','upi_id','upi_name','ordering_enabled','shipping_paise','free_shipping_above_paise','tax_bps','reservation_minutes','announcement','hero_title','hero_text','hero_image','logo_image'] end;
+ if exists(select 1 from jsonb_object_keys(p_data) k where not k=any(allowed)) or p_data='{}' then raise exception 'INVALID_FIELDS'; end if;
+ if p_entity='store_settings' then
+   select to_jsonb(s) into oldrow from public.store_settings s where id for update;
+ else execute format('select to_jsonb(t) from public.%I t where id=$1 for update',p_entity) into oldrow using key; end if;
+ if p_entity='bulk_inquiries' and oldrow is null then raise exception 'NOT_FOUND'; end if;
+ for col in select jsonb_object_keys(p_data) order by 1 loop
+   cols:=cols||case when cols='' then '' else ',' end||format('%I',col);
+   vals:=vals||case when vals='' then '' else ',' end||format('%I=x.%I',col,col);
+ end loop;
+ if oldrow is not null then
+   stmt:=format('update public.%I t set %s from jsonb_populate_record(null::public.%I,$1) x where t.id=%s',p_entity,vals,p_entity,case when p_entity='store_settings' then 'true' else '$2' end);
+   execute stmt using p_data,key;
+ else
+   stmt:=format('insert into public.%I(id,%s) select $2,%s from jsonb_populate_record(null::public.%I,$1) x',p_entity,cols,cols,p_entity);
+   execute stmt using p_data,key;
+ end if;
+ perform private.audit(p_actor,'configuration.saved',p_entity,case when p_entity='store_settings' then 'store' else key::text end,p_data);
+ return key;
+end;
+$$;
+revoke all on function public.admin_save(uuid,text,uuid,jsonb) from public,anon,authenticated;
+grant execute on function public.admin_save(uuid,text,uuid,jsonb) to service_role;
