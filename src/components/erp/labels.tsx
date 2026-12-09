@@ -30,8 +30,10 @@ export function Labels({ refs }: { refs: References }) {
   const [loadedOnce, setLoadedOnce] = useState(false);
   const [loading, setLoading] = useState(false);
   const [paper, setPaper] = useState<'a4' | 'roll'>('a4');
-  const [width, setWidth] = useState(90);
-  const [height, setHeight] = useState(35);
+  const [widthInput, setWidthInput] = useState('90');
+  const [heightInput, setHeightInput] = useState('35');
+  const width = Math.min(200, Math.max(20, Number(widthInput) || (paper === 'roll' ? 80 : 90)));
+  const height = Math.min(200, Math.max(15, Number(heightInput) || 35));
   const { busy, send, notice } = useERP();
 
   const products = refs.products || [];
@@ -240,7 +242,7 @@ export function Labels({ refs }: { refs: References }) {
               onChange={(e) => {
                 const nextPaper = e.target.value === 'roll' ? 'roll' : 'a4';
                 setPaper(nextPaper);
-                setWidth(nextPaper === 'roll' ? 80 : 90);
+                setWidthInput(nextPaper === 'roll' ? '80' : '90');
               }}
             >
               <option value="a4">A4 sticker sheet · 2 columns</option>
@@ -248,23 +250,45 @@ export function Labels({ refs }: { refs: References }) {
             </select>
           </label>
           <label>
-            Sticker width (mm, 80–95)
+            Sticker width (mm)
             <input
-              type="number"
-              min={80}
-              max={95}
-              value={width}
-              onChange={(e) => setWidth(Number(e.target.value))}
+              type="text"
+              inputMode="decimal"
+              value={widthInput}
+              placeholder="90"
+              onChange={(e) => {
+                const clean = e.target.value.replace(/[^0-9.]/g, '');
+                setWidthInput(clean);
+              }}
+              onBlur={() => {
+                const n = Number(widthInput);
+                if (!widthInput || Number.isNaN(n) || n < 20) {
+                  setWidthInput(paper === 'roll' ? '80' : '90');
+                } else if (n > 200) {
+                  setWidthInput('200');
+                }
+              }}
             />
           </label>
           <label>
-            Sticker height (mm, 30–60)
+            Sticker height (mm)
             <input
-              type="number"
-              min={30}
-              max={60}
-              value={height}
-              onChange={(e) => setHeight(Number(e.target.value))}
+              type="text"
+              inputMode="decimal"
+              value={heightInput}
+              placeholder="35"
+              onChange={(e) => {
+                const clean = e.target.value.replace(/[^0-9.]/g, '');
+                setHeightInput(clean);
+              }}
+              onBlur={() => {
+                const n = Number(heightInput);
+                if (!heightInput || Number.isNaN(n) || n < 15) {
+                  setHeightInput('35');
+                } else if (n > 200) {
+                  setHeightInput('200');
+                }
+              }}
             />
           </label>
         </div>
