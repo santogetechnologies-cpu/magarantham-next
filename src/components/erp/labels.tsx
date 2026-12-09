@@ -22,6 +22,7 @@ type PrintableLabel = {
 
 export function Labels({ refs }: { refs: References }) {
   const [product, setProduct] = useState('');
+  const [productSearch, setProductSearch] = useState('');
   const [purchase, setPurchase] = useState('');
   const [quantity, setQuantity] = useState('');
   const [after, setAfter] = useState(0);
@@ -37,6 +38,17 @@ export function Labels({ refs }: { refs: References }) {
   const { busy, send, notice } = useERP();
 
   const products = refs.products || [];
+  const filteredProducts = (() => {
+    const q = productSearch.trim().toLowerCase();
+    if (!q) return products;
+    return products.filter(
+      (p) =>
+        p.id === product ||
+        String(p.name || '').toLowerCase().includes(q) ||
+        String(p.sku || '').toLowerCase().includes(q) ||
+        String(p.barcode || '').toLowerCase().includes(q),
+    );
+  })();
 
   useEffect(() => {
     const pur = new URLSearchParams(window.location.search).get('purchase_id') || '';
@@ -185,21 +197,46 @@ export function Labels({ refs }: { refs: References }) {
         <div className="form-grid">
           <label>
             Product
-            <select
-              value={product}
-              onChange={(e) => {
-                const val = e.target.value;
-                setProduct(val);
-                void load(0, val, purchase);
-              }}
-            >
-              <option value="">All products (in-stock MSU stickers)</option>
-              {products.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.sku} · {p.name}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div style={{ position: 'relative' }}>
+                <input
+                  type="search"
+                  value={productSearch}
+                  onChange={(e) => setProductSearch(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      const first = filteredProducts.find((p) => p.id !== product) || filteredProducts[0];
+                      if (first && productSearch.trim()) {
+                        setProduct(first.id);
+                        void load(0, first.id, purchase);
+                      }
+                    }
+                  }}
+                  placeholder="Search saree by name, SKU or barcode..."
+                  aria-label="Search saree in barcode labels"
+                />
+              </div>
+              <select
+                value={product}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setProduct(val);
+                  void load(0, val, purchase);
+                }}
+              >
+                <option value="">
+                  {productSearch.trim()
+                    ? `All matching products (${filteredProducts.length})`
+                    : 'All products (in-stock MSU stickers)'}
                 </option>
-              ))}
-            </select>
+                {filteredProducts.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.sku} · {p.name}
+                  </option>
+                ))}
+              </select>
+            </div>
           </label>
           <label>
             Purchase ID (optional)
