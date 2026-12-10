@@ -2450,6 +2450,75 @@ ${taxPaise > 0 ? `<div class="row" style="font-size:10.5px;color:#444;"><span>CG
 
   return (
     <div className="erp-print-host pos-redesign-root">
+      {historyModalOpen ? (
+        <section
+          className="pos-card-box"
+          style={{
+            background: '#FFFFFF',
+            borderRadius: 16,
+            border: '1px solid #EADFD2',
+            padding: '20px 22px',
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+              flexWrap: 'wrap',
+              paddingBottom: 14,
+              marginBottom: 14,
+              borderBottom: '1px solid #EFE5D8',
+            }}
+          >
+            <div>
+              <h2 style={{ display: 'flex', alignItems: 'center', gap: 8, margin: 0, color: '#5E0C24' }}>
+                <span><Icon name="receipt" /></span>
+                <span>POS History (Recent Bills)</span>
+              </h2>
+              <span style={{ fontSize: 12.5, color: '#6B5853', marginTop: 4, display: 'block' }}>
+                {profile.role === 'billing' ? 'Showing your bills' : 'Showing all register bills'}
+              </span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="button outline-btn mini-btn"
+                onClick={closeHistoryModal}
+              >
+                ← Back to New Bill
+              </button>
+              {profile.role === 'superadmin' && (
+                <button
+                  type="button"
+                  className="button outline-btn mini-btn"
+                  onClick={async () => {
+                    try {
+                      await api('/api/erp/pos_renumber', {});
+                      await loadBills(0, billHistoryView);
+                      notice('Invoice numbers filled in order.');
+                    } catch (e) {
+                      notice((e as Error).message);
+                    }
+                  }}
+                >
+                  Fill Invoice Numbers
+                </button>
+              )}
+              <button
+                type="button"
+                className="button outline-btn mini-btn"
+                onClick={() => void loadBills()}
+              >
+                ↻ Refresh
+              </button>
+            </div>
+          </div>
+          {renderBillsTable()}
+        </section>
+      ) : (
+        <>
       {/* Status & Disabled Warning Strip */}
       <div className="pos-status-bar">
         <div className="pos-status-left">
@@ -3990,6 +4059,8 @@ ${taxPaise > 0 ? `<div class="row" style="font-size:10.5px;color:#444;"><span>CG
           </form>
         </section>
       </div>
+        </>
+      )}
 
       {/* Receipt Preview & Print Modal */}
       {mounted && typeof document !== 'undefined' && receipt && createPortal(
@@ -4276,93 +4347,6 @@ ${taxPaise > 0 ? `<div class="row" style="font-size:10.5px;color:#444;"><span>CG
               >
                 Open WhatsApp
               </button>
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
-
-      {/* POS History Modal */}
-      {mounted && typeof document !== 'undefined' && historyModalOpen && createPortal(
-        <div
-          className="cat-modal-backdrop luxury-admin-shell"
-          onClick={closeHistoryModal}
-          style={{
-            position: 'fixed',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            width: '100vw',
-            height: '100vh',
-            display: 'flex',
-            alignItems: 'flex-start',
-            justifyContent: 'center',
-            overflowY: 'auto',
-            padding: '28px 16px',
-            zIndex: 99999,
-          }}
-        >
-          <div
-            className="cat-modal-card"
-            style={{
-              maxWidth: 1380,
-              width: '98%',
-              maxHeight: '90vh',
-              display: 'flex',
-              flexDirection: 'column',
-              overflow: 'hidden',
-              margin: '0 auto',
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="cat-modal-header" style={{ flexShrink: 0 }}>
-              <div>
-                <h2 style={{ display: 'flex', alignItems: 'center', gap: 8, margin: 0 }}>
-                  <span><Icon name="receipt" /></span>
-                  <span>POS History (Recent Bills)</span>
-                </h2>
-                <span style={{ fontSize: 12, color: '#777', marginTop: 2, display: 'block' }}>
-                  {profile.role === 'billing' ? 'Showing your bills' : 'Showing all register bills'}
-                </span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                {profile.role === 'superadmin' && (
-                  <button
-                    type="button"
-                    className="button outline-btn mini-btn"
-                    onClick={async () => {
-                      try {
-                        await api('/api/erp/pos_renumber', {});
-                        await loadBills(0, billHistoryView);
-                        notice('Invoice numbers filled in order.');
-                      } catch (e) {
-                        notice((e as Error).message);
-                      }
-                    }}
-                  >
-                    Fill Invoice Numbers
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="button outline-btn mini-btn"
-                  onClick={() => void loadBills()}
-                >
-                  ↻ Refresh
-                </button>
-                <button
-                  type="button"
-                  className="cat-close-btn"
-                  onClick={closeHistoryModal}
-                  aria-label="Close"
-                >
-                  ✕
-                </button>
-              </div>
-            </div>
-            <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '8px 0' }}>
-              {renderBillsTable(closeHistoryModal)}
             </div>
           </div>
         </div>,
