@@ -3,6 +3,7 @@ import { Icon } from "@/components/icon";
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Profile, money, unitPrice, unitSuffix } from '@/lib/core';
 import { api } from '../api';
 import { Row, useERP } from './shared';
@@ -276,13 +277,24 @@ export function POS({ profile }: { profile: Profile }) {
   const ACTIVE_DRAFT_KEY = 'ms_pos_active_draft_v1';
   const draftHydratedRef = useRef(false);
 
-  // Restore active billing draft across accidental browser refreshes & handle ?tab=history
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const tabParam = searchParams.get('tab');
+
+  function closeHistoryModal() {
+    setHistoryModalOpen(false);
+    if (tabParam === 'history') {
+      router.replace('/admin/pos');
+    }
+  }
+
+  useEffect(() => {
+    setHistoryModalOpen(tabParam === 'history');
+  }, [tabParam]);
+
+  // Restore active billing draft across accidental browser refreshes
   useEffect(() => {
     try {
-      const tabParam = new URLSearchParams(window.location.search).get('tab');
-      if (tabParam === 'history') {
-        setHistoryModalOpen(true);
-      }
       const rawDraft = sessionStorage.getItem(ACTIVE_DRAFT_KEY);
       if (rawDraft) {
         const d = JSON.parse(rawDraft);
@@ -4274,7 +4286,7 @@ ${taxPaise > 0 ? `<div class="row" style="font-size:10.5px;color:#444;"><span>CG
       {mounted && typeof document !== 'undefined' && historyModalOpen && createPortal(
         <div
           className="cat-modal-backdrop luxury-admin-shell"
-          onClick={() => setHistoryModalOpen(false)}
+          onClick={closeHistoryModal}
           style={{
             position: 'fixed',
             top: 0,
@@ -4342,7 +4354,7 @@ ${taxPaise > 0 ? `<div class="row" style="font-size:10.5px;color:#444;"><span>CG
                 <button
                   type="button"
                   className="cat-close-btn"
-                  onClick={() => setHistoryModalOpen(false)}
+                  onClick={closeHistoryModal}
                   aria-label="Close"
                 >
                   ✕
@@ -4350,7 +4362,7 @@ ${taxPaise > 0 ? `<div class="row" style="font-size:10.5px;color:#444;"><span>CG
               </div>
             </div>
             <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '8px 0' }}>
-              {renderBillsTable(() => setHistoryModalOpen(false))}
+              {renderBillsTable(closeHistoryModal)}
             </div>
           </div>
         </div>,
