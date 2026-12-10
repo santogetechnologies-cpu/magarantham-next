@@ -11235,26 +11235,26 @@ select.ap-variant-colour-select:focus-visible {
   line-height: 1;
 }
 
-/* Recent POS Bills: smooth horizontal scrolling, no word overflow */
+/* Recent POS Bills: fit container cleanly without horizontal scroll */
 .pos-bills-table-wrap {
-  overflow-x: auto !important;
+  overflow-x: visible;
   width: 100%;
   border-radius: 8px;
 }
 
 .pos-bills-table {
   width: 100%;
-  min-width: 960px !important;
+  min-width: 0 !important;
   table-layout: auto;
   border-collapse: collapse;
 }
 
 .pos-bills-table th {
-  padding: 12px 14px !important;
+  padding: 10px 8px !important;
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.4px;
   background: #FFF8EF;
   color: var(--erp-maroon);
   border-bottom: 1px solid var(--erp-border);
@@ -11262,8 +11262,8 @@ select.ap-variant-colour-select:focus-visible {
 }
 
 .pos-bills-table td {
-  padding: 11px 14px !important;
-  font-size: 13px;
+  padding: 10px 8px !important;
+  font-size: 12.5px;
   border-bottom: 1px solid rgba(196, 154, 82, 0.14);
   vertical-align: middle;
 }

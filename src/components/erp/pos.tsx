@@ -2249,7 +2249,7 @@ ${taxPaise > 0 ? `<div class="row" style="font-size:10.5px;color:#444;"><span>CG
                           </small>
                         )}
                       </td>
-                      <td style={{ minWidth: 145 }}>
+                      <td>
                         <strong>{b.customer_name || 'Walk-in Customer'}</strong>
                         {b.customer_phone && (
                           <small style={{ display: 'block', color: 'var(--erp-text-muted)', whiteSpace: 'nowrap' }}>
@@ -2257,7 +2257,7 @@ ${taxPaise > 0 ? `<div class="row" style="font-size:10.5px;color:#444;"><span>CG
                           </small>
                         )}
                       </td>
-                      <td style={{ minWidth: 190, maxWidth: 300 }}>
+                      <td style={{ maxWidth: 260 }}>
                         {billItems.length > 0 ? (
                           <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                             {billItems.map((it: Row, idx: number) => (
