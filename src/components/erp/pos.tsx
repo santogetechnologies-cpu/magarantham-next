@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Profile, money, unitPrice, unitSuffix } from '@/lib/core';
+import { Profile, money, moneyWhole, posUnitPrice, roundRupeePaise, unitSuffix } from '@/lib/core';
 import { api } from '../api';
 import { Row, useERP } from './shared';
 import { buildCategoryMap, EnhancedOffer, resolveProductOffer } from '@/lib/offers';
@@ -668,7 +668,7 @@ export function POS({ profile }: { profile: Profile }) {
     let subtotal = 0;
     for (const line of cart) {
       const prod = catalog.find((p) => p.id === line.product_id);
-      if (prod) subtotal += unitPrice(prod as any) * line.quantity;
+      if (prod) subtotal += posUnitPrice(prod as any) * line.quantity;
     }
     return subtotal;
   }, [cart, catalog]);
@@ -679,8 +679,13 @@ export function POS({ profile }: { profile: Profile }) {
         const pct = Number(lineSpot[line.product_id] || 0);
         const prod = catalog.find((p) => p.id === line.product_id);
         if (!prod || pct <= 0) return null;
-        const lineTotal = unitPrice(prod as any) * line.quantity;
-        return { product_id: line.product_id, name: String(prod.name || ''), pct, paise: Math.round((lineTotal * pct) / 100) };
+        const lineTotal = posUnitPrice(prod as any) * line.quantity;
+        return {
+          product_id: line.product_id,
+          name: String(prod.name || ''),
+          pct,
+          paise: roundRupeePaise(Math.round((lineTotal * pct) / 100)),
+        };
       })
       .filter(Boolean) as { product_id: string; name: string; pct: number; paise: number }[];
   }, [cart, catalog, lineSpot]);
@@ -695,9 +700,9 @@ export function POS({ profile }: { profile: Profile }) {
   const rawDiscountPaise = useMemo(() => {
     if (parsedDiscountNum <= 0) return 0;
     if (discountType === 'percent') {
-      return Math.round((rawSubtotalPaise * parsedDiscountNum) / 100);
+      return roundRupeePaise(Math.round((rawSubtotalPaise * parsedDiscountNum) / 100));
     }
-    return Math.round(parsedDiscountNum * 100);
+    return roundRupeePaise(Math.round(parsedDiscountNum * 100));
   }, [discountType, parsedDiscountNum, rawSubtotalPaise]);
 
   const maxDiscountBps = Number(settings.max_discount_bps ?? 9000);
@@ -752,19 +757,19 @@ export function POS({ profile }: { profile: Profile }) {
   const localEstimate = useMemo(() => {
     const subtotal = rawSubtotalPaise;
     const cappedDiscount = Math.min(discount, subtotal);
-    const offerPaise = Math.max(0, Math.min(offerInfo.paise, subtotal - cappedDiscount));
+    const offerPaise = roundRupeePaise(Math.max(0, Math.min(offerInfo.paise, subtotal - cappedDiscount)));
     const totalBillDiscount = cappedDiscount + offerPaise;
     let remDisc = totalBillDiscount;
     let totalTax = 0;
 
     const lineDetails = cart.map((line, idx) => {
       const prod = catalog.find((p) => p.id === line.product_id);
-      const eachPaise = prod ? unitPrice(prod as any) : 0;
+      const eachPaise = prod ? posUnitPrice(prod as any) : 0;
       const linePaise = eachPaise * line.quantity;
       let lineDisc = 0;
       if (totalBillDiscount > 0 && subtotal > 0) {
         if (idx < cart.length - 1) {
-          lineDisc = Math.floor((totalBillDiscount * linePaise) / subtotal);
+          lineDisc = Math.floor(((totalBillDiscount / 100) * (linePaise / 100)) / (subtotal / 100)) * 100;
           remDisc -= lineDisc;
         } else {
           lineDisc = remDisc;
@@ -774,7 +779,8 @@ export function POS({ profile }: { profile: Profile }) {
       const gstEnabled =
         prod?.gst_enabled !== undefined && prod?.gst_enabled !== null ? Boolean(prod.gst_enabled) : true;
       const gstBps = gstEnabled ? Math.min(10000, Math.max(0, Number(prod?.gst_bps ?? 500))) : 0;
-      const gstPaise = gstEnabled && gstBps > 0 ? Math.round((lineTaxable * gstBps) / 10000) : 0;
+      const gstPaise =
+        gstEnabled && gstBps > 0 ? roundRupeePaise(Math.round((lineTaxable * gstBps) / 10000)) : 0;
       totalTax += gstPaise;
       return {
         product_id: line.product_id,
@@ -948,7 +954,7 @@ export function POS({ profile }: { profile: Profile }) {
   function offerFor(p: Row | undefined) {
     if (!p || !posOffers.length) return null;
     const r = resolveProductOffer(
-      { id: p.id, price_paise: Number(p.price_paise || 0), effective_price_paise: unitPrice(p as any), category: p.category, category_id: p.category_id, subcategory_id: p.subcategory_id },
+      { id: p.id, price_paise: Number(p.price_paise || 0), effective_price_paise: posUnitPrice(p as any), category: p.category, category_id: p.category_id, subcategory_id: p.subcategory_id },
       posOffers,
       categoryMap,
     );
@@ -1033,7 +1039,7 @@ export function POS({ profile }: { profile: Profile }) {
 
     if (added || scannedCode) {
       const offer = offerFor(product);
-      const price = offer ? offer.price : unitPrice(product as any);
+      const price = offer ? roundRupeePaise(offer.price) : posUnitPrice(product as any);
       const opt = colourOptions(product).find((o) => o.key === key);
       setLastScanned({
         name: `${product.name}${opt && key !== UNDEF ? ` · ${opt.label}` : ''}`,
@@ -1327,7 +1333,7 @@ export function POS({ profile }: { profile: Profile }) {
     if (!cart.length || !activeTotals) return;
     const draftItems = cart.map((line) => {
       const p = catalog.find((item) => item.id === line.product_id);
-      const eachPaise = p ? unitPrice(p as any) : 0;
+      const eachPaise = p ? posUnitPrice(p as any) : 0;
       const opts = p ? colourOptions(p) : [];
       const resolvedColours = Object.entries(line.colours || {})
         .filter(([, q]) => q > 0)
@@ -1691,7 +1697,7 @@ export function POS({ profile }: { profile: Profile }) {
   function printHoldSlip(b: HeldBill) {
     const draftItems = b.cart.map((line) => {
       const p = catalog.find((x) => x.id === line.product_id);
-      const eachPaise = p ? unitPrice(p as any) : 0;
+      const eachPaise = p ? posUnitPrice(p as any) : 0;
       return {
         product_id: line.product_id,
         name: p?.name || 'Saree',
@@ -1934,13 +1940,13 @@ export function POS({ profile }: { profile: Profile }) {
         const itemGstPaise = Number(i.gst_paise || 0);
         const gstLineText =
           Boolean(i.gst_enabled) && (itemGstBps > 0 || itemGstPaise > 0)
-            ? `GST ${Number((itemGstBps / 100).toFixed(2))}%: ${money(itemGstPaise)}`
+            ? `GST ${Number((itemGstBps / 100).toFixed(2))}%: ${moneyWhole(itemGstPaise)}`
             : '';
         const subMeta = [colourText, gstLineText].filter(Boolean).join(' · ');
         return `<tr>
           <td style="padding:5px 2px;text-align:left;"><strong>${esc(i.name)}</strong>${subMeta ? `<br/><small style="color:#555;">${esc(subMeta)}</small>` : ''}</td>
           <td style="text-align:center;font-weight:600;padding:5px 2px;">${qty}</td>
-          <td style="text-align:right;font-weight:700;white-space:nowrap;padding:5px 2px;">${esc(money(lineTotal))}</td>
+          <td style="text-align:right;font-weight:700;white-space:nowrap;padding:5px 2px;">${esc(moneyWhole(lineTotal))}</td>
         </tr>`;
       })
       .join('');
@@ -1994,12 +2000,12 @@ td { vertical-align: top; }
   <tbody>${itemsHtml}</tbody>
 </table>
 <div class="sep"></div>
-<div class="row"><span>SUBTOTAL</span><span>${esc(money(Number(s.subtotal_paise || 0)))}</span></div>
-<div class="row"><span>DISCOUNT</span><span>${Number(s.discount_paise || 0) > 0 ? `−${esc(money(Number(s.discount_paise)))}` : esc(money(0))}</span></div>
-<div class="row"><span>${esc(gstLabel)}</span><span>${taxPaise > 0 ? `+${esc(money(taxPaise))}` : esc(money(0))}</span></div>
+<div class="row"><span>SUBTOTAL</span><span>${esc(moneyWhole(Number(s.subtotal_paise || 0)))}</span></div>
+<div class="row"><span>DISCOUNT</span><span>${Number(s.discount_paise || 0) > 0 ? `−${esc(moneyWhole(Number(s.discount_paise)))}` : esc(moneyWhole(0))}</span></div>
+<div class="row"><span>${esc(gstLabel)}</span><span>${taxPaise > 0 ? `+${esc(moneyWhole(taxPaise))}` : esc(moneyWhole(0))}</span></div>
 ${taxPaise > 0 ? `<div class="row" style="font-size:10.5px;color:#444;"><span>CGST</span><span>+${esc(money(cgstPaise))}</span></div><div class="row" style="font-size:10.5px;color:#444;"><span>SGST</span><span>+${esc(money(sgstPaise))}</span></div>` : ''}
 <div class="sep"></div>
-<div class="grand"><span>GRAND TOTAL</span><span>${esc(money(Number(s.total_paise || 0)))}</span></div>
+<div class="grand"><span>GRAND TOTAL</span><span>${esc(moneyWhole(Number(s.total_paise || 0)))}</span></div>
 <div class="pay">PAYMENT: ${esc(paymentLabel)}</div>
 <div class="foot">
   <div class="thankyou">Thank You for Shopping!</div>
@@ -2830,7 +2836,7 @@ ${taxPaise > 0 ? `<div class="row" style="font-size:10.5px;color:#444;"><span>CG
                   manualMatches.slice(0, 15).map((p) => {
                     const stock = Number(p.available ?? p.stock_on_hand ?? 0);
                     const isOutOfStock = stock <= 0;
-                    const price = unitPrice(p as any);
+                    const price = posUnitPrice(p as any);
                     const offer = offerFor(p);
                     return (
                       <div
@@ -3190,7 +3196,7 @@ ${taxPaise > 0 ? `<div class="row" style="font-size:10.5px;color:#444;"><span>CG
                 {cart.length > 0 ? (
                   cart.map((line, index) => {
                     const p = catalog.find((item) => item.id === line.product_id);
-                    const eachPaise = p ? unitPrice(p as any) : 0;
+                    const eachPaise = p ? posUnitPrice(p as any) : 0;
                     const lineTotalPaise = eachPaise * line.quantity;
                     const isSerialized = line.unit_ids.length > 0;
                     const spotPct = Number(lineSpot[line.product_id] || 0);
@@ -4660,7 +4666,7 @@ ${taxPaise > 0 ? `<div class="row" style="font-size:10.5px;color:#444;"><span>CG
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                           {b.cart.map((line) => {
                             const p = catalog.find((x) => x.id === line.product_id);
-                            const eachPaise = p ? unitPrice(p as any) : 0;
+                            const eachPaise = p ? posUnitPrice(p as any) : 0;
                             const linePieces = b.scannedPieces?.[line.product_id] || [];
                             return (
                               <div
@@ -5004,7 +5010,7 @@ export function Receipt({ sale: s }: { sale: Row }) {
                   )}
                   {Boolean(i.gst_enabled) && (Number(i.gst_bps || 0) > 0 || Number(i.gst_paise || 0) > 0) && (
                     <span className="pos-receipt-item-pieces" style={{ color: '#555' }}>
-                      GST {Number((Number(i.gst_bps || 0) / 100).toFixed(2))}%: {money(Number(i.gst_paise || 0))}
+                      GST {Number((Number(i.gst_bps || 0) / 100).toFixed(2))}%: {moneyWhole(Number(i.gst_paise || 0))}
                     </span>
                   )}
                 </td>
@@ -5012,7 +5018,7 @@ export function Receipt({ sale: s }: { sale: Row }) {
                   {qty}
                 </td>
                 <td style={{ textAlign: 'right', verticalAlign: 'top', fontWeight: 700, whiteSpace: 'nowrap', padding: '5px 2px' }}>
-                  {money(linePaise)}
+                  {moneyWhole(linePaise)}
                 </td>
               </tr>
             );
@@ -5024,21 +5030,21 @@ export function Receipt({ sale: s }: { sale: Row }) {
       <div style={{ borderTop: '1px solid #333', paddingTop: 6, marginTop: 4 }}>
         <div className="pos-receipt-calc-row">
           <span>SUBTOTAL</span>
-          <span>{money(Number(s.subtotal_paise || 0))}</span>
+          <span>{moneyWhole(Number(s.subtotal_paise || 0))}</span>
         </div>
 
         <div className="pos-receipt-calc-row">
           <span>DISCOUNT</span>
           <span>
             {Number(s.discount_paise || 0) > 0
-              ? `−${money(Number(s.discount_paise))}`
-              : money(0)}
+              ? `−${moneyWhole(Number(s.discount_paise))}`
+              : moneyWhole(0)}
           </span>
         </div>
 
         <div className="pos-receipt-calc-row">
           <span>{gstLabel}</span>
-          <span>{taxPaise > 0 ? `+${money(taxPaise)}` : money(0)}</span>
+          <span>{taxPaise > 0 ? `+${moneyWhole(taxPaise)}` : moneyWhole(0)}</span>
         </div>
         {taxPaise > 0 && (
           <>
@@ -5067,7 +5073,7 @@ export function Receipt({ sale: s }: { sale: Row }) {
           }}
         >
           <span>GRAND TOTAL</span>
-          <span>{money(Number(s.total_paise || 0))}</span>
+          <span>{moneyWhole(Number(s.total_paise || 0))}</span>
         </div>
       </div>
 
@@ -5115,7 +5121,7 @@ function PosColourPicker({ product, options, onPick, onClose }: { product: Row; 
         </div>
         <div className="cat-modal-body">
           <p style={{ margin: '0 0 12px', fontSize: 13, color: '#6B4F47' }}>
-            {product.name} · {money(unitPrice(product as any))} · {coloured} colour{coloured === 1 ? '' : 's'} set · same barcode for all
+            {product.name} · {moneyWhole(posUnitPrice(product as any))} · {coloured} colour{coloured === 1 ? '' : 's'} set · same barcode for all
           </p>
           <div className="pos-colour-modal-list" style={{ margin: 0 }}>
             {options.map((o, i) => {

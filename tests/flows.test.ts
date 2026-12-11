@@ -710,6 +710,44 @@ test("product-level GST: 5%, reduced rate, disabled, mixed cart, qty changes, di
   assert.equal(p5ItemAfter?.gst_paise, 22500);
 });
 
+test("POS billing rounds saree prices, GST, and totals to nearest whole rupee (.1/.4 down, .5/.9 up)", async () => {
+  const cases = [
+    { rawPaise: 120010, expectedPaise: 120000, label: "1200.1 -> 1200" },
+    { rawPaise: 120040, expectedPaise: 120000, label: "1200.4 -> 1200" },
+    { rawPaise: 120050, expectedPaise: 120100, label: "1200.5 -> 1201" },
+    { rawPaise: 120090, expectedPaise: 120100, label: "1200.9 -> 1201" },
+  ];
+
+  for (const c of cases) {
+    const prod = await saree({ name: `Round ${c.label}`, price: c.rawPaise, total: 3, gst_enabled: true });
+    const q = await scalar("select pos_quote($1,$2,0)", [
+      cashier,
+      JSON.stringify([{ product_id: prod, quantity: 1 }]),
+    ]) as { subtotal_paise: number; tax_paise: number; total_paise: number; items: Array<Record<string, unknown>> };
+
+    assert.equal(Number(q.items[0].unit_paise), c.expectedPaise, `${c.label} unit`);
+    assert.equal(Number(q.subtotal_paise), c.expectedPaise, `${c.label} subtotal`);
+    assert.equal(Number(q.tax_paise) % 100, 0, `${c.label} GST must be whole rupees`);
+    assert.equal(Number(q.total_paise), Number(q.subtotal_paise) + Number(q.tax_paise), `${c.label} total reconciles`);
+
+    const saleId = await scalar("select pos_checkout($1,$2,$3,$4,$5,$6,$7,$8)", [
+      cashier,
+      uid(),
+      JSON.stringify([{ product_id: prod, quantity: 1 }]),
+      JSON.stringify({ name: "Round Test", phone: "", discount_reason: "" }),
+      0,
+      JSON.stringify([{ method: "cash", amount_paise: Number(q.total_paise), reference: "" }]),
+      Number(q.total_paise),
+      false,
+    ]);
+    const saved = await one("select subtotal_paise, tax_paise, total_paise from pos_sales where id=$1", [saleId]);
+    assert.equal(Number(saved.subtotal_paise), c.expectedPaise);
+    assert.equal(Number(saved.total_paise), Number(q.total_paise));
+    // Original DB product price remains preserved
+    assert.equal(Number(await scalar("select price_paise from products where id=$1", [prod])), c.rawPaise);
+  }
+});
+
 test("refund management: full, partial, quantity-wise, damaged stock, store credit, pending UPI, and idempotency", async () => {
   const p1 = await saree({ name: "Refund Silk One", price: 500000, total: 4 });
   const p2 = await saree({ name: "Refund Cotton Two", price: 200000, total: 3 });

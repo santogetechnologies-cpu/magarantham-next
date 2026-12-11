@@ -161,9 +161,23 @@ export const money = (paise: number) =>
   paise === 0
     ? "00 Rs"
     : `${new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(paise / 100)} Rs`;
+/** Standard nearest whole rupee rounding in paise (e.g. 1200.4 -> 1200, 1200.5 -> 1201). */
+export const roundRupeePaise = (paise: number) =>
+  Math.round(Number(paise || 0) / 100) * 100;
+/** Formats paise rounded to the nearest whole rupee without decimals. */
+export const moneyWhole = (paise: number) => {
+  const rupees = Math.round(Number(paise || 0) / 100);
+  return rupees === 0
+    ? "00 Rs"
+    : `${new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(rupees)} Rs`;
+};
 export const unitPrice = (
   p: Pick<Product, "price_paise" | "discount_percent" | "effective_price_paise">,
 ) => p.effective_price_paise ?? Math.floor((p.price_paise * (100 - p.discount_percent)) / 100);
+/** POS unit price rounded to the nearest whole rupee in paise. */
+export const posUnitPrice = (
+  p: Pick<Product, "price_paise" | "discount_percent" | "effective_price_paise">,
+) => roundRupeePaise(unitPrice(p));
 export function trackingUrl(template: string, id: string) {
   if (!template) return null;
   const url = template.replaceAll("{tracking_id}", encodeURIComponent(id));

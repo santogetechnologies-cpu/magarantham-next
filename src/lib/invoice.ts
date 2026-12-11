@@ -2,7 +2,7 @@ import 'server-only';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import PDFDocument from 'pdfkit';
-import { money } from './core';
+import { money, moneyWhole } from './core';
 import { resolvePosBusiness } from './pos-business';
 
 const TAMIL_REG_PATH = join(process.cwd(), 'public', 'fonts', 'NotoSansTamil-Regular.ttf');
@@ -580,7 +580,7 @@ export async function generateThermalPosReceiptPdf(
         const itemGstPaise = Number(it.gst_paise || 0);
         const gstSub =
           Boolean(it.gst_enabled) && (itemGstBps > 0 || itemGstPaise > 0)
-            ? `GST ${Number((itemGstBps / 100).toFixed(2))}%: ${money(itemGstPaise)}`
+            ? `GST ${Number((itemGstBps / 100).toFixed(2))}%: ${moneyWhole(itemGstPaise)}`
             : '';
         const metaParts = [colourLabel, gstSub].filter(Boolean).join(' · ');
         const itemText = metaParts ? `${name}\n${metaParts}` : name;
@@ -590,7 +590,7 @@ export async function generateThermalPosReceiptPdf(
         const textHeight = doc.heightOfString(itemText, { width: itemColW - 4 });
         doc.text(itemText, margin, y, { width: itemColW - 4, align: 'left' });
         doc.font('Helvetica').text(String(qty), qtyX, y, { width: qtyColW, align: 'center' });
-        doc.text(money(amtPaise), amtX, y, { width: amtColW, align: 'right' });
+        doc.text(moneyWhole(amtPaise), amtX, y, { width: amtColW, align: 'right' });
         y += Math.max(14, textHeight + 5);
       }
 
@@ -607,11 +607,11 @@ export async function generateThermalPosReceiptPdf(
         y += boldRow ? 16 : 13;
       };
 
-      drawTotalRow('SUBTOTAL', money(Number(sale.subtotal_paise || 0)));
-      drawTotalRow('DISCOUNT', discountPaise > 0 ? `-${money(discountPaise)}` : money(0));
+      drawTotalRow('SUBTOTAL', moneyWhole(Number(sale.subtotal_paise || 0)));
+      drawTotalRow('DISCOUNT', discountPaise > 0 ? `-${moneyWhole(discountPaise)}` : moneyWhole(0));
       drawTotalRow(
         gstTotalLabel,
-        taxPaise > 0 ? `+${money(taxPaise)}` : money(0),
+        taxPaise > 0 ? `+${moneyWhole(taxPaise)}` : moneyWhole(0),
       );
       if (taxPaise > 0) {
         drawTotalRow('CGST', `+${money(cgstPaise)}`);
@@ -622,7 +622,7 @@ export async function generateThermalPosReceiptPdf(
       doc.moveTo(margin, y).lineTo(pageWidth - margin, y).lineWidth(0.75).strokeColor(sepColor).stroke();
       y += 7;
 
-      drawTotalRow('GRAND TOTAL', money(Number(sale.total_paise || 0)), true);
+      drawTotalRow('GRAND TOTAL', moneyWhole(Number(sale.total_paise || 0)), true);
 
       // 7. Payment Method (left aligned)
       const tendersList = Array.isArray(sale.tenders) && sale.tenders.length > 0
