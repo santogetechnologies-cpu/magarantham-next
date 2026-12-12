@@ -1446,8 +1446,27 @@ export function POS({ profile }: { profile: Profile }) {
     }, 120);
   }
 
-  async function confirmAndCompleteBill() {
-    if (confirmingRef.current || !canComplete) return;
+  /** Why the bill cannot be saved yet (shown to the cashier instead of silently doing nothing). */
+  function completeBlocker(): string {
+    if (!settings.enabled) return 'POS register is switched off in POS Settings.';
+    if (!cart.length) return 'Add at least one saree to the bill.';
+    if (discountError) return discountError;
+    if (busy || savingGst || !quote) return 'Prices are still updating. Please wait a second and try again.';
+    if (Number(settings.tax_bps || 0) !== parsedGstPct * 100) return 'GST % was changed but not saved. Save the GST % (or set it back) before completing the bill.';
+    if (Number(quote?.discount_paise || 0) !== discount) return 'Discount is still updating. Please wait a second and try again.';
+    if (splitTotal !== total) return `Payment amounts (${money(splitTotal)}) do not add up to the bill total (${money(total)}).`;
+    if (cashReceived < cashDuePaise) return `Cash received (${money(cashReceived)}) is less than the cash to collect (${money(cashDuePaise)}).`;
+    if (cashDuePaise === 0 && cashReceived !== 0) return 'Cash received must be 0 when nothing is paid in cash.';
+    return 'The bill is not ready yet. Please check it and try again.';
+  }
+
+  /** Save the bill and return its id; optionally print the saved bill. Nothing is printed if saving fails. */
+  async function confirmAndCompleteBill(printAfterSave = false) {
+    if (confirmingRef.current) return;
+    if (!canComplete) {
+      notice(`Bill NOT saved: ${completeBlocker()}`);
+      return;
+    }
     confirmingRef.current = true;
     setConfirmingBill(true);
     const idempotencyKey = previewIdempotencyKey || crypto.randomUUID();
@@ -1502,7 +1521,7 @@ export function POS({ profile }: { profile: Profile }) {
         await load();
         await loadBills();
         notice('Bill confirmed and completed. Inventory updated.');
-        await openBill(String(result.id), false, {
+        await openBill(String(result.id), printAfterSave, {
           discount_type_label: savedDiscountLabel,
           whatsapp: true,
           print_status: carriedPrintStatus,
@@ -4138,14 +4157,11 @@ ${taxPaise > 0 ? `<div class="row" style="font-size:10.5px;color:#444;"><span>CG
                   <button
                     type="button"
                     className="button outline-btn"
-                    disabled={confirmingBill}
-                    onClick={() => {
-                      setPreviewPrintStatus('dialog_opened');
-                      setPreviewPrintAt(new Date().toISOString());
-                      window.print();
-                    }}
+                    disabled={confirmingBill || busy}
+                    title="Saves the bill first, then prints it. Nothing prints if the bill cannot be saved."
+                    onClick={() => void confirmAndCompleteBill(true)}
                   >
-                    <Icon name="printer" /> Print Bill
+                    <Icon name="printer" /> Save &amp; Print Bill
                   </button>
                   <button
                     type="button"

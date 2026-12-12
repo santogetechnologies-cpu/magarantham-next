@@ -345,7 +345,11 @@ export function ProductModal({
       const catPrefix = slugify(finalCatName).slice(0, 4).toUpperCase() || "SAR";
       const rawSlug = product?.slug || `${slugify(trimmedName) || "saree"}-${uniqueSuffix()}`;
       const baseSlug = slugify(rawSlug).slice(0, 118).replace(/-+$/, "");
+      // The code typed in "Barcode" is also the saree's SKU (as on all imported sarees, e.g. MS-SSTL-20),
+      // so the code printed under the barcode on the label is the code the shop gave.
+      // Only when no code is typed does a new saree get an automatic SKU.
       const sku =
+        code ||
         product?.sku ||
         `MS-${catPrefix}-${slugify(trimmedName).slice(0, 5).toUpperCase()}-${uniqueSuffix().toUpperCase()}`;
 
