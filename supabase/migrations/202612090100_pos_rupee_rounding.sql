@@ -318,7 +318,10 @@ begin
       or (t->>'amount_paise')::numeric not between 1 and 2000000000 then
       raise exception 'INVALID_TENDER';
     end if;
-    if t->>'method' <> 'cash' and (not p_bank_checked or length(coalesce(t->>'reference', '')) not between 6 and 100) then
+    if t->>'method' <> 'cash' and not p_bank_checked then
+      raise exception 'BANK_CHECK_REQUIRED';
+    end if;
+    if t->>'method' = 'card' and length(coalesce(t->>'reference', '')) not between 6 and 100 then
       raise exception 'BANK_CHECK_REQUIRED';
     end if;
     tender_total := tender_total + (t->>'amount_paise')::bigint;

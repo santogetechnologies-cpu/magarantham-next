@@ -534,7 +534,7 @@ export function POS({ profile }: { profile: Profile }) {
           } else if (discountError) {
             notice(discountError);
           } else if (hasNonCash) {
-            notice('Please verify the non-cash payment checkbox and references.');
+            notice('Please check the payment allocation and card reference if applicable.');
           }
           return;
         }
@@ -1512,7 +1512,7 @@ export function POS({ profile }: { profile: Profile }) {
         discount_paise: discount,
         tenders: paymentLines,
         cash_received_paise: cashReceived,
-        bank_checked: bankChecked,
+        bank_checked: hasNonCash ? true : bankChecked,
       });
 
       if (result?.id) {
@@ -3763,22 +3763,6 @@ ${taxPaise > 0 ? `<div class="row" style="font-size:10.5px;color:#444;"><span>CG
                     </div>
                   )}
 
-                  {/* UPI Reference */}
-                  {Number(tenders.upi) > 0 && (
-                    <label className="input-group" style={{ marginTop: 10 }}>
-                      <span>UPI Transaction Reference / UTR *</span>
-                      <input
-                        name="upi_reference"
-                        required
-                        minLength={6}
-                        maxLength={100}
-                        value={upiRef}
-                        onChange={(e) => setUpiRef(e.target.value)}
-                        placeholder="Enter UPI Ref / UTR number (min 6 chars)"
-                      />
-                    </label>
-                  )}
-
                   {/* Card Reference */}
                   {Number(tenders.card) > 0 && (
                     <label className="input-group" style={{ marginTop: 10 }}>
@@ -3792,21 +3776,6 @@ ${taxPaise > 0 ? `<div class="row" style="font-size:10.5px;color:#444;"><span>CG
                         onChange={(e) => setCardRef(e.target.value)}
                         placeholder="Enter Card approval / RRN number (min 6 chars)"
                       />
-                    </label>
-                  )}
-
-                  {hasNonCash && (
-                    <label className="checkbox-item pos-verify-check" style={{ marginTop: 8 }}>
-                      <input
-                        name="bank_checked"
-                        type="checkbox"
-                        required
-                        checked={bankChecked}
-                        onChange={(e) => setBankChecked(e.target.checked)}
-                      />
-                      <span>
-                        I verified the exact UPI/Card amount on the merchant terminal.
-                      </span>
                     </label>
                   )}
                 </div>
