@@ -436,13 +436,23 @@ export function POS({ profile }: { profile: Profile }) {
     }
   }
 
-  async function loadBills(page = 0, viewOverride?: 'active' | 'cancelled') {
+  async function loadBills(
+    page = 0,
+    viewOverride?: 'active' | 'cancelled',
+    dateOverride?: string,
+    monthOverride?: string,
+  ) {
     const view = viewOverride ?? billHistoryView;
+    const dFilter = dateOverride !== undefined ? dateOverride : billDateFilter;
+    const mFilter = monthOverride !== undefined ? monthOverride : billMonthFilter;
     try {
-      const data = await api<Row>(`/api/erp/pos_sale?page=${page}&status=${view}`);
+      const qs = new URLSearchParams({ page: String(page), status: view });
+      if (dFilter) qs.set('date', dFilter);
+      if (mFilter) qs.set('month', mFilter);
+      const data = await api<Row>(`/api/erp/pos_sale?${qs.toString()}`);
       setBills((old) => {
         const merged = page === 0 ? data.rows : [...old, ...data.rows];
-        if (posBootstrapCache && view === 'active') {
+        if (posBootstrapCache && view === 'active' && !dFilter && !mFilter) {
           posBootstrapCache.bills = merged;
           posBootstrapCache.next = data.nextPage;
         }
@@ -2168,8 +2178,10 @@ ${taxPaise > 0 ? `<div class="row" style="font-size:10.5px;color:#444;"><span>CG
               type="date"
               value={billDateFilter}
               onChange={(e) => {
-                setBillDateFilter(e.target.value);
-                if (e.target.value) setBillMonthFilter('');
+                const nextDate = e.target.value;
+                setBillDateFilter(nextDate);
+                if (nextDate) setBillMonthFilter('');
+                void loadBills(0, billHistoryView, nextDate, nextDate ? '' : billMonthFilter);
               }}
               aria-label="Filter bills by date"
               style={{ width: 'auto', height: 38, padding: '0 10px', fontSize: 13 }}
@@ -2181,8 +2193,10 @@ ${taxPaise > 0 ? `<div class="row" style="font-size:10.5px;color:#444;"><span>CG
               type="month"
               value={billMonthFilter}
               onChange={(e) => {
-                setBillMonthFilter(e.target.value);
-                if (e.target.value) setBillDateFilter('');
+                const nextMonth = e.target.value;
+                setBillMonthFilter(nextMonth);
+                if (nextMonth) setBillDateFilter('');
+                void loadBills(0, billHistoryView, nextMonth ? '' : billDateFilter, nextMonth);
               }}
               aria-label="Filter bills by month"
               style={{ width: 'auto', height: 38, padding: '0 10px', fontSize: 13 }}
@@ -2196,6 +2210,7 @@ ${taxPaise > 0 ? `<div class="row" style="font-size:10.5px;color:#444;"><span>CG
                 setBillSearch('');
                 setBillDateFilter('');
                 setBillMonthFilter('');
+                void loadBills(0, billHistoryView, '', '');
               }}
             >
               Clear ({filteredBills.length}/{bills.length})
