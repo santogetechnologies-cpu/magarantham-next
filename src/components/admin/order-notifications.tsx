@@ -3,7 +3,6 @@ import { Icon } from "@/components/icon";
 import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { money } from "@/lib/core";
-import { createSupabaseBrowserClient } from "@/lib/supabase-browser";
 import { api } from "../api";
 
 export type AdminNotification = {
@@ -84,7 +83,6 @@ export function OrderNotificationsManager({ enabled }: { enabled: boolean }) {
 
     let cancelled = false;
     let pollTimer: ReturnType<typeof setTimeout> | null = null;
-    let realtimeSubscribed = false;
     let consecutiveFailures = 0;
 
     function handleIncoming(n: AdminNotification, isInitialLoad: boolean) {
@@ -128,9 +126,8 @@ export function OrderNotificationsManager({ enabled }: { enabled: boolean }) {
         for (const item of list) {
           handleIncoming(item, isInitial);
         }
-        // Only fall back to low-frequency polling when Realtime is not subscribed;
-        // once Realtime is healthy, keep a lightweight 2-minute safety reconciliation.
-        scheduleNextPoll(realtimeSubscribed ? 120_000 : 45_000);
+        // Visibility-aware 60s poll avoids Supabase Realtime WAL & subscription churn
+        scheduleNextPoll(60_000);
       } catch (err) {
         if (cancelled) return;
         const status = Number((err as { status?: number })?.status || 0);
@@ -144,36 +141,17 @@ export function OrderNotificationsManager({ enabled }: { enabled: boolean }) {
 
     void fetchNotifications();
 
-    // Supabase Realtime subscription
-    const supabase = createSupabaseBrowserClient();
-    const channel = supabase
-      ? supabase
-          .channel("admin-order-notifications")
-          .on(
-            "postgres_changes",
-            { event: "INSERT", schema: "public", table: "admin_notifications" },
-            (payload) => {
-              const row = payload.new as AdminNotification;
-              if (!row?.order_id) return;
-              setNotifications((prev) => {
-                if (prev.some((x) => x.order_id === row.order_id)) return prev;
-                return [row, ...prev].slice(0, 30);
-              });
-              setUnreadCount((c) => c + 1);
-              handleIncoming(row, false);
-            },
-          )
-          .subscribe((status) => {
-            realtimeSubscribed = status === "SUBSCRIBED";
-          })
-      : null;
+    const onVisibility = () => {
+      if (!cancelled && document.visibilityState === "visible") {
+        void fetchNotifications();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
 
     return () => {
       cancelled = true;
       if (pollTimer) clearTimeout(pollTimer);
-      if (channel && supabase) {
-        void supabase.removeChannel(channel);
-      }
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [enabled]);
 

@@ -11,7 +11,7 @@ import { applyOffersToProducts, buildCategoryMap, isOfferValid } from "./offers"
 
 export { invalidateStoreCache };
 
-const STORE_CACHE_TTL_MS = 15_000;
+const STORE_CACHE_TTL_MS = 60_000;
 
 export const defaultSettings: Settings = {
   brand_name: "மகரந்தம் சில்க்ஸ்",

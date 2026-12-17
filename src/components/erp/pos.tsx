@@ -476,7 +476,7 @@ export function POS({ profile }: { profile: Profile }) {
     scannerRef.current?.focus({ preventScroll: true });
     const t = setInterval(() => {
       if (document.visibilityState === 'visible') void load();
-    }, 120000);
+    }, 300_000);
     return () => clearInterval(t);
   }, []);
 
@@ -1281,16 +1281,16 @@ export function POS({ profile }: { profile: Profile }) {
         for (const ev of res.events || []) {
           handleRemoteScanRef.current(ev);
         }
-        pollTimer = setTimeout(pollOnce, realtimeSubscribed ? 10_000 : 2_500);
+        pollTimer = setTimeout(pollOnce, realtimeSubscribed ? 25_000 : 3_000);
       } catch (err) {
         if (cancelled) return;
         const status = Number((err as { status?: number })?.status || 0);
         if (status === 401 || status === 403 || status === 404) return;
-        pollTimer = setTimeout(pollOnce, 10_000);
+        pollTimer = setTimeout(pollOnce, 25_000);
       }
     }
 
-    pollTimer = setTimeout(pollOnce, realtimeSubscribed ? 10_000 : 2_500);
+    pollTimer = setTimeout(pollOnce, realtimeSubscribed ? 25_000 : 3_000);
 
     return () => {
       cancelled = true;

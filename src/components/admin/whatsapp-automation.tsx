@@ -41,24 +41,34 @@ export function WhatsAppAutomation({ notice }: { notice: (m: string) => void }) 
   const [live, setLive] = useState("");
   const dirty = useRef(false);
 
+  const stoppedRef = useRef(false);
   const pull = useCallback(async () => {
+    if (stoppedRef.current) return;
     try {
       const r = await api<Payload>("/api/admin/whatsapp");
       setData(r);
       if (!dirty.current && r.settings) setS({ ...BLANK, ...r.settings, rules: r.settings.rules || [], triggers: r.settings.triggers || {} });
       setLive(new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
     } catch (e) {
+      const status = Number((e as { status?: number })?.status || 0);
+      if (status === 401 || status === 403) {
+        stoppedRef.current = true;
+        return;
+      }
       if (!data) notice((e as Error).message);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  // Live: refresh every few seconds and whenever the tab becomes visible again.
+  // Refresh on mount, when tab becomes visible, and every 60s while visible.
   useEffect(() => {
+    stoppedRef.current = false;
     void pull();
-    const t = setInterval(() => void pull(), 8000);
-    const vis = () => { if (document.visibilityState === "visible") void pull(); };
+    const t = setInterval(() => {
+      if (!stoppedRef.current && document.visibilityState === "visible") void pull();
+    }, 60_000);
+    const vis = () => { if (!stoppedRef.current && document.visibilityState === "visible") void pull(); };
     document.addEventListener("visibilitychange", vis);
-    return () => { clearInterval(t); document.removeEventListener("visibilitychange", vis); };
+    return () => { stoppedRef.current = true; clearInterval(t); document.removeEventListener("visibilitychange", vis); };
   }, [pull]);
 
   const edit = (patch: Partial<Settings>) => { dirty.current = true; setS((x) => ({ ...x, ...patch })); };

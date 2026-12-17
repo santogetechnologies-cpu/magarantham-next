@@ -11,22 +11,35 @@ export function MessageTemplatesEditor({ notice }: { notice: (m: string) => void
   const [busy, setBusy] = useState<string | null>(null);
   const dirty = useRef<Set<string>>(new Set());
   const [live, setLive] = useState("");
-  // Live: re-read every few seconds (and when the tab is opened again) so every screen shows the latest saved text.
+  // Refresh on mount, when tab becomes visible, and every 60s while visible.
   useEffect(() => {
     let stop = false;
-    const pull = () =>
+    let timer: ReturnType<typeof setInterval> | null = null;
+    const pull = () => {
+      if (stop) return;
       api<{ rows: T[] }>("/api/admin/message-templates")
         .then((r) => {
           if (stop) return;
           setRows((cur) => r.rows.map((x) => (dirty.current.has(x.key) ? cur.find((c) => c.key === x.key) || x : x)));
           setLive(new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
         })
-        .catch((e) => { if (!stop && !rows.length) notice((e as Error).message); });
+        .catch((e) => {
+          const status = Number((e as { status?: number })?.status || 0);
+          if (status === 401 || status === 403) {
+            stop = true;
+            if (timer) clearInterval(timer);
+            return;
+          }
+          if (!stop && !rows.length) notice((e as Error).message);
+        });
+    };
     void pull();
-    const timer = setInterval(pull, 8000);
+    timer = setInterval(() => {
+      if (document.visibilityState === "visible") void pull();
+    }, 60_000);
     const vis = () => { if (document.visibilityState === "visible") void pull(); };
     document.addEventListener("visibilitychange", vis);
-    return () => { stop = true; clearInterval(timer); document.removeEventListener("visibilitychange", vis); };
+    return () => { stop = true; if (timer) clearInterval(timer); document.removeEventListener("visibilitychange", vis); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   async function save(t: T) {
