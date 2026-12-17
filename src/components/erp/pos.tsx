@@ -1461,6 +1461,11 @@ export function POS({ profile }: { profile: Profile }) {
     if (!settings.enabled) return 'POS register is switched off in POS Settings.';
     if (!cart.length) return 'Add at least one saree to the bill.';
     if (discountError) return discountError;
+    if (quoteError) {
+      return quoteError.toLowerCase().includes('login')
+        ? 'Your login session expired. Please log in again to save bills.'
+        : quoteError;
+    }
     if (busy || savingGst || !quote) return 'Prices are still updating. Please wait a second and try again.';
     if (Number(settings.tax_bps || 0) !== parsedGstPct * 100) return 'GST % was changed but not saved. Save the GST % (or set it back) before completing the bill.';
     if (Number(quote?.discount_paise || 0) !== discount) return 'Discount is still updating. Please wait a second and try again.';
@@ -4007,8 +4012,25 @@ ${taxPaise > 0 ? `<div class="row" style="font-size:10.5px;color:#444;"><span>CG
                 )}
 
                 {quoteError && !discountError && (
-                  <div role="alert" className="modal-error-banner">
-                    {quoteError}
+                  <div
+                    role="alert"
+                    className="modal-error-banner"
+                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}
+                  >
+                    <span>
+                      {quoteError.toLowerCase().includes('login')
+                        ? 'Session expired (login required). Please log in again to complete this bill.'
+                        : quoteError}
+                    </span>
+                    {quoteError.toLowerCase().includes('login') && (
+                      <a
+                        href="/login?next=/admin/pos"
+                        className="button outline-btn"
+                        style={{ padding: '4px 10px', fontSize: 12, whiteSpace: 'nowrap' }}
+                      >
+                        Log In Again
+                      </a>
+                    )}
                   </div>
                 )}
               </div>
