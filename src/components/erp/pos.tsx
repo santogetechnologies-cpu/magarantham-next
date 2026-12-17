@@ -2654,6 +2654,13 @@ ${taxPaise > 0 ? `<div class="row" style="font-size:10.5px;color:#444;"><span>CG
           >
             <Icon name="receipt" /> Refund Management
           </Link>
+          <Link
+            href="/admin/exchange"
+            className="button outline-btn mini-btn"
+            title="Open Exchange / Return Management"
+          >
+            <Icon name="exchange" /> Exchange / Return
+          </Link>
           {settings.id !== undefined && !settings.enabled && profile.role === 'superadmin' && (
             <button
               type="button"

@@ -877,3 +877,85 @@ test("delivery charges per state, PIN and quantity are quoted and charged on the
   await scalar("select change_order_status($1,$2,'cancelled','')", [manager, id]);
   await invariants("after delivery quote order");
 });
+
+test("exchange / return: higher/lower value, saleable vs damaged stock, store credit, idempotency, and duplicate guard", async () => {
+  const oldSaree = await saree({ name: "Old Exchange Silk", price: 120000, total: 2, gst_enabled: false });
+  const newHigher = await saree({ name: "New Higher Silk", price: 150000, total: 2, gst_enabled: false });
+  const newLower = await saree({ name: "New Lower Cotton", price: 90000, total: 2, gst_enabled: false });
+  const outStock = await saree({ name: "Zero Stock Silk", price: 120000, total: 0, gst_enabled: false });
+
+  // Original bill for 1 x oldSaree (Rs 1,200)
+  const saleId = await posSale(cashier, [{ product_id: oldSaree, quantity: 1 }]);
+  assert.equal(Number((await stock(oldSaree)).stock_on_hand), 1);
+
+  // Out-of-stock replacement is rejected
+  await rejects(
+    scalar("select process_pos_exchange($1,$2,$3,$4,$5,'even','none','','')", [
+      cashier,
+      uid(),
+      saleId,
+      JSON.stringify([{ product_id: oldSaree, quantity: 1, condition: "saleable" }]),
+      JSON.stringify([{ product_id: outStock, quantity: 1 }]),
+    ]),
+    "OUT_OF_STOCK",
+  );
+
+  // 1. Exchange Rs 1,200 -> Rs 1,500 (customer pays Rs 300 via UPI), saleable return restores oldSaree to 2, deducts newHigher to 1
+  const exKey1 = uid();
+  const ex1 = await scalar("select process_pos_exchange($1,$2,$3,$4,$5,'collect','upi','','')", [
+    cashier,
+    exKey1,
+    saleId,
+    JSON.stringify([{ product_id: oldSaree, quantity: 1, condition: "saleable" }]),
+    JSON.stringify([{ product_id: newHigher, quantity: 1 }]),
+  ]);
+  const ex1Row = await one("select difference_paise, payment_status, settlement_type from pos_exchanges where id=$1", [ex1]);
+  assert.equal(Number(ex1Row.difference_paise), 30000);
+  assert.equal(ex1Row.payment_status, "collected");
+  assert.equal(Number((await stock(oldSaree)).stock_on_hand), 2);
+  assert.equal(Number((await stock(newHigher)).stock_on_hand), 1);
+
+  // Idempotent repeat returns same exchange without double stock movement
+  assert.equal(
+    await scalar("select process_pos_exchange($1,$2,$3,$4,$5,'collect','upi','','')", [
+      cashier,
+      exKey1,
+      saleId,
+      JSON.stringify([{ product_id: oldSaree, quantity: 1, condition: "saleable" }]),
+      JSON.stringify([{ product_id: newHigher, quantity: 1 }]),
+    ]),
+    ex1,
+  );
+  assert.equal(Number((await stock(oldSaree)).stock_on_hand), 2);
+
+  // Duplicate exchange on already-exchanged unit is rejected
+  await rejects(
+    scalar("select process_pos_exchange($1,$2,$3,$4,$5,'collect','upi','','')", [
+      cashier,
+      uid(),
+      saleId,
+      JSON.stringify([{ product_id: oldSaree, quantity: 1, condition: "saleable" }]),
+      JSON.stringify([{ product_id: newHigher, quantity: 1 }]),
+    ]),
+    "EXCHANGE_QTY_EXCEEDS_PURCHASED",
+  );
+
+  // 2. Second bill: damaged return -> lower replacement (Rs 1,200 -> Rs 900) issues Rs 300 store credit & does NOT increase oldSaree stock
+  const sale2 = await posSale(cashier, [{ product_id: oldSaree, quantity: 1 }]);
+  assert.equal(Number((await stock(oldSaree)).stock_on_hand), 1);
+  const ex2 = await scalar("select process_pos_exchange($1,$2,$3,$4,$5,'store_credit','store_credit','','Damaged pallu')", [
+    cashier,
+    uid(),
+    sale2,
+    JSON.stringify([{ product_id: oldSaree, quantity: 1, condition: "damaged" }]),
+    JSON.stringify([{ product_id: newLower, quantity: 1 }]),
+  ]);
+  const ex2Row = await one("select difference_paise, payment_status from pos_exchanges where id=$1", [ex2]);
+  assert.equal(Number(ex2Row.difference_paise), -30000);
+  assert.equal(ex2Row.payment_status, "store_credit_issued");
+  assert.equal(Number((await stock(oldSaree)).stock_on_hand), 1, "Damaged return must not increase saleable stock");
+  assert.equal(Number((await stock(newLower)).stock_on_hand), 1);
+  assert.equal(Number(await scalar("select amount_paise from store_credits where exchange_id=$1", [ex2])), 30000);
+
+  await invariants("after exchange / return checks");
+});
